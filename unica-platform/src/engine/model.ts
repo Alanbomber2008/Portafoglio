@@ -80,13 +80,13 @@ export function buildModel(inp: ModelInputs): { model: RiskModel; error: null } 
   const userVol = IDS.filter((id) => inp.volOverrides[id] !== undefined);
   const userMu = IDS.filter((id) => inp.muOverrides[id] !== undefined);
   const vols = IDS.map((id, i) => (inp.volOverrides[id] !== undefined ? inp.volOverrides[id] / 100 : base[i]));
-  if (vols.some((v) => !(v > 0 && v < 5))) return { model: null, error: 'Every volatility must be above 0% and below 500%.' };
+  if (vols.some((v) => !(v > 0 && v < 5))) return { model: null, error: 'Ogni volatilità deve essere sopra 0% e sotto 500%.' };
   const cov = covFrom(corr, vols);
-  if (!cholesky(cov)) return { model: null, error: 'The covariance matrix is not positive definite, so risk cannot be calculated reliably. With imported prices this usually means too few observations.' };
+  if (!cholesky(cov)) return { model: null, error: 'La matrice di covarianza non è definita positiva, quindi il rischio non si può calcolare in modo affidabile. Con prezzi importati, di solito significa che le osservazioni sono troppo poche.' };
   // Implied returns always come from the un-overridden covariance, so editing a volatility does not silently move returns.
   const implied = impliedReturns(covFrom(corr, base));
   const mu = IDS.map((id, i) => (inp.muOverrides[id] !== undefined ? inp.muOverrides[id] / 100 : implied[i]));
-  if (mu.some((m) => !Number.isFinite(m) || Math.abs(m) > 2)) return { model: null, error: 'Every expected return must be between −200% and 200%.' };
+  if (mu.some((m) => !Number.isFinite(m) || Math.abs(m) > 2)) return { model: null, error: 'Ogni rendimento atteso deve essere tra −200% e 200%.' };
   const edited = userVol.length + userMu.length > 0;
   return {
     error: null,
@@ -94,7 +94,7 @@ export function buildModel(inp: ModelInputs): { model: RiskModel; error: null } 
       vols, corr, cov, mu, userVol, userMu,
       basis: inp.imported ? 'imported' : 'calibrated',
       kind: edited ? 'assumed' : 'estimated',
-      label: (inp.imported ? 'Your price file' : 'Calibrated to the report') + (edited ? ', with your edits' : ''),
+      label: (inp.imported ? 'Il tuo file di prezzi' : 'Calibrato sul report') + (edited ? ', con le tue modifiche' : ''),
     },
   };
 }

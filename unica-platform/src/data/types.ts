@@ -50,7 +50,6 @@ export interface Holding {
 export interface Pillar {
   id: PillarId;
   name: string;
-  italian: string;
   color: string;
   weight: number;
   /** Published share of total portfolio volatility, percent (read from the report chart, ±0.1). */

@@ -26,6 +26,13 @@ const weightsOk = (w: unknown): w is Weights => !!w && typeof w === 'object' && 
 const overrides = (o: unknown): Record<string, number> => Object.fromEntries(Object.entries((o ?? {}) as object).filter(([k, v]) => IDS.includes(k) && isNum(v)));
 const shockOk = (s: unknown): s is Shock => { const x = s as Shock; return !!x && isNum(x.eurusd) && !!x.buckets && HOLDINGS.every((h) => isNum(x.buckets[h.bucket])); };
 
+/** Event names saved before the site was in Italian. */
+const FORMER: Record<string, string> = { 'Global equity shock': 'equity', 'Inflation shock': 'inflation', 'Interest-rate increase': 'rates', Recession: 'recession', 'Credit-spread widening': 'credit', 'Liquidity shock': 'liquidity', 'Geopolitical crisis': 'geopolitical', 'Technology correction': 'tech', 'Severe market dislocation': 'severe', 'Weaker US dollar': 'usd', 'Custom shock': '' };
+const shockLabel = (s: string) => {
+  const old = Object.keys(FORMER).find((k) => s.startsWith(k));
+  return old === undefined ? s : (SCENARIOS.find((x) => x.id === FORMER[old])?.name ?? 'Shock personalizzato') + s.slice(old.length).replace(/, ([\d.]+)× size/, (_, k: string) => `, intensità ${k.replace('.', ',')}×`).replace('(edited)', '(modificato)');
+};
+
 /** Saved data is checked before use: a damaged entry falls back to the original portfolio. */
 function load(): State {
   const base = initial();
@@ -36,8 +43,8 @@ function load(): State {
       weights: weightsOk(s.weights) ? s.weights : base.weights,
       capital: isNum(s.capital) && s.capital > 0 ? s.capital : base.capital,
       volOverrides: overrides(s.volOverrides), muOverrides: overrides(s.muOverrides),
-      shock: shockOk(s.shock) ? s.shock : base.shock, shockName: shockOk(s.shock) && typeof s.shockName === 'string' ? s.shockName : base.shockName,
-      scenarios: Array.isArray(s.scenarios) ? s.scenarios.filter((x) => weightsOk(x?.weights) && isNum(x.capital) && shockOk(x.shock) && typeof x.name === 'string') : [],
+      shock: shockOk(s.shock) ? s.shock : base.shock, shockName: shockOk(s.shock) && typeof s.shockName === 'string' ? shockLabel(s.shockName) : base.shockName,
+      scenarios: Array.isArray(s.scenarios) ? s.scenarios.filter((x) => weightsOk(x?.weights) && isNum(x.capital) && shockOk(x.shock) && typeof x.name === 'string').map((x) => ({ ...x, shockName: shockLabel(String(x.shockName)) })) : [],
       table: s.table && Array.isArray(s.table.dates) && s.table.prices ? s.table : null,
       useImported: !!s.useImported && !!s.table,
     };

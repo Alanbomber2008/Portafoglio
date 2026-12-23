@@ -17,19 +17,19 @@ export function Pillars({ id }: { id?: string }) {
 function Overview() {
   const p = usePortfolio();
   return (
-    <Page title="Five pillars" lede="Each pillar answers a different question about the future. Together they cover the whole portfolio.">
+    <Page title="Cinque pilastri" lede="Ogni pilastro risponde a una domanda diversa sul futuro. Insieme formano l’intero portafoglio.">
       <Gate p={p}>{(a) => {
         const risk = p.asPublished ? PILLARS.map((x) => x.riskShare) : pillarRisk(a);
         return (
           <>
-            <Panel title="Capital against risk" kind={p.asPublished ? 'estimated' : 'hypothetical'}>
-              <Bars label="Capital and risk share by pillar" data={PILLARS.map((x, i) => ({ name: x.name, c: pillarWeight(p.weights, x.id), r: risk[i] }))} vertical labelWidth={150} series={[{ key: 'c', name: 'Capital', color: INK.navy }, { key: 'r', name: 'Risk', color: INK.gold }]} fmt={(v) => pct(v, v % 1 ? 1 : 0)} />
+            <Panel title="Capitale e rischio a confronto" kind={p.asPublished ? 'estimated' : 'hypothetical'}>
+              <Bars label="Quota di capitale e di rischio per pilastro" data={PILLARS.map((x, i) => ({ name: x.name, c: pillarWeight(p.weights, x.id), r: risk[i] }))} vertical labelWidth={150} series={[{ key: 'c', name: 'Capitale', color: INK.navy }, { key: 'r', name: 'Rischio', color: INK.gold }]} fmt={(v) => pct(v, v % 1 ? 1 : 0)} />
             </Panel>
             <div className="grid gap-4">{PILLARS.map((x, i) => (
               <a key={x.id} href={`#/pillars/${x.id}`} className="grid gap-x-8 gap-y-2 rounded-[20px] bg-paper px-7 py-6 text-ink no-underline transition-colors hover:bg-[#e4eef8] md:grid-cols-[270px_minmax(0,1fr)_170px]">
-                <span><span className="block font-serif text-[1.5rem] leading-tight"><Swatch color={x.color} />{x.name}</span><span lang="it" className="text-muted italic">{x.italian}</span></span>
+                <span><span className="block font-serif text-[1.5rem] leading-tight"><Swatch color={x.color} />{x.name}</span></span>
                 <span className="max-w-[70ch]">{x.thesis}</span>
-                <span className="text-muted md:text-right">{pct(pillarWeight(p.weights, x.id))} of capital<br />{pct(risk[i])} of risk</span>
+                <span className="text-muted md:text-right">{pct(pillarWeight(p.weights, x.id))} del capitale<br />{pct(risk[i])} del rischio</span>
               </a>))}</div>
           </>);
       }}</Gate>
@@ -44,7 +44,7 @@ function PillarPage({ id }: { id: PillarId }) {
   const members = HOLDINGS.map((h, i) => ({ h, i })).filter(({ h }) => h.pillar === id);
   const next = PILLARS[(n + 1) % PILLARS.length];
   return (
-    <Page title={x.name} lede={<>{x.italian !== x.name && <><span lang="it" className="italic">{x.italian}</span>. </>}{x.tagline}</>} actions={<><a className="btn" href="#/pillars">All pillars</a><a className="btn" href={`#/pillars/${next.id}`}>Next: {next.name}</a></>}>
+    <Page title={x.name} lede={x.tagline} actions={<><a className="btn" href="#/pillars">Tutti i pilastri</a><a className="btn" href={`#/pillars/${next.id}`}>Successivo: {next.name}</a></>}>
       <Gate p={p}>{(a, m) => {
         const w = pillarWeight(p.weights, id);
         const risk = pillarRisk(a)[n];
@@ -54,38 +54,38 @@ function PillarPage({ id }: { id: PillarId }) {
         return (
           <>
             <div className="grid gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-              <Panel title="Thesis" kind="assumed">
+              <Panel title="Tesi" kind="assumed">
                 <p className="max-w-[60ch] font-serif text-[1.25rem] leading-snug">{x.thesis}</p>
                 <div className="mt-5 grid gap-6 sm:grid-cols-2">
-                  <div><h3 className="text-[1.08rem]">What drives it</h3><ul className="bullets">{x.drivers.map((d) => <li key={d}>{d}</li>)}</ul></div>
-                  <div><h3 className="text-[1.08rem]">What could go wrong</h3><ul className="bullets">{x.risks.map((d) => <li key={d}>{d}</li>)}</ul></div>
+                  <div><h3 className="text-[1.08rem]">Che cosa lo sostiene</h3><ul className="bullets">{x.drivers.map((d) => <li key={d}>{d}</li>)}</ul></div>
+                  <div><h3 className="text-[1.08rem]">Che cosa può andare storto</h3><ul className="bullets">{x.risks.map((d) => <li key={d}>{d}</li>)}</ul></div>
                 </div>
-                {id === 'pqs' && <p className="mt-4"><a href="#/quantum">Open the post-quantum security module</a></p>}
+                {id === 'pqs' && <p className="mt-4"><a href="#/quantum">Apri il modulo sulla sicurezza post-quantistica</a></p>}
               </Panel>
-              <Panel title="At a glance">
+              <Panel title="In sintesi">
                 <table className="tbl"><tbody>
-                  <tr><td>Capital</td><td><KindTag kind={p.modified ? 'hypothetical' : 'actual'} /></td><td className="num">{pct(w)}, {eurM((p.capital * w) / 100)}</td></tr>
-                  <tr><td>Share of risk, published</td><td><KindTag kind="estimated" /></td><td className="num">{pct(x.riskShare)}</td></tr>
-                  <tr><td>Share of risk, current</td><td><KindTag kind={p.asPublished ? 'estimated' : 'hypothetical'} /></td><td className="num">{pct(risk)}</td></tr>
-                  <tr><td>Implied expected return</td><td><KindTag kind="estimated" /></td><td className="num">{w > 0 ? frac(ret / (w / 100)) : '–'}</td></tr>
-                  <tr><td>Contribution to return</td><td><KindTag kind="estimated" /></td><td className="num">{num(ret * 100)} pp</td></tr>
+                  <tr><td>Capitale</td><td><KindTag kind={p.modified ? 'hypothetical' : 'actual'} /></td><td className="num">{pct(w)}, {eurM((p.capital * w) / 100)}</td></tr>
+                  <tr><td>Quota di rischio, pubblicata</td><td><KindTag kind="estimated" /></td><td className="num">{pct(x.riskShare)}</td></tr>
+                  <tr><td>Quota di rischio, attuale</td><td><KindTag kind={p.asPublished ? 'estimated' : 'hypothetical'} /></td><td className="num">{pct(risk)}</td></tr>
+                  <tr><td>Rendimento atteso implicito</td><td><KindTag kind="estimated" /></td><td className="num">{w > 0 ? frac(ret / (w / 100)) : '–'}</td></tr>
+                  <tr><td>Contributo al rendimento</td><td><KindTag kind="estimated" /></td><td className="num">{num(ret * 100)} p.p.</td></tr>
                 </tbody></table>
-                <h3 className="mt-5 text-[1.08rem]">Outlook at the time of the presentation</h3><p className="mt-1">{x.outlook}</p>
+                <h3 className="mt-5 text-[1.08rem]">Prospettive al momento della presentazione</h3><p className="mt-1">{x.outlook}</p>
               </Panel>
             </div>
-            <Panel title="Instruments" note="Implied returns make the original portfolio consistent with its published 8.3%. They are not the team’s forecasts.">
-              <Scroll><table className="tbl"><thead><tr><th>Instrument</th><th className="num">Weight</th><th className="num">Capital</th><th className="num">Implied return</th><th className="num">Share of portfolio risk</th><th>Reason</th></tr></thead>
+            <Panel title="Strumenti" note="I rendimenti impliciti rendono il portafoglio originale coerente con l’8,3% pubblicato. Non sono le previsioni del team.">
+              <Scroll><table className="tbl"><thead><tr><th>Strumento</th><th className="num">Peso</th><th className="num">Capitale</th><th className="num">Rendimento implicito</th><th className="num">Quota del rischio del portafoglio</th><th>Motivo</th></tr></thead>
                 <tbody>{members.map(({ h, i }) => <tr key={h.id}><td className="whitespace-nowrap"><a href={`#/holdings/${h.id}`}>{h.name}</a></td><td className="num">{pct(p.weights[h.id], 2)}</td><td className="num">{eurM((p.capital * p.weights[h.id]) / 100)}</td><td className="num">{frac(m.mu[i])}</td><td className="num">{frac(a.risk.share[i])}</td><td className="min-w-[230px]">{h.rationale}</td></tr>)}</tbody></table></Scroll>
             </Panel>
             <div className="grid gap-5 lg:grid-cols-2">
-              <Panel title="Team views on this pillar" kind="assumed" note="Expected over 12 months from December 2026. Relative views are against the comparison named.">
-                <table className="tbl"><thead><tr><th>View</th><th className="num">Return</th><th className="num">Confidence</th></tr></thead><tbody>{VIEWS.filter((v) => x.viewIds.includes(v.id)).map((v) => <tr key={v.id}><td>{v.label}</td><td className="num">{pct(v.q, 1, true)}</td><td className="num">{v.confidence}%</td></tr>)}</tbody></table>
+              <Panel title="View del team su questo pilastro" kind="assumed" note="Attese su 12 mesi da dicembre 2026. Le view relative si riferiscono al confronto indicato.">
+                <table className="tbl"><thead><tr><th>View</th><th className="num">Rendimento</th><th className="num">Fiducia</th></tr></thead><tbody>{VIEWS.filter((v) => x.viewIds.includes(v.id)).map((v) => <tr key={v.id}><td>{v.label}</td><td className="num">{pct(v.q, 1, true)}</td><td className="num">{v.confidence}%</td></tr>)}</tbody></table>
               </Panel>
-              <Panel title="Correlation with the other pillars" kind="estimated" note="Correlation between the pillars as held, from the covariance matrix in use.">
-                {links.some((l) => l.v === null) ? <p className="text-muted">A pillar with no capital has no correlation.</p> : <Bars vertical label="Correlation with other pillars" labelWidth={150} data={links.map((l) => ({ name: l.name, v: l.v! }))} series={[{ key: 'v', name: 'Correlation', color: x.color }]} fmt={(v) => num(v)} />}
+              <Panel title="Correlazione con gli altri pilastri" kind="estimated" note="Correlazione tra i pilastri così come sono in portafoglio, dalla matrice di covarianza in uso.">
+                {links.some((l) => l.v === null) ? <p className="text-muted">Un pilastro senza capitale non ha correlazione.</p> : <Bars vertical label="Correlazione con gli altri pilastri" labelWidth={150} data={links.map((l) => ({ name: l.name, v: l.v! }))} series={[{ key: 'v', name: 'Correlazione', color: x.color }]} fmt={(v) => num(v)} />}
               </Panel>
             </div>
-            <Panel title="Correlation inside the pillar" kind="historical"><Heatmap digits labels={members.map(({ h }) => h.name.replace(' (iShares)', ''))} matrix={members.map(({ i }) => members.map(({ i: j }) => m.corr[i][j]))} /></Panel>
+            <Panel title="Correlazione all’interno del pilastro" kind="historical"><Heatmap digits labels={members.map(({ h }) => h.name.replace(' (iShares)', ''))} matrix={members.map(({ i }) => members.map(({ i: j }) => m.corr[i][j]))} /></Panel>
           </>);
       }}</Gate>
     </Page>

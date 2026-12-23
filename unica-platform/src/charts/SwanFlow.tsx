@@ -45,19 +45,19 @@ export function SwanFlow({ p, a }: { p: Portfolio; a: Analysis }) {
 
   return (
     <div>
-      <div role="group" aria-label="Choose an event" className="flex flex-wrap justify-center gap-2">
+      <div role="group" aria-label="Scegli un evento" className="flex flex-wrap justify-center gap-2">
         {SCENARIOS.map((s) => <button key={s.id} type="button" aria-pressed={preset?.id === s.id} className="chip" onClick={() => setSwan(s.id, size)}>{s.name}</button>)}
       </div>
       <div className="mx-auto mt-10 grid max-w-[980px] items-end gap-x-14 gap-y-6 md:grid-cols-[auto_minmax(0,1fr)]">
         <div aria-live="polite"><div className="text-muted">{p.shockName}</div><div className="font-serif text-[4rem] leading-none sm:text-[5.2rem]">{frac(r.total, 1, true)}</div><div className="mt-2 text-[1.1rem]">{eur(r.total * p.capital)}</div></div>
         <div>
-          {preset ? <label className="block"><span className="mb-1 block text-muted">Size of the event: {size}×</span><input type="range" className="w-full" min={0.5} max={2.5} step={0.25} value={size} onChange={(e) => setSwan(preset.id, Number(e.target.value))} /></label>
-            : <p className="text-muted">You edited this shock in <a href="#/stress">Stress tests</a>. Choose an event above to change its size here.</p>}
-          <p className="mt-4 max-w-[62ch]">{r.total < -0.005 ? <>The portfolio would need {frac(recovery(-r.total), 0, true)} to get back. If it all happened in one month, a bell curve would expect it once in {every(month / tailProbability(z, 'normal'))}; a fat-tailed curve, once in {every(month / tailProbability(z, 't5'))}.</> : 'This event leaves the portfolio close to where it started, or above.'}</p>
+          {preset ? <label className="block"><span className="mb-1 block text-muted">Intensità dell’evento: {size}×</span><input type="range" className="w-full" min={0.5} max={2.5} step={0.25} value={size} onChange={(e) => setSwan(preset.id, Number(e.target.value))} /></label>
+            : <p className="text-muted">Hai modificato questo shock negli <a href="#/stress">Stress test</a>. Scegli un evento qui sopra per cambiarne l’intensità.</p>}
+          <p className="mt-4 max-w-[62ch]">{r.total < -0.005 ? <>Al portafoglio servirebbe un {frac(recovery(-r.total), 0, true)} per tornare al punto di partenza. Se accadesse tutto in un mese, una curva a campana lo prevederebbe una volta in {every(month / tailProbability(z, 'normal'))}; una curva a code grasse, una volta in {every(month / tailProbability(z, 't5'))}.</> : 'Questo evento lascia il portafoglio vicino al punto di partenza, o sopra.'}</p>
         </div>
       </div>
       <div ref={box} className="mt-8">
-        <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="block" role="group" aria-label={`${p.shockName}: how the result splits across pillars and holdings`} onMouseLeave={() => setOn(null)}>
+        <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="block" role="group" aria-label={`${p.shockName}: come il risultato si divide tra pilastri e strumenti`} onMouseLeave={() => setOn(null)}>
           {gross > 0 && flows.map((f) => f.t > 0 && (
             <g key={f.x.id}>
               <path d={rib(10, f.e0, x1, f.p0, f.t)} fill={ON_DARK[f.x.id]} opacity={lit(f.x.id) ? 0.5 : 0.1} className="flow" />
@@ -67,7 +67,7 @@ export function SwanFlow({ p, a }: { p: Portfolio; a: Analysis }) {
             </g>))}
           {gross > 0 && <rect x={0} y={H / 2 - (gross * k) / 2} width={10} height={gross * k} fill="#e6bf66" />}
           {rows.map((q, i) => (
-            <a key={q.id} href={`#/holdings/${q.id}`} onMouseEnter={() => setOn(q.id)} onFocus={() => setOn(q.id)} onBlur={() => setOn(null)} aria-label={`${q.h.name}: price ${frac(q.move, 0, true)}, effect on the portfolio ${frac(q.contribution, 2, true)}`} style={{ opacity: lit(q.h.pillar, q.id) ? 1 : 0.35, color: 'inherit' }}>
+            <a key={q.id} href={`#/holdings/${q.id}`} onMouseEnter={() => setOn(q.id)} onFocus={() => setOn(q.id)} onBlur={() => setOn(null)} aria-label={`${q.h.name}: prezzo ${frac(q.move, 0, true)}, effetto sul portafoglio ${frac(q.contribution, 2, true)}`} style={{ opacity: lit(q.h.pillar, q.id) ? 1 : 0.35, color: 'inherit' }}>
               <rect x={x2} y={right[i] - RH / 2} width={W - x2} height={RH} fill="transparent" />
               <text x={x2 + 8} y={right[i]} dominantBaseline="central" className="flow-label">{shortName(q.id)}</text>
               <text x={W} y={right[i]} textAnchor="end" dominantBaseline="central" className="flow-label" fontWeight={600} style={q.contribution > 0 ? { fill: '#6fd3a8' } : undefined}>{frac(q.contribution, 2, true)}</text>

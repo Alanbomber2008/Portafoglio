@@ -36,14 +36,14 @@ export interface McResult {
 }
 
 export function validateMc(i: McInput): string | null {
-  if (!(i.capital > 0)) return 'Starting capital must be above zero.';
-  if (!(i.vol >= 0 && i.vol <= 2)) return 'Volatility must be between 0% and 200%.';
-  if (!(Math.abs(i.mu) <= 1)) return 'Expected return must be between −100% and 100%.';
-  if (!(i.years >= 0.25 && i.years <= 20)) return 'The horizon must be between 3 months and 20 years.';
-  if (!(Number.isInteger(i.sims) && i.sims >= 100 && i.sims <= 50000)) return 'Use between 100 and 50,000 simulations.';
-  if (!Number.isInteger(i.seed)) return 'The seed must be a whole number.';
-  if (!Number.isFinite(i.monthly)) return 'Enter a monthly amount, or 0.';
-  if (i.monthly < 0 && i.capital + i.monthly * i.years * 12 <= 0) return 'Planned withdrawals add up to more than the starting capital. Lower the amount or shorten the horizon.';
+  if (!(i.capital > 0)) return 'Il capitale iniziale deve essere sopra zero.';
+  if (!(i.vol >= 0 && i.vol <= 2)) return 'La volatilità deve essere tra 0% e 200%.';
+  if (!(Math.abs(i.mu) <= 1)) return 'Il rendimento atteso deve essere tra −100% e 100%.';
+  if (!(i.years >= 0.25 && i.years <= 20)) return 'L’orizzonte deve essere tra 3 mesi e 20 anni.';
+  if (!(Number.isInteger(i.sims) && i.sims >= 100 && i.sims <= 50000)) return 'Usa tra 100 e 50.000 simulazioni.';
+  if (!Number.isInteger(i.seed)) return 'Il seme deve essere un numero intero.';
+  if (!Number.isFinite(i.monthly)) return 'Inserisci un importo mensile, oppure 0.';
+  if (i.monthly < 0 && i.capital + i.monthly * i.years * 12 <= 0) return 'I prelievi previsti superano il capitale iniziale. Riduci l’importo o accorcia l’orizzonte.';
   return null;
 }
 

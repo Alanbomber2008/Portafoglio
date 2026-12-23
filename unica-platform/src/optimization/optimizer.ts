@@ -1,3 +1,4 @@
+import { pct } from '../utils/format';
 import { cholesky, cholSolve, dot, matVec, quad, type Mat, type Vec } from '../engine/linalg';
 
 export interface Row { a: Vec; lo: number; hi: number }
@@ -61,9 +62,9 @@ function solveQP(P: Mat, q: Vec, rowsIn: Row[]): Vec | null {
 
 export function optimise(p: Problem, objective: Objective, points = 24): Outcome {
   const n = p.mu.length;
-  if (!cholesky(p.cov)) return { ok: false, reason: 'The covariance matrix is not usable, so no portfolio is shown.' };
-  if (p.mu.some((x) => !Number.isFinite(x))) return { ok: false, reason: 'Some expected returns are missing, so no portfolio is shown.' };
-  if (p.lo.some((l, i) => !(l >= 0) || !(p.hi[i] >= l))) return { ok: false, reason: 'A minimum weight is above its maximum. Adjust the holding limits.' };
+  if (!cholesky(p.cov)) return { ok: false, reason: 'La matrice di covarianza non è utilizzabile, quindi non viene mostrato alcun portafoglio.' };
+  if (p.mu.some((x) => !Number.isFinite(x))) return { ok: false, reason: 'Mancano alcuni rendimenti attesi, quindi non viene mostrato alcun portafoglio.' };
+  if (p.lo.some((l, i) => !(l >= 0) || !(p.hi[i] >= l))) return { ok: false, reason: 'Un peso minimo supera il suo massimo. Correggi i limiti sugli strumenti.' };
 
   const scale = 1 / Math.max(...p.cov.map((r, i) => r[i]));
   const P = p.cov.map((r) => r.map((x) => x * scale));
@@ -76,7 +77,7 @@ export function optimise(p: Problem, objective: Objective, points = 24): Outcome
     return c.map((v) => v / s);
   };
   const point = (x: Vec): Point => { const w = clean(x); return { w, ret: dot(w, p.mu), vol: Math.sqrt(quad(p.cov, w)) }; };
-  const infeasible = { ok: false as const, reason: 'No portfolio satisfies all of these limits together. Loosen one of them and run again.' };
+  const infeasible = { ok: false as const, reason: 'Nessun portafoglio rispetta tutti questi limiti insieme. Allentane uno e riprova.' };
 
   const minX = solveQP(P, zero, rows);
   if (!minX) return infeasible;
@@ -100,21 +101,21 @@ export function optimise(p: Problem, objective: Objective, points = 24): Outcome
   switch (objective.type) {
     case 'minVol': return done(lowest);
     case 'targetReturn':
-      if (objective.value > highest.ret + 1e-6) return { ok: false, reason: `The highest return these limits allow is ${(highest.ret * 100).toFixed(1)}%. Lower the target or loosen a limit.` };
+      if (objective.value > highest.ret + 1e-6) return { ok: false, reason: `Il rendimento più alto consentito da questi limiti è ${pct(highest.ret * 100)}. Abbassa l’obiettivo o allenta un limite.` };
       return done(objective.value <= lowest.ret ? lowest : atReturn(objective.value));
     case 'riskAversion': {
       const x = solveQP(P, p.mu.map((m) => (m * scale) / objective.value), rows);
       return done(x && point(x));
     }
     case 'volCap': {
-      if (lowest.vol > objective.value + 1e-6) return { ok: false, reason: `The lowest volatility these limits allow is ${(lowest.vol * 100).toFixed(1)}%. Raise the ceiling or loosen a limit.` };
+      if (lowest.vol > objective.value + 1e-6) return { ok: false, reason: `La volatilità più bassa consentita da questi limiti è ${pct(lowest.vol * 100)}. Alza il tetto o allenta un limite.` };
       if (highest.vol <= objective.value) return done(highest);
       let lo = lowest.ret, hi = highest.ret, best = lowest;
       for (let k = 0; k < 18; k++) { const mid = (lo + hi) / 2; const q = atReturn(mid); if (q && q.vol <= objective.value) { best = q; lo = mid; } else hi = mid; }
       return done(best);
     }
     case 'maxSharpe': {
-      if (highest.ret <= p.rf) return { ok: false, reason: 'No allowed portfolio is expected to beat the risk-free rate, so a maximum Sharpe ratio has no meaning here.' };
+      if (highest.ret <= p.rf) return { ok: false, reason: 'Nessun portafoglio ammesso dovrebbe battere il tasso privo di rischio, quindi qui massimizzare l’indice di Sharpe non ha senso.' };
       let k = frontier.reduce((b, q, i) => (sharpe(q) > sharpe(frontier[b]) ? i : b), 0);
       let lo = frontier[Math.max(0, k - 1)].ret, hi = frontier[Math.min(frontier.length - 1, k + 1)].ret, best = frontier[k];
       for (k = 0; k < 14; k++) {

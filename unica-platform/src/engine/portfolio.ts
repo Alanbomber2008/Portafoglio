@@ -1,3 +1,4 @@
+import { pct } from '../utils/format';
 import { HOLDINGS, LIMITS, PILLARS, PUBLISHED } from '../data/portfolio';
 import type { AssetClass, PillarId } from '../data/types';
 import { dot, sum, type Vec } from './linalg';
@@ -68,7 +69,7 @@ export function analyse(weights: Weights, m: RiskModel): Analysis | null {
 }
 
 export interface Check { id: string; label: string; ok: boolean; detail: string }
-const f = (x: number, d = 1) => `${x.toFixed(d)}%`;
+const f = pct;
 
 /** The mandate limits, applied to any set of weights. */
 export function checkLimits(w: Weights, vol: number | null): Check[] {
@@ -80,9 +81,9 @@ export function checkLimits(w: Weights, vol: number | null): Check[] {
   const stock = HOLDINGS.filter((h) => h.assetClass === 'Equity').reduce((a, h) => ((w[h.id] ?? 0) > (w[a.id] ?? 0) ? h : a));
   const theme = Math.max(pillarWeight(w, 'ai'), pillarWeight(w, 'pqs'));
   return [
-    { id: 'vol', label: `Volatility up to ${LIMITS.vol}%`, ok: vol !== null && vol * 100 <= LIMITS.vol + TOLERANCE, detail: vol === null ? 'Not calculable' : f(vol * 100) },
-    { id: 'stock', label: `Single stock up to ${LIMITS.stock}%`, ok: (w[stock.id] ?? 0) <= LIMITS.stock + TOLERANCE, detail: `${stock.name} ${f(w[stock.id] ?? 0)}` },
-    { id: 'theme', label: `Single theme up to ${LIMITS.theme}%`, ok: theme <= LIMITS.theme + TOLERANCE, detail: `Largest ${f(theme)}` },
-    band('Equity', 'Equities'), band('Bond', 'Bonds'), band('Commodity', 'Commodities'),
+    { id: 'vol', label: `Volatilità fino al ${LIMITS.vol}%`, ok: vol !== null && vol * 100 <= LIMITS.vol + TOLERANCE, detail: vol === null ? 'Non calcolabile' : f(vol * 100) },
+    { id: 'stock', label: `Singola azione fino al ${LIMITS.stock}%`, ok: (w[stock.id] ?? 0) <= LIMITS.stock + TOLERANCE, detail: `${stock.name} ${f(w[stock.id] ?? 0)}` },
+    { id: 'theme', label: `Singolo tema fino al ${LIMITS.theme}%`, ok: theme <= LIMITS.theme + TOLERANCE, detail: `Massimo ${f(theme)}` },
+    band('Equity', 'Azioni'), band('Bond', 'Obbligazioni'), band('Commodity', 'Materie prime'),
   ];
 }

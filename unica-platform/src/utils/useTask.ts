@@ -13,7 +13,7 @@ export function useTask<R>() {
     const w = new Worker(new URL('../simulations/tasks.worker.ts', import.meta.url), { type: 'module' });
     worker.current = w;
     w.onmessage = (e) => { set(e.data.ok ? { busy: false, result: e.data.result, error: null } : { busy: false, result: null, error: e.data.error }); stop(); };
-    w.onerror = () => { set({ busy: false, result: null, error: 'The calculation could not start in this browser.' }); stop(); };
+    w.onerror = () => { set({ busy: false, result: null, error: 'Il calcolo non si è avviato in questo browser.' }); stop(); };
     w.postMessage(task);
   }, [stop]);
   const clear = useCallback(() => { stop(); set({ busy: false, result: null, error: null }); }, [stop]);

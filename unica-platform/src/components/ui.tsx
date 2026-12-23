@@ -1,15 +1,16 @@
+import { it } from '../utils/format';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { SOURCES } from '../data/portfolio';
 import type { Kind, SourceId } from '../data/types';
 
 const KINDS: Record<Kind, { label: string; cls: string; tip: string }> = {
-  actual: { label: 'Actual', cls: 'border-navy text-navy', tip: 'A fact of the mandate or of the published allocation.' },
-  historical: { label: 'Historical', cls: 'border-[#4d5b72] text-[#3d4a60]', tip: 'Market history, or a replay of today’s weights over it.' },
-  estimated: { label: 'Estimated', cls: 'border-golddeep text-golddeep', tip: 'A model estimate, not an observation.' },
-  assumed: { label: 'Assumed', cls: 'border-golddeep text-golddeep border-dashed', tip: 'A judgement or an input that someone chose.' },
-  simulated: { label: 'Simulated', cls: 'border-[#6a4596] text-[#6a4596]', tip: 'Output of a random simulation. Not a forecast.' },
-  hypothetical: { label: 'Hypothetical', cls: 'border-[#6a4596] text-[#6a4596] border-dashed', tip: 'A what-if that has not happened.' },
-  unavailable: { label: 'Not available', cls: 'border-[#8b94a3] text-muted border-dashed', tip: 'Cannot be calculated from the data available.' },
+  actual: { label: 'Effettivo', cls: 'border-navy text-navy', tip: 'Un dato del mandato o dell’allocazione pubblicata.' },
+  historical: { label: 'Storico', cls: 'border-[#4d5b72] text-[#3d4a60]', tip: 'Storia di mercato, oppure i pesi di oggi applicati al passato.' },
+  estimated: { label: 'Stimato', cls: 'border-golddeep text-golddeep', tip: 'Una stima del modello, non un’osservazione.' },
+  assumed: { label: 'Ipotizzato', cls: 'border-golddeep text-golddeep border-dashed', tip: 'Un giudizio o un valore scelto da qualcuno.' },
+  simulated: { label: 'Simulato', cls: 'border-[#6a4596] text-[#6a4596]', tip: 'Risultato di una simulazione casuale. Non è una previsione.' },
+  hypothetical: { label: 'Ipotetico', cls: 'border-[#6a4596] text-[#6a4596] border-dashed', tip: 'Un “che cosa succederebbe se” che non è avvenuto.' },
+  unavailable: { label: 'Non disponibile', cls: 'border-[#8b94a3] text-muted border-dashed', tip: 'Non calcolabile con i dati disponibili.' },
 };
 
 export function KindTag({ kind }: { kind: Kind }) {
@@ -52,7 +53,7 @@ export function Metric({ label, value, kind, method, source, tone, compare }: { 
   return (
     <div className="border-b border-line py-2">
       <div className="flex items-center gap-3">
-        <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)} className="flex min-w-0 flex-1 items-center gap-2 text-left" title="Show source and method">
+        <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)} className="flex min-w-0 flex-1 items-center gap-2 text-left" title="Mostra fonte e metodo">
           <span className="text-ink underline decoration-line decoration-dotted underline-offset-4">{label}</span>
           <KindTag kind={kind} />
         </button>
@@ -61,7 +62,7 @@ export function Metric({ label, value, kind, method, source, tone, compare }: { 
           {compare && <span className="block text-[0.8rem] text-muted">{compare}</span>}
         </span>
       </div>
-      {open && <p id={id} className="mt-1.5 max-w-[62ch] text-[0.86rem] text-muted">{method} <span className="text-ink">Source: {SOURCES[source].name}.</span></p>}
+      {open && <p id={id} className="mt-1.5 max-w-[62ch] text-[0.86rem] text-muted">{method} <span className="text-ink">Fonte: {SOURCES[source].name}.</span></p>}
     </div>
   );
 }
@@ -91,7 +92,7 @@ export function NumField({ value, onChange, label, min = -Infinity, max = Infini
       <input id={id} className="field text-right" inputMode="decimal" type="number" step={step} min={Number.isFinite(min) ? min : undefined} max={Number.isFinite(max) ? max : undefined} value={text} aria-invalid={bad}
         onChange={(e) => { setText(e.target.value); const n = parse(e.target.value); if (n !== null) { setSeen(n); onChange(n); } }}
         onBlur={() => bad && setText(show(value))} />
-      {bad && !hideLabel && <span className="mt-0.5 block text-[0.8rem] text-loss">Enter {integer ? 'a whole number' : 'a number'}{Number.isFinite(min) && Number.isFinite(max) ? ` from ${min.toLocaleString('en-GB')} to ${max.toLocaleString('en-GB')}` : Number.isFinite(min) ? ` of at least ${min.toLocaleString('en-GB')}` : ''}.</span>}
+      {bad && !hideLabel && <span className="mt-0.5 block text-[0.8rem] text-loss">Inserisci {integer ? 'un numero intero' : 'un numero'}{Number.isFinite(min) && Number.isFinite(max) ? ` da ${it(min)} a ${it(max)}` : Number.isFinite(min) ? ` non inferiore a ${it(min)}` : ''}.</span>}
     </div>
   );
 }
@@ -104,7 +105,7 @@ export function Notice({ tone = 'info', title, children }: { tone?: 'info' | 'wa
 export function CheckRow({ ok, label, detail }: { ok: boolean; label: string; detail: string }) {
   return (
     <li className="flex items-baseline justify-between gap-3 border-b border-line py-1.5 last:border-0">
-      <span><span aria-hidden className={`mr-2 inline-block w-3 font-bold ${ok ? 'text-gain' : 'text-loss'}`}>{ok ? '✓' : '✕'}</span><span className="sr-only">{ok ? 'Met: ' : 'Not met: '}</span>{label}</span>
+      <span><span aria-hidden className={`mr-2 inline-block w-3 font-bold ${ok ? 'text-gain' : 'text-loss'}`}>{ok ? '✓' : '✕'}</span><span className="sr-only">{ok ? 'Rispettato: ' : 'Non rispettato: '}</span>{label}</span>
       <span className={ok ? 'text-muted' : 'font-medium text-loss'}>{detail}</span>
     </li>
   );

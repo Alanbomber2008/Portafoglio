@@ -29,7 +29,7 @@ class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   static getDerivedStateFromError() { return { failed: true }; }
   render() {
     return this.state.failed
-      ? <Page title="This page stopped working"><Notice tone="error">Reload the page to continue. Your saved scenarios are kept in this browser. <button type="button" className="btn ml-3" onClick={() => location.reload()}>Reload</button></Notice></Page>
+      ? <Page title="Questa pagina si è bloccata"><Notice tone="error">Ricarica la pagina per continuare. Gli scenari salvati restano in questo browser. <button type="button" className="btn ml-3" onClick={() => location.reload()}>Ricarica</button></Notice></Page>
       : this.props.children;
   }
 }
@@ -41,8 +41,8 @@ export function App() {
   return (
     <Layout route={route}>
       <Boundary key={section}>
-        <Suspense fallback={<p className="p-10 text-muted" role="status">Loading…</p>}>
-          {P ? <P id={id} /> : <Page title="Page not found"><Notice>There is nothing at this address. <a href="#/">Go to the dashboard</a>.</Notice></Page>}
+        <Suspense fallback={<p className="p-10 text-muted" role="status">Caricamento…</p>}>
+          {P ? <P id={id} /> : <Page title="Pagina non trovata"><Notice>A questo indirizzo non c’è nulla. <a href="#/">Vai alla pagina iniziale</a>.</Notice></Page>}
         </Suspense>
       </Boundary>
     </Layout>

@@ -90,16 +90,16 @@ export function YearsField({ mu, vol, capital }: { mu: number; vol: number; capi
   const n = count(shape), other = count(shape === 't5' ? 'normal' : 't5');
   return (
     <div>
-      <canvas ref={cv} className="block h-[300px] w-full cursor-ew-resize touch-pan-y sm:h-[340px]" role="img" aria-label={`${n} of 1,000 simulated years end at ${pct(cut, 0)} or worse`}
+      <canvas ref={cv} className="block h-[300px] w-full cursor-ew-resize touch-pan-y sm:h-[340px]" role="img" aria-label={`${n} anni simulati su 1.000 chiudono a ${pct(cut, 0)} o peggio`}
         onPointerDown={(e) => { drag.current = true; e.currentTarget.setPointerCapture(e.pointerId); place(value(e)); }}
         onPointerUp={() => { drag.current = false; }} onPointerCancel={() => { drag.current = false; }} onPointerLeave={() => setAt(null)}
         onPointerMove={(e) => { const r = value(e); if (drag.current) place(r); const b = Math.floor(r / lay.bin); const from = b * lay.bin, to = from + lay.bin; const c = years[shape].filter((q) => q >= from && q < to).length; if (!at || at.from !== from || at.n !== c) setAt({ from, to, n: c }); }} />
-      <p className="mt-1 min-h-6 text-center text-[0.9rem] text-muted">{at ? `${pct(at.from, lay.bin % 1 ? 1 : 0)} to ${pct(at.to, lay.bin % 1 ? 1 : 0)}: ${at.n} ${at.n === 1 ? 'year' : 'years'}` : 'Each dot is one simulated year. Drag the gold line.'}</p>
+      <p className="mt-1 min-h-6 text-center text-[0.9rem] text-muted">{at ? `Da ${pct(at.from, lay.bin % 1 ? 1 : 0)} a ${pct(at.to, lay.bin % 1 ? 1 : 0)}: ${at.n} ${at.n === 1 ? 'anno' : 'anni'}` : 'Ogni punto è un anno simulato. Trascina la linea dorata.'}</p>
       <div className="mt-6 grid items-center gap-x-12 gap-y-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <p className="font-serif text-[1.5rem] leading-snug" aria-live="polite"><strong className="font-medium text-[#e6bf66]">{n} in 1,000</strong> years lose {pct(-cut, 0)} or more, at least {eurM((-cut * capital) / 100, 1)}. With {shape === 't5' ? 'a bell curve' : 'fat tails'} it would be {other}.</p>
+        <p className="font-serif text-[1.5rem] leading-snug" aria-live="polite"><strong className="font-medium text-[#e6bf66]">{n} su 1.000</strong> anni perdono il {pct(-cut, 0)} o più, cioè almeno {eurM((-cut * capital) / 100, 1)}. Con {shape === 't5' ? 'una curva a campana' : 'le code grasse'} sarebbero {other}.</p>
         <div>
-          <label className="block"><span className="mb-1 block text-[0.9rem] text-muted">A year this bad: {pct(cut, 0)}</span><input type="range" className="w-full" min={-60} max={0} value={cut} onChange={(e) => setCut(Number(e.target.value))} /></label>
-          <div className="mt-4 flex flex-wrap items-center gap-3"><Seg label="Shape of the distribution" value={shape} onChange={setShape} options={[{ id: 't5', label: 'Fat tails' }, { id: 'normal', label: 'Bell curve' }]} /><button type="button" className="btn" onClick={() => setSeed((s) => s + 1)}>Draw again</button><KindTag kind="simulated" /></div>
+          <label className="block"><span className="mb-1 block text-[0.9rem] text-muted">Un anno così negativo: {pct(cut, 0)}</span><input type="range" className="w-full" min={-60} max={0} value={cut} onChange={(e) => setCut(Number(e.target.value))} /></label>
+          <div className="mt-4 flex flex-wrap items-center gap-3"><Seg label="Forma della distribuzione" value={shape} onChange={setShape} options={[{ id: 't5', label: 'Code grasse' }, { id: 'normal', label: 'Curva a campana' }]} /><button type="button" className="btn" onClick={() => setSeed((s) => s + 1)}>Nuova estrazione</button><KindTag kind="simulated" /></div>
         </div>
       </div>
     </div>

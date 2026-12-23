@@ -17,60 +17,60 @@ export function Risk() {
   const [tail, setTail] = useState<Tail>('t5');
   const [sort, setSort] = useState<'risk' | 'marginal' | 'weight'>('risk');
   return (
-    <Page title="Risk engine" lede="Volatility, its sources, and what a bad year could cost.">
+    <Page title="Motore di rischio" lede="La volatilità, le sue fonti e quanto potrebbe costare un anno negativo.">
       <Gate p={p}>{(a, m) => {
         const pr = pillarRisk(a);
         const rows = HOLDINGS.map((h, i) => ({ h, i, weight: a.w[i], marginal: a.risk.marginal[i], risk: a.risk.share[i] })).sort((x, y) => y[sort] - x[sort]);
         const ret = p.table ? portfolioReturns(p.table, p.weights) : null;
         const hist = ret && p.table ? summary(ret, p.table.periodsPerYear, PUBLISHED.riskFree / 100) : null;
-        const per = p.table ? ({ 252: 'one day', 52: 'one week', 12: 'one month', 4: 'one quarter', 1: 'one year' } as Record<number, string>)[p.table.periodsPerYear] : '';
+        const per = p.table ? ({ 252: 'un giorno', 52: 'una settimana', 12: 'un mese', 4: 'un trimestre', 1: 'un anno' } as Record<number, string>)[p.table.periodsPerYear] : '';
         const kind = p.asPublished ? 'estimated' : 'hypothetical';
         const gap = Math.abs(sum(a.risk.component) - a.risk.vol);
         return (
           <>
             <div className="grid gap-5 lg:grid-cols-2">
-              <Panel title="Portfolio risk">
-                <Metric label="Volatility, annualised" value={frac(a.risk.vol, 2)} kind={kind} source="platform" method="σ = √(wᵀΣw). With the original weights it equals the published 15.0%, because the group volatilities are solved to match it." />
-                <Metric label="Historical volatility" value={hist ? frac(hist.vol, 2) : 'Needs prices'} kind={hist ? 'historical' : 'unavailable'} source={hist ? 'user' : 'platform'} method={hist ? 'Standard deviation of your imported returns, annualised.' : METRICS.histVol.method} />
+              <Panel title="Rischio del portafoglio">
+                <Metric label="Volatilità, annualizzata" value={frac(a.risk.vol, 2)} kind={kind} source="platform" method="σ = √(wᵀΣw). Con i pesi originali è pari al 15,0% pubblicato, perché le volatilità di gruppo sono risolte per riprodurlo." />
+                <Metric label="Volatilità storica" value={hist ? frac(hist.vol, 2) : 'Servono i prezzi'} kind={hist ? 'historical' : 'unavailable'} source={hist ? 'user' : 'platform'} method={hist ? 'Deviazione standard dei rendimenti che hai importato, annualizzata.' : METRICS.histVol.method} />
                 <Metric {...METRICS.maxDD} value={pct(PUBLISHED.maxDrawdown)} tone="loss" />
-                <Metric label="Maximum drawdown from your prices" value={hist ? frac(hist.maxDD) : 'Needs prices'} kind={hist ? 'historical' : 'unavailable'} source={hist ? 'user' : 'platform'} method="Worst fall from a previous peak in the imported series." />
-                <Metric label="Diversification ratio" value={num(a.diversification)} kind={kind} source="platform" method="Weighted average of stand-alone volatilities ÷ portfolio volatility. Above 1 means diversification is reducing risk." />
-                <Metric label="Beta, published" value={num(PUBLISHED.beta)} kind="estimated" source="report" method="Stated by the team against global equities." />
+                <Metric label="Drawdown massimo dai tuoi prezzi" value={hist ? frac(hist.maxDD) : 'Servono i prezzi'} kind={hist ? 'historical' : 'unavailable'} source={hist ? 'user' : 'platform'} method="La peggiore caduta da un massimo precedente nella serie importata." />
+                <Metric label="Indice di diversificazione" value={num(a.diversification)} kind={kind} source="platform" method="Media ponderata delle singole volatilità ÷ volatilità del portafoglio. Sopra 1 la diversificazione sta riducendo il rischio." />
+                <Metric label="Beta, pubblicato" value={num(PUBLISHED.beta)} kind="estimated" source="report" method="Indicato dal team rispetto alle azioni globali." />
               </Panel>
-              <Panel title="Concentration">
-                <Metric label="Herfindahl index, capital" value={num(a.hhi, 4)} kind={p.modified ? 'hypothetical' : 'actual'} source="platform" method="Σw². It is 0.0417 for 24 equal weights and 1 for a single holding." />
-                <Metric label="Effective holdings, by capital" value={num(a.effective, 1)} kind={p.modified ? 'hypothetical' : 'actual'} source="platform" method="1 ÷ Σw²." />
-                <Metric label="Effective holdings, by risk" value={num(1 / sum(a.risk.share.map((x) => x * x)), 1)} kind={kind} source="platform" method="1 ÷ Σ(share of risk)². Lower than the capital figure when risk is more concentrated than capital." />
-                <Metric label="Five largest holdings" value={pct(a.top5)} kind={p.modified ? 'hypothetical' : 'actual'} source="platform" method="Sum of the five largest weights." />
-                <Metric label="Largest contribution to risk" value={(() => { const i = a.risk.share.indexOf(Math.max(...a.risk.share)); return `${HOLDINGS[i].name}, ${frac(a.risk.share[i])}`; })()} kind={kind} source="platform" method="From the calibrated model. The report names Thales as the largest, at 8.0%. The model matches Thales but places Allianz slightly above it, because it has to give every holding in a pillar the same volatility." />
+              <Panel title="Concentrazione">
+                <Metric label="Indice di Herfindahl, capitale" value={num(a.hhi, 4)} kind={p.modified ? 'hypothetical' : 'actual'} source="platform" method="Σw². Vale 0,0417 con 24 pesi uguali e 1 con una sola posizione." />
+                <Metric label="Posizioni effettive, per capitale" value={num(a.effective, 1)} kind={p.modified ? 'hypothetical' : 'actual'} source="platform" method="1 ÷ Σw²." />
+                <Metric label="Posizioni effettive, per rischio" value={num(1 / sum(a.risk.share.map((x) => x * x)), 1)} kind={kind} source="platform" method="1 ÷ Σ(quota di rischio)². È più basso del dato sul capitale quando il rischio è più concentrato del capitale." />
+                <Metric label="Prime cinque posizioni" value={pct(a.top5)} kind={p.modified ? 'hypothetical' : 'actual'} source="platform" method="Somma dei cinque pesi più grandi." />
+                <Metric label="Maggior contributo al rischio" value={(() => { const i = a.risk.share.indexOf(Math.max(...a.risk.share)); return `${HOLDINGS[i].name}, ${frac(a.risk.share[i])}`; })()} kind={kind} source="platform" method="Dal modello calibrato. Il report indica Thales come la maggiore, con l’8,0%. Il modello riproduce Thales ma pone Allianz poco sopra, perché deve dare la stessa volatilità a tutti gli strumenti di un pilastro." />
               </Panel>
             </div>
 
-            <Panel title="Value at risk and expected shortfall" kind={kind} right={<Seg label="Distribution" value={tail} onChange={setTail} options={[{ id: 't5', label: 'Student-t, 5 df' }, { id: 'normal', label: 'Normal' }]} />}
-              note="Loss relative to starting capital: quantile × σ × √T − μ × T. Scaling by √T assumes independent returns, which understates long slumps. CVaR is the average loss beyond VaR.">
-              <NumField className="mb-4 max-w-[180px]" label="Horizon in years" value={years} min={0.02} max={10} step={0.25} onChange={setYears} />
-              <Scroll><table className="tbl"><thead><tr><th>Method</th><th>Period</th><th>Confidence</th><th className="num">VaR</th><th className="num">VaR in euro</th><th className="num">CVaR</th><th className="num">CVaR in euro</th></tr></thead><tbody>
-                {([95, 99] as const).map((c) => { const v = parametricVar(a.ret, a.risk.vol, years, c, tail); return <tr key={c}><td>Parametric</td><td>{num(years, years % 1 ? 2 : 0)} {years === 1 ? 'year' : 'years'}</td><td>{c}%</td><td className="num text-loss">{frac(-v.var)}</td><td className="num">{eur(-v.var * p.capital)}</td><td className="num text-loss">{frac(-v.cvar)}</td><td className="num">{eur(-v.cvar * p.capital)}</td></tr>; })}
-                {hist ? ([['95%', hist.var95], ['99%', hist.var99]] as const).map(([c, v]) => <tr key={c}><td>Historical, your prices</td><td>{per}</td><td>{c}</td><td className="num text-loss">{frac(-v.var)}</td><td className="num">{eur(-v.var * p.capital)}</td><td className="num text-loss">{frac(-v.cvar)}</td><td className="num">{eur(-v.cvar * p.capital)}</td></tr>)
-                  : <tr><td>Historical</td><td colSpan={6} className="text-muted">Not calculable: the source has no price series. <a href="#/data">Import prices</a> to add it.</td></tr>}
+            <Panel title="Value at Risk ed expected shortfall" kind={kind} right={<Seg label="Distribuzione" value={tail} onChange={setTail} options={[{ id: 't5', label: 'Student-t, 5 gdl' }, { id: 'normal', label: 'Normale' }]} />}
+              note="Perdita rispetto al capitale iniziale: quantile × σ × √T − μ × T. Scalare per √T presuppone rendimenti indipendenti e sottostima i ribassi lunghi. Il CVaR è la perdita media oltre il VaR.">
+              <NumField className="mb-4 max-w-[180px]" label="Orizzonte in anni" value={years} min={0.02} max={10} step={0.25} onChange={setYears} />
+              <Scroll><table className="tbl"><thead><tr><th>Metodo</th><th>Periodo</th><th>Confidenza</th><th className="num">VaR</th><th className="num">VaR in euro</th><th className="num">CVaR</th><th className="num">CVaR in euro</th></tr></thead><tbody>
+                {([95, 99] as const).map((c) => { const v = parametricVar(a.ret, a.risk.vol, years, c, tail); return <tr key={c}><td>Parametrico</td><td>{num(years, years % 1 ? 2 : 0)} {years === 1 ? 'anno' : 'anni'}</td><td>{c}%</td><td className="num text-loss">{frac(-v.var)}</td><td className="num">{eur(-v.var * p.capital)}</td><td className="num text-loss">{frac(-v.cvar)}</td><td className="num">{eur(-v.cvar * p.capital)}</td></tr>; })}
+                {hist ? ([['95%', hist.var95], ['99%', hist.var99]] as const).map(([c, v]) => <tr key={c}><td>Storico, dai tuoi prezzi</td><td>{per}</td><td>{c}</td><td className="num text-loss">{frac(-v.var)}</td><td className="num">{eur(-v.var * p.capital)}</td><td className="num text-loss">{frac(-v.cvar)}</td><td className="num">{eur(-v.cvar * p.capital)}</td></tr>)
+                  : <tr><td>Storico</td><td colSpan={6} className="text-muted">Non calcolabile: la fonte non ha serie di prezzi. <a href="#/data">Importa i prezzi</a> per aggiungerlo.</td></tr>}
               </tbody></table></Scroll>
-              <p className="mt-3 text-[0.9rem]">For comparison, the report’s own simulation gives a CVaR 95% of −21.2% over one year and −27.0% over three.</p>
+              <p className="mt-3 text-[0.9rem]">Per confronto, la simulazione del report dà un CVaR 95% di −21,2% su un anno e −27,0% su tre.</p>
             </Panel>
 
-            <Panel title="Contribution to risk by pillar" kind={kind}>
-              <Bars label="Capital and risk by pillar" vertical labelWidth={150} data={PILLARS.map((x, i) => ({ name: x.name, c: HOLDINGS.reduce((s, h, k) => s + (h.pillar === x.id ? a.w[k] * 100 : 0), 0), r: pr[i] }))} series={[{ key: 'c', name: 'Share of capital', color: INK.navy }, { key: 'r', name: 'Share of risk', color: INK.gold }]} fmt={(v) => pct(v, v % 1 ? 1 : 0)} />
+            <Panel title="Contributo al rischio per pilastro" kind={kind}>
+              <Bars label="Capitale e rischio per pilastro" vertical labelWidth={150} data={PILLARS.map((x, i) => ({ name: x.name, c: HOLDINGS.reduce((s, h, k) => s + (h.pillar === x.id ? a.w[k] * 100 : 0), 0), r: pr[i] }))} series={[{ key: 'c', name: 'Quota di capitale', color: INK.navy }, { key: 'r', name: 'Quota di rischio', color: INK.gold }]} fmt={(v) => pct(v, v % 1 ? 1 : 0)} />
             </Panel>
 
-            <Panel title="Contribution to risk by instrument" kind={kind} right={<Seg label="Sort by" value={sort} onChange={setSort} options={[{ id: 'risk', label: 'Share of risk' }, { id: 'marginal', label: 'Marginal' }, { id: 'weight', label: 'Weight' }]} />}>
-              <Scroll><table className="tbl"><thead><tr><th>Instrument</th><th className="num">Weight</th><th className="num">Volatility used</th><th className="num">Marginal (MCTR)</th><th className="num">Component</th><th className="num">Share</th></tr></thead>
-                <tbody>{rows.map(({ h, i }) => <tr key={h.id} className="cursor-pointer" onClick={() => go(`holdings/${h.id}`)}><td className="whitespace-nowrap"><Swatch color={PILLAR[h.pillar].color} /><a href={`#/holdings/${h.id}`} className="text-ink">{h.name}</a></td><td className="num">{frac(a.w[i], 2)}</td><td className="num">{frac(m.vols[i])}</td><td className="num">{num(a.risk.marginal[i], 3)}</td><td className="num">{num(a.risk.component[i] * 100)} pp</td><td className="num">{frac(a.risk.share[i])}</td></tr>)}</tbody>
-                <tfoot><tr><td>Total</td><td className="num">{pct(a.total, 2)}</td><td /><td /><td className="num">{num(sum(a.risk.component) * 100)} pp</td><td className="num">{frac(sum(a.risk.share))}</td></tr></tfoot></table></Scroll>
-              <p className="mt-3 text-[0.9rem]"><KindTag kind={kind} /> <span className={gap < 1e-9 ? 'text-gain' : 'text-loss'}>{gap < 1e-9 ? 'Reconciled' : 'Not reconciled'}</span>: components add up to {num(sum(a.risk.component) * 100, 4)}%, total volatility is {num(a.risk.vol * 100, 4)}%.</p>
+            <Panel title="Contributo al rischio per strumento" kind={kind} right={<Seg label="Ordina per" value={sort} onChange={setSort} options={[{ id: 'risk', label: 'Quota di rischio' }, { id: 'marginal', label: 'Marginale' }, { id: 'weight', label: 'Peso' }]} />}>
+              <Scroll><table className="tbl"><thead><tr><th>Strumento</th><th className="num">Peso</th><th className="num">Volatilità usata</th><th className="num">Marginale (MCTR)</th><th className="num">Componente</th><th className="num">Quota</th></tr></thead>
+                <tbody>{rows.map(({ h, i }) => <tr key={h.id} className="cursor-pointer" onClick={() => go(`holdings/${h.id}`)}><td className="whitespace-nowrap"><Swatch color={PILLAR[h.pillar].color} /><a href={`#/holdings/${h.id}`} className="text-ink">{h.name}</a></td><td className="num">{frac(a.w[i], 2)}</td><td className="num">{frac(m.vols[i])}</td><td className="num">{num(a.risk.marginal[i], 3)}</td><td className="num">{num(a.risk.component[i] * 100)} p.p.</td><td className="num">{frac(a.risk.share[i])}</td></tr>)}</tbody>
+                <tfoot><tr><td>Totale</td><td className="num">{pct(a.total, 2)}</td><td /><td /><td className="num">{num(sum(a.risk.component) * 100)} p.p.</td><td className="num">{frac(sum(a.risk.share))}</td></tr></tfoot></table></Scroll>
+              <p className="mt-3 text-[0.9rem]"><KindTag kind={kind} /> <span className={gap < 1e-9 ? 'text-gain' : 'text-loss'}>{gap < 1e-9 ? 'I conti tornano' : 'I conti non tornano'}</span>: le componenti sommano a {num(sum(a.risk.component) * 100, 4)}%, la volatilità totale è {num(a.risk.vol * 100, 4)}%.</p>
             </Panel>
 
-            <Notice title="Where these numbers come from">
-              {m.basis === 'imported' ? 'Covariance comes from your price file: half Ledoit–Wolf shrinkage and half EWMA with λ 0.97, as in the deck.'
-                : 'Correlations are the report’s own, read back from its heatmap. Volatilities are not published per instrument, so the engine solves for one value per group (six groups) that reproduces the published 15.0% volatility and all published risk shares. They describe a group, not a single instrument.'} <a href="#/data">See the methods and change the assumptions</a>.
+            <Notice title="Da dove vengono questi numeri">
+              {m.basis === 'imported' ? 'La covarianza viene dal tuo file di prezzi: metà shrinkage di Ledoit–Wolf e metà EWMA con λ 0,97, come nella presentazione.'
+                : 'Le correlazioni sono quelle del report, rilette dalla sua mappa. Le volatilità non sono pubblicate per strumento, quindi il motore trova un valore per gruppo (sei gruppi) che riproduce la volatilità pubblicata del 15,0% e tutte le quote di rischio pubblicate. Descrivono un gruppo, non un singolo strumento.'} <a href="#/data">Vedi i metodi e cambia le ipotesi</a>.
             </Notice>
           </>);
       }}</Gate>

@@ -195,12 +195,12 @@ describe('price analytics (synthetic fixtures, used in tests only)', () => {
   it('imports a price file without inventing rows', () => {
     const draw = sampler(9, 'normal');
     const head = csvTemplate().trim();
-    const px = head.split(',').slice(1).map(() => 100);
+    const px = head.split(';').slice(1).map(() => 100);
     const rows = Array.from({ length: 120 }, (_, k) => {
       const d = new Date(Date.UTC(2024, 0, 5 + 7 * k)).toISOString().slice(0, 10);
       const common = draw() * 0.01;
       px.forEach((_, i) => (px[i] *= 1 + common + draw() * 0.015));
-      return `${d},${px.map((x, i) => (k === 5 && i === 0 ? '' : x.toFixed(6))).join(',')}`;
+      return `${d};${px.map((x, i) => (k === 5 && i === 0 ? '' : x.toFixed(6).replace('.', ','))).join(';')}`;
     });
     const r = parsePrices([head, ...rows].join('\n'), 'x.csv');
     if ('error' in r) throw new Error(r.error);
@@ -225,8 +225,8 @@ describe('black swan tools', () => {
     const s = scaleShock(SCENARIOS.find((x) => x.id === 'severe')!.shock, 2.5);
     expect(s.buckets.financials).toBe(-100);
     expect(s.buckets.gold).toBe(-12.5);
-    expect(readSwan(swanName('Recession', 1.5))).toMatchObject({ size: 1.5, preset: { id: 'recession' } });
-    expect(readSwan('Recession (edited)').preset).toBeNull();
+    expect(readSwan(swanName('Recessione', 1.5))).toMatchObject({ size: 1.5, preset: { id: 'recession' } });
+    expect(readSwan('Recessione (modificato)').preset).toBeNull();
   });
   it('keeps the total at 100% when one pillar moves, even from extremes', () => {
     const all = rebalancePillar(ORIGINAL_WEIGHTS, 'ai', 100);

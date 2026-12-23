@@ -13,14 +13,14 @@ import { decompose, diversificationRatio, parametricVar, stressCorrelation, tail
 import { SCENARIOS } from '../engine/stress';
 import { protectedReturn, putPrice } from '../engine/swan';
 import { rng, sampler } from '../simulations/montecarlo';
-import { eur, eurM, frac, num, pct } from '../utils/format';
+import { eur, eurM, frac, num, pct, it } from '../utils/format';
 import { usePortfolio } from '../utils/store';
 import { every } from './shared';
 
 /** The address can name an event (black-swan/recession) or a part of the page (black-swan/tails). */
 export function BlackSwan({ id }: { id?: string }) {
   const p = usePortfolio();
-  useEffect(() => { document.title = 'Black Swan – UNICA Portfolio Intelligence'; }, []);
+  useEffect(() => { document.title = 'Cigno nero – UNICA Portfolio Intelligence'; }, []);
   useEffect(() => {
     if (!id) return;
     const event = SCENARIOS.some((s) => s.id === id);
@@ -32,36 +32,36 @@ export function BlackSwan({ id }: { id?: string }) {
     <>
       <section className="on-dark px-4 pt-16 pb-24 sm:px-6 lg:pt-24">
         <div className="mx-auto max-w-[1240px]">
-          <header className="mx-auto max-w-[820px] text-center"><h1 className="text-[clamp(3.2rem,9vw,7rem)] leading-[0.98]">Black Swan</h1><p className="mx-auto mt-5 max-w-[50ch] text-[1.25rem] text-balance text-muted">Nassim Taleb’s ideas, applied to these 24 holdings. The point is not to predict the extreme, but to stop it deciding everything by itself.</p></header>
+          <header className="mx-auto max-w-[820px] text-center"><h1 className="text-[clamp(3.2rem,9vw,7rem)] leading-[0.98]">Cigno nero</h1><p className="mx-auto mt-5 max-w-[50ch] text-[1.25rem] text-balance text-muted">Le idee di Nassim Taleb applicate a questi 24 strumenti. Lo scopo non è prevedere l’estremo, ma impedire che da solo decida tutto.</p></header>
           <div id="flow" className="anchor pt-14">
-            <header className="mx-auto mb-8 max-w-[760px] text-center"><h2 className="display text-[clamp(1.9rem,3.6vw,2.7rem)]">Follow the loss</h2><p className="mt-3 text-muted">Choose an event and trace it through the pillars to every holding. Select a holding to open it.</p><div className="mt-3"><KindTag kind="hypothetical" /></div></header>
+            <header className="mx-auto mb-8 max-w-[760px] text-center"><h2 className="display text-[clamp(1.9rem,3.6vw,2.7rem)]">Segui la perdita</h2><p className="mt-3 text-muted">Scegli un evento e seguilo attraverso i pilastri fino a ogni strumento. Seleziona uno strumento per aprirlo.</p><div className="mt-3"><KindTag kind="hypothetical" /></div></header>
             <Gate p={p}>{(a) => <SwanFlow p={p} a={a} />}</Gate>
-            <p className="mx-auto mt-10 max-w-[76ch] text-center text-[0.94rem] text-muted">The shock sizes are illustrative assumptions made for this platform. An event you can list in advance is at most what Taleb calls a grey swan. The same event is now selected in <a href="#/stress">Stress tests</a> and in the <a href="#/reports">PDF report</a>.</p>
+            <p className="mx-auto mt-10 max-w-[76ch] text-center text-[0.94rem] text-muted">L’entità degli shock è un’ipotesi illustrativa di questa piattaforma. Un evento che si può elencare in anticipo è al massimo ciò che Taleb chiama cigno grigio. Lo stesso evento è ora selezionato negli <a href="#/stress">Stress test</a> e nel <a href="#/reports">report PDF</a>.</p>
           </div>
         </div>
       </section>
       <div className="mx-auto grid max-w-[1288px] gap-6 px-4 pt-16 pb-24 sm:px-6">
       <Gate p={p}>{(a, m) => <><Tails a={a} capital={p.capital} /><Crisis a={a} m={m} /><Ruin a={a} capital={p.capital} /></>}</Gate>
-      <Panel id="years" title="Rare years carry the record" kind="historical" note="*To 4 December 2026. The published yearly returns of the original weights, chosen with hindsight. Leaving a year out is arithmetic, not a strategy: nobody can know in advance which year to skip."><p className="mb-8 max-w-[70ch]">In Extremistan, a few observations make most of the total. Take one out and see.</p><YearsRemoved /></Panel>
+      <Panel id="years" title="Pochi anni rari reggono lo storico" kind="historical" note="*Fino al 4 dicembre 2026. Sono i rendimenti annuali pubblicati per i pesi originali, scelti con il senno di poi. Togliere un anno è aritmetica, non una strategia: nessuno può sapere prima quale anno saltare."><p className="mb-8 max-w-[70ch]">In Extremistan poche osservazioni fanno quasi tutto il totale. Togline una e guarda.</p><YearsRemoved /></Panel>
       <Gate p={p}>{(a) => <Protection a={a} capital={p.capital} />}</Gate>
       <Worlds />
       <Turkey />
-      <Panel title="Fragile, robust, antifragile" kind="assumed">
+      <Panel title="Fragile, robusto, antifragile" kind="assumed">
         <div className="grid gap-6 lg:grid-cols-3">
-          <div><h3 className="text-[1.12rem]">Where it is fragile</h3><ul className="bullets"><li>A general fall in shares: 73% of the original portfolio is in equities</li><li>Correlations rising together, as the test above shows</li><li>Expensive US cyber names, at 100–190 times expected earnings</li><li>Any error shared by the whole model, because every pillar relies on it</li></ul></div>
-          <div><h3 className="text-[1.12rem]">Where it is robust</h3><ul className="bullets"><li>No holding above 8% in the original portfolio, so no single failure is fatal</li><li>No borrowing, no short positions and no crypto</li><li>Short bonds and gold that can be sold to rebalance</li><li>Rules written before the crisis, not during it</li></ul></div>
-          <div><h3 className="text-[1.12rem]">Is it antifragile?</h3><p>Not in Taleb’s sense. An antifragile position gains more as disorder grows, usually through options that lose a little often and win a lot rarely. This portfolio holds none.</p><p className="mt-2">Its closest equivalent is the habit of buying what has fallen at each quarterly rebalancing. That helps only if the assets recover.</p></div>
+          <div><h3 className="text-[1.12rem]">Dove è fragile</h3><ul className="bullets"><li>Un calo generale delle azioni: il 73% del portafoglio originale è azionario</li><li>Correlazioni che salgono tutte insieme, come mostra il test qui sopra</li><li>Titoli USA della cybersicurezza costosi, a 100–190 volte gli utili attesi</li><li>Qualsiasi errore comune a tutto il modello, perché ogni pilastro vi si appoggia</li></ul></div>
+          <div><h3 className="text-[1.12rem]">Dove è robusto</h3><ul className="bullets"><li>Nessuna posizione sopra l’8% nel portafoglio originale, quindi nessun fallimento singolo è fatale</li><li>Niente debito, niente posizioni corte e niente cripto</li><li>Obbligazioni brevi e oro che si possono vendere per ribilanciare</li><li>Regole scritte prima della crisi, non durante</li></ul></div>
+          <div><h3 className="text-[1.12rem]">È antifragile?</h3><p>Non nel senso di Taleb. Una posizione antifragile guadagna di più quando il disordine cresce, di solito con opzioni che perdono poco e spesso e vincono molto e di rado. Questo portafoglio non ne ha.</p><p className="mt-2">Ciò che più ci si avvicina è l’abitudine di comprare ciò che è sceso a ogni ribilanciamento trimestrale. Aiuta solo se quei titoli si riprendono.</p></div>
         </div>
       </Panel>
-      <Panel title="The rules written in advance" right={<KindTag kind="actual" />}>
-        <table className="tbl"><tbody><tr><td className="font-medium">Every quarter</td><td>Rebalance to target weights, and review the exclusion of crypto</td></tr><tr><td className="font-medium">12% below the peak</td><td>Review every view behind the portfolio</td></tr><tr><td className="font-medium">18% below the peak</td><td>Cut equities to 65%, the bottom of the allowed range</td></tr></tbody></table>
+      <Panel title="Le regole scritte in anticipo" right={<KindTag kind="actual" />}>
+        <table className="tbl"><tbody><tr><td className="font-medium">Ogni trimestre</td><td>Ribilanciare ai pesi obiettivo e rivedere l’esclusione delle cripto</td></tr><tr><td className="font-medium">12% sotto il massimo</td><td>Rivedere tutte le view alla base del portafoglio</td></tr><tr><td className="font-medium">18% sotto il massimo</td><td>Ridurre le azioni al 65%, il minimo dell’intervallo ammesso</td></tr></tbody></table>
       </Panel>
-      <Panel title="Vocabulary">
+      <Panel title="Vocabolario">
         <dl className="grid gap-x-10 gap-y-3 md:grid-cols-2">{[
-          ['Black Swan', 'A rare event outside normal expectations, with extreme impact, that people explain as obvious only afterwards.'], ['Fat tails', 'Extreme results that happen far more often than a bell curve allows.'],
-          ['Mediocristan', 'Where no single observation changes the total. Height is an example.'], ['Extremistan', 'Where one observation can outweigh all the rest. Wealth and market returns live here.'],
-          ['Platonicity', 'Mistaking a tidy model for the world it simplifies.'], ['Narrative fallacy', 'Building a story after the fact that makes the past look inevitable.'],
-          ['Model risk', 'The loss that comes from the model itself being wrong.'], ['Tail dependency', 'Assets that look unrelated on calm days and fall together in a crisis.'],
+          ['Cigno nero', 'Un evento raro, fuori dalle attese normali e con impatto estremo, che le persone spiegano come ovvio solo dopo.'], ['Code grasse', 'Risultati estremi che capitano molto più spesso di quanto ammetta una curva a campana.'],
+          ['Mediocristan', 'Dove nessuna singola osservazione cambia il totale. L’altezza è un esempio.'], ['Extremistan', 'Dove una sola osservazione può pesare più di tutte le altre. Qui vivono la ricchezza e i rendimenti di mercato.'],
+          ['Platonicità', 'Scambiare un modello ordinato per il mondo che semplifica.'], ['Fallacia narrativa', 'Costruire a posteriori una storia che fa sembrare inevitabile il passato.'],
+          ['Rischio di modello', 'La perdita che nasce dal modello stesso, quando è sbagliato.'], ['Dipendenza di coda', 'Titoli che nei giorni calmi sembrano scollegati e in una crisi cadono insieme.'],
         ].map(([t, d]) => <div key={t}><dt className="font-medium">{t}</dt><dd>{d}</dd></div>)}</dl>
         <blockquote lang="it" className="mt-12 mb-4 text-center font-serif text-[clamp(1.5rem,3vw,2.2rem)] leading-tight italic">«Non prevedere l’estremo. Impedire che da solo decida tutto.»</blockquote>
       </Panel>
@@ -78,21 +78,21 @@ function Protection({ a, capital }: { a: Analysis; capital: number }) {
   const price = putPrice(k, iv / 100, rf), cost = c * price;
   const at = (r: number) => protectedReturn(r, c, k, iv / 100, rf);
   const data = Array.from({ length: 41 }, (_, i) => { const r = -60 + i * 2.5; return { x: r, plain: r, hedged: at(r / 100) * 100 }; });
-  const shape = cover === 0 ? 'Without options the line is straight: every extra fall hurts by the same amount.' : cover <= 100 ? 'The fall is limited beyond the strike. The price is a slightly lower result in every other year.' : 'Beyond the strike the line turns upwards: the worse the crash, the better the result. That is what Taleb calls antifragile, and it costs money every calm year.';
+  const shape = cover === 0 ? 'Senza opzioni la linea è dritta: ogni caduta in più fa male nella stessa misura.' : cover <= 100 ? 'Oltre lo strike la caduta è limitata. Il prezzo è un risultato un po’ più basso in tutti gli altri anni.' : 'Oltre lo strike la linea sale: peggiore è il crollo, migliore è il risultato. È ciò che Taleb chiama antifragile, e costa denaro in ogni anno tranquillo.';
   return (
-    <Panel id="protection" title="What would make it antifragile?" kind="hypothetical" note={`A one-year put option on the portfolio itself, priced with Black–Scholes and a ${pct(PUBLISHED.riskFree)} rate, paid for by selling part of the portfolio. No such option is in the original, real ones trade on indices rather than on this mix, and crash protection usually costs more than this formula says. Raise the implied volatility to reflect that.`}>
+    <Panel id="protection" title="Che cosa lo renderebbe antifragile?" kind="hypothetical" note={`Un’opzione put a un anno sul portafoglio stesso, prezzata con Black–Scholes e un tasso del ${pct(PUBLISHED.riskFree)}, pagata vendendo una parte del portafoglio. L’originale non contiene opzioni simili, quelle reali sono scritte su indici e non su questo mix, e la protezione dai crolli costa di solito più di quanto dica la formula. Alza la volatilità implicita per tenerne conto.`}>
       <div className="grid gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]">
         <div>
-          <Slide label="Cover" text={`${cover}% of the portfolio`} min={0} max={300} step={25} value={cover} set={setCover} />
-          <Slide label="Protection starts below" text={pct(strike - 100, 0)} min={60} max={100} step={5} value={strike} set={setStrike} />
-          <Slide label="Implied volatility" text={`${iv}%`} min={10} max={60} step={1} value={iv} set={setIv} />
+          <Slide label="Copertura" text={`${cover}% del portafoglio`} min={0} max={300} step={25} value={cover} set={setCover} />
+          <Slide label="La protezione parte sotto" text={pct(strike - 100, 0)} min={60} max={100} step={5} value={strike} set={setStrike} />
+          <Slide label="Volatilità implicita" text={`${iv}%`} min={10} max={60} step={1} value={iv} set={setIv} />
           <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-4" aria-live="polite">
-            <div><dt className="text-muted">Cost of one year</dt><dd className="font-serif text-[1.7rem] leading-tight">{pct(cost * 100, 2)}</dd><dd className="text-muted">{eurM(cost * capital)}</dd></div>
-            <div><dt className="text-muted">Result if the portfolio falls 40%</dt><dd className="font-serif text-[1.7rem] leading-tight">{frac(at(-0.4), 1, true)}</dd></div>
-            <div><dt className="text-muted">Result in the expected year, {frac(a.ret, 1, true)}</dt><dd className="font-serif text-[1.7rem] leading-tight">{frac(at(a.ret), 1, true)}</dd></div>
+            <div><dt className="text-muted">Costo di un anno</dt><dd className="font-serif text-[1.7rem] leading-tight">{pct(cost * 100, 2)}</dd><dd className="text-muted">{eurM(cost * capital)}</dd></div>
+            <div><dt className="text-muted">Risultato se il portafoglio perde il 40%</dt><dd className="font-serif text-[1.7rem] leading-tight">{frac(at(-0.4), 1, true)}</dd></div>
+            <div><dt className="text-muted">Risultato nell’anno atteso, {frac(a.ret, 1, true)}</dt><dd className="font-serif text-[1.7rem] leading-tight">{frac(at(a.ret), 1, true)}</dd></div>
           </dl>
         </div>
-        <div><Lines numericX height={360} label="Result with and without protection" data={data} series={[{ key: 'plain', name: 'As it is', color: INK.grey }, { key: 'hedged', name: 'With protection', color: INK.navy }]} fmt={(v) => pct(v, v % 1 ? 1 : 0)} xFmt={(x) => pct(Number(x), Number(x) % 1 ? 1 : 0, true)} /><p className="mt-2 text-center text-[0.9rem] text-muted">Portfolio return before options (across) and after (up)</p><p className="mt-4">{shape}</p></div>
+        <div><Lines numericX height={360} label="Risultato con e senza protezione" data={data} series={[{ key: 'plain', name: 'Così com’è', color: INK.grey }, { key: 'hedged', name: 'Con protezione', color: INK.navy }]} fmt={(v) => pct(v, v % 1 ? 1 : 0)} xFmt={(x) => pct(Number(x), Number(x) % 1 ? 1 : 0, true)} /><p className="mt-2 text-center text-[0.9rem] text-muted">Rendimento del portafoglio prima delle opzioni (asse orizzontale) e dopo (asse verticale)</p><p className="mt-4">{shape}</p></div>
       </div>
     </Panel>
   );
@@ -107,17 +107,17 @@ function Tails({ a, capital }: { a: Analysis; capital: number }) {
   const pn = tailProbability(z, 'normal'), pt = tailProbability(z, 't5');
   const curve = Array.from({ length: 41 }, (_, i) => { const x = -5 + i * 0.1; return { x, n: Math.log10(tailProbability(x, 'normal')), t: Math.log10(tailProbability(x, 't5')) }; });
   return (
-    <Panel id="tails" title="How surprised would a bell curve be?" kind="estimated" note="Same volatility, two shapes. Overlapping periods are ignored. The fat-tailed curve is also only a model, and real crises can be worse than both.">
+    <Panel id="tails" title="Quanto si sorprenderebbe una curva a campana?" kind="estimated" note="Stessa volatilità, due forme. I periodi sovrapposti sono ignorati. Anche la curva a code grasse è solo un modello, e le crisi vere possono essere peggiori di entrambe.">
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
         <div>
-          <div className="mb-5 flex flex-wrap items-end gap-4"><label className="min-w-[180px] flex-1"><span className="mb-1 block text-[0.86rem] text-muted">A loss of {loss}% ({eur((capital * loss) / 100)})</span><input type="range" className="w-full" min={3} max={50} value={loss} onChange={(e) => setLoss(Number(e.target.value))} /></label><NumField className="w-[120px]" label="Within weeks" value={weeks} min={1} max={52} step={1} integer onChange={setWeeks} /></div>
+          <div className="mb-5 flex flex-wrap items-end gap-4"><label className="min-w-[180px] flex-1"><span className="mb-1 block text-[0.86rem] text-muted">Una perdita del {loss}% ({eur((capital * loss) / 100)})</span><input type="range" className="w-full" min={3} max={50} value={loss} onChange={(e) => setLoss(Number(e.target.value))} /></label><NumField className="w-[120px]" label="Entro (settimane)" value={weeks} min={1} max={52} step={1} integer onChange={setWeeks} /></div>
           <dl className="grid grid-cols-2 gap-6" aria-live="polite">
-            <div><dt className="text-muted">The bell curve expects it once in</dt><dd className="font-serif text-[1.55rem] leading-tight">{every(t / pn)}</dd></div>
-            <div><dt className="text-muted">The fat-tailed curve, once in</dt><dd className="font-serif text-[1.55rem] leading-tight">{every(t / pt)}</dd></div>
+            <div><dt className="text-muted">La curva a campana la prevede una volta in</dt><dd className="font-serif text-[1.55rem] leading-tight">{every(t / pn)}</dd></div>
+            <div><dt className="text-muted">La curva a code grasse, una volta in</dt><dd className="font-serif text-[1.55rem] leading-tight">{every(t / pt)}</dd></div>
           </dl>
-          <p className="mt-4">That is a move of {num(Math.abs(z), 1)} standard deviations. In the replay of 2020–2026, the original weights lost 20.7% in the COVID crash.</p>
+          <p className="mt-4">È un movimento di {num(Math.abs(z), 1)} deviazioni standard. Nella simulazione storica 2020–2026, i pesi originali hanno perso il 20,7% nel crollo COVID.</p>
         </div>
-        <Lines label="Probability of a move beyond a number of standard deviations, logarithmic" numericX data={curve} xFmt={(x) => num(Number(x), 1)} fmt={(v) => { const q = 10 ** v; return q >= 0.01 ? frac(q, 0) : `1 in ${q > 1e-6 ? Math.round(1 / q).toLocaleString('en-GB', { maximumSignificantDigits: 2 }) : `${num(1e-6 / q, 0)}m`}`; }} series={[{ key: 'n', name: 'Bell curve (normal)', color: INK.grey }, { key: 't', name: 'Fat tails (Student-t, 5 df)', color: INK.navy }]} height={260} yWidth={108} />
+        <Lines label="Probabilità di un movimento oltre un certo numero di deviazioni standard, scala logaritmica" numericX data={curve} xFmt={(x) => num(Number(x), 1)} fmt={(v) => { const q = 10 ** v; return q >= 0.01 ? frac(q, 0) : `1 su ${q > 1e-6 ? Math.round(1 / q).toLocaleString('it-IT', { maximumSignificantDigits: 2 }) : `${num(1e-6 / q, 0)} mln`}`; }} series={[{ key: 'n', name: 'Curva a campana (normale)', color: INK.grey }, { key: 't', name: 'Code grasse (Student-t, 5 gdl)', color: INK.navy }]} height={260} yWidth={108} />
       </div>
     </Panel>
   );
@@ -130,14 +130,14 @@ function Crisis({ a, m }: { a: Analysis; m: RiskModel }) {
   const path = Array.from({ length: 21 }, (_, i) => ({ x: i * 5, v: at(i / 20).r.vol }));
   const inc = HOLDINGS.reduce((s, h, i) => s + (h.assetClass === 'Bond' ? x.r.share[i] : 0), 0);
   return (
-    <Panel id="together" title="When everything falls together" kind="hypothetical" note="Every correlation is moved part of the way to 1. Volatilities are left unchanged, although in a real crisis they rise as well.">
+    <Panel id="together" title="Quando cade tutto insieme" kind="hypothetical" note="Ogni correlazione viene spostata in parte verso 1. Le volatilità restano invariate, anche se in una crisi vera salgono anche loro.">
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
         <div>
-          <label><span className="mb-1 block text-[0.86rem] text-muted">Correlations moved {k}% of the way to 1</span><input type="range" className="w-full" min={0} max={100} step={5} value={k} onChange={(e) => setK(Number(e.target.value))} /></label>
-          <table className="tbl mt-3" aria-live="polite"><thead><tr><th>Measure</th><th className="num">Normal times</th><th className="num">Crisis</th></tr></thead><tbody>
-            <tr><td>Volatility</td><td className="num">{frac(a.risk.vol)}</td><td className="num font-medium">{frac(x.r.vol)}</td></tr><tr><td>VaR 95%, one year</td><td className="num">{frac(-a.var95)}</td><td className="num font-medium">{frac(-x.v.var)}</td></tr><tr><td>CVaR 95%, one year</td><td className="num">{frac(-a.cvar95)}</td><td className="num font-medium">{frac(-x.v.cvar)}</td></tr><tr><td>Diversification ratio</td><td className="num">{num(a.diversification)}</td><td className="num font-medium">{num(x.d)}</td></tr><tr><td>Risk from bonds</td><td className="num">{frac(HOLDINGS.reduce((s, h, i) => s + (h.assetClass === 'Bond' ? a.risk.share[i] : 0), 0))}</td><td className="num font-medium">{frac(inc)}</td></tr></tbody></table>
+          <label><span className="mb-1 block text-[0.86rem] text-muted">Correlazioni spostate del {k}% verso 1</span><input type="range" className="w-full" min={0} max={100} step={5} value={k} onChange={(e) => setK(Number(e.target.value))} /></label>
+          <table className="tbl mt-3" aria-live="polite"><thead><tr><th>Misura</th><th className="num">Tempi normali</th><th className="num">Crisi</th></tr></thead><tbody>
+            <tr><td>Volatilità</td><td className="num">{frac(a.risk.vol)}</td><td className="num font-medium">{frac(x.r.vol)}</td></tr><tr><td>VaR 95%, un anno</td><td className="num">{frac(-a.var95)}</td><td className="num font-medium">{frac(-x.v.var)}</td></tr><tr><td>CVaR 95%, un anno</td><td className="num">{frac(-a.cvar95)}</td><td className="num font-medium">{frac(-x.v.cvar)}</td></tr><tr><td>Indice di diversificazione</td><td className="num">{num(a.diversification)}</td><td className="num font-medium">{num(x.d)}</td></tr><tr><td>Rischio dalle obbligazioni</td><td className="num">{frac(HOLDINGS.reduce((s, h, i) => s + (h.assetClass === 'Bond' ? a.risk.share[i] : 0), 0))}</td><td className="num font-medium">{frac(inc)}</td></tr></tbody></table>
         </div>
-        <div><h3 className="mb-2 text-[1.05rem]">Portfolio volatility as correlations rise</h3><Lines numericX label="Volatility as correlations rise" data={path} series={[{ key: 'v', name: 'Volatility', color: INK.navy }]} fmt={(v) => frac(v)} xFmt={(q) => `${q}%`} height={250} /></div>
+        <div><h3 className="mb-2 text-[1.05rem]">Volatilità del portafoglio al salire delle correlazioni</h3><Lines numericX label="Volatilità al salire delle correlazioni" data={path} series={[{ key: 'v', name: 'Volatilità', color: INK.navy }]} fmt={(v) => frac(v)} xFmt={(q) => `${q}%`} height={250} /></div>
       </div>
     </Panel>
   );
@@ -149,13 +149,13 @@ function Ruin({ a, capital }: { a: Analysis; capital: number }) {
   const eq = rows.filter((r) => r.eq);
   const pil = PILLARS.map((x) => ({ name: x.name, v: -HOLDINGS.reduce((s, h, i) => s + (h.pillar === x.id ? a.w[i] : 0), 0) * cut })).sort((x, y) => x.v - y.v);
   return (
-    <Panel id="ruin" title="Can one event decide everything?" kind="hypothetical" note="Direct effect only, with nothing else moving. Spread one shock across correlated holdings in Stress tests.">
-      <label className="block max-w-[420px]"><span className="mb-1 block text-[0.86rem] text-muted">One holding, or one whole pillar, loses {cut}%</span><input type="range" className="w-full" min={10} max={100} step={5} value={cut} onChange={(e) => setCut(Number(e.target.value))} /></label>
+    <Panel id="ruin" title="Un solo evento può decidere tutto?" kind="hypothetical" note="Solo effetto diretto, senza altri movimenti. Negli Stress test puoi estendere uno shock agli strumenti correlati.">
+      <label className="block max-w-[420px]"><span className="mb-1 block text-[0.86rem] text-muted">Uno strumento, o un intero pilastro, perde il {cut}%</span><input type="range" className="w-full" min={10} max={100} step={5} value={cut} onChange={(e) => setCut(Number(e.target.value))} /></label>
       <div className="mt-4 grid gap-8 lg:grid-cols-2">
-        <div><h3 className="mb-1 text-[1.05rem]">The largest stocks</h3><Scroll><table className="tbl"><tbody>{eq.slice(0, 6).map((r) => <tr key={r.name}><td>{r.name}</td><td className={`num ${signTone(r.v)}`}>{pct(r.v)}</td><td className="num">{eur((capital * r.v) / 100)}</td></tr>)}</tbody></table></Scroll></div>
-        <div><h3 className="mb-1 text-[1.05rem]">Whole pillars</h3><Bars vertical label="Loss if a whole pillar falls" labelWidth={150} data={pil} series={[{ key: 'v', name: 'Portfolio loss', color: INK.loss }]} fmt={(v) => pct(v, v % 1 ? 1 : 0)} /></div>
+        <div><h3 className="mb-1 text-[1.05rem]">Le azioni più grandi</h3><Scroll><table className="tbl"><tbody>{eq.slice(0, 6).map((r) => <tr key={r.name}><td>{r.name}</td><td className={`num ${signTone(r.v)}`}>{pct(r.v)}</td><td className="num">{eur((capital * r.v) / 100)}</td></tr>)}</tbody></table></Scroll></div>
+        <div><h3 className="mb-1 text-[1.05rem]">Interi pilastri</h3><Bars vertical label="Perdita se cade un intero pilastro" labelWidth={150} data={pil} series={[{ key: 'v', name: 'Perdita del portafoglio', color: INK.loss }]} fmt={(v) => pct(v, v % 1 ? 1 : 0)} /></div>
       </div>
-      <p className="mt-4">If its largest stock went to zero, the portfolio would lose {pct(Math.max(...HOLDINGS.map((h, i) => (h.assetClass === 'Equity' ? a.w[i] * 100 : 0))))}. A whole pillar would hurt far more, which is why the limits apply to themes as well as to single names.</p>
+      <p className="mt-4">Se l’azione più grande andasse a zero, il portafoglio perderebbe il {pct(Math.max(...HOLDINGS.map((h, i) => (h.assetClass === 'Equity' ? a.w[i] * 100 : 0))))}. Un intero pilastro farebbe molto più male: per questo i limiti valgono per i temi oltre che per i singoli titoli.</p>
     </Panel>
   );
 }
@@ -169,9 +169,9 @@ function Worlds() {
     return { m: top(med), e: top(ext) };
   }, [seed]);
   return (
-    <Panel id="worlds" title="Mediocristan and Extremistan" kind="simulated" right={<button type="button" className="btn" onClick={() => setSeed((s) => s + 2)}>Draw again</button>} note={`Illustration with random numbers, seed ${seed}: 500 heights from a bell curve, and 500 fortunes from a Pareto distribution with exponent 1.16. It is not portfolio data.`}>
-      <Bars label="Share of the total held by the five largest of 500 observations" data={d.m.map((v, i) => ({ name: ['Largest', '2nd', '3rd', '4th', '5th'][i], m: v, e: d.e[i] }))} series={[{ key: 'm', name: 'Heights (Mediocristan)', color: INK.gold }, { key: 'e', name: 'Fortunes (Extremistan)', color: INK.navy }]} fmt={(v) => pct(v, 1)} />
-      <p className="mt-3">The tallest of 500 people is {pct(d.m[0], 2)} of their combined height. The richest here holds {pct(d.e[0], 1)} of the money. An average means something in the first world and very little in the second.</p>
+    <Panel id="worlds" title="Mediocristan ed Extremistan" kind="simulated" right={<button type="button" className="btn" onClick={() => setSeed((s) => s + 2)}>Nuova estrazione</button>} note={`Illustrazione con numeri casuali, seme ${seed}: 500 altezze da una curva a campana e 500 patrimoni da una distribuzione di Pareto con esponente 1,16. Non sono dati del portafoglio.`}>
+      <Bars label="Quota del totale detenuta dalle cinque osservazioni più grandi su 500" data={d.m.map((v, i) => ({ name: ['Prima', '2ª', '3ª', '4ª', '5ª'][i], m: v, e: d.e[i] }))} series={[{ key: 'm', name: 'Altezze (Mediocristan)', color: INK.gold }, { key: 'e', name: 'Patrimoni (Extremistan)', color: INK.navy }]} fmt={(v) => pct(v, 1)} />
+      <p className="mt-3">La persona più alta su 500 vale il {pct(d.m[0], 2)} dell’altezza complessiva. La più ricca possiede il {pct(d.e[0], 1)} del denaro. Una media significa qualcosa nel primo mondo e molto poco nel secondo.</p>
     </Panel>
   );
 }
@@ -180,13 +180,13 @@ function Turkey() {
   const [days, setDays] = useState(900);
   const path = Array.from({ length: 101 }, (_, i) => ({ x: i * 10, v: i <= 99 ? 100 + 60 * Math.sqrt((i * 10) / 1000) : 20 })).filter((q) => q.x <= days);
   return (
-    <Panel id="turkey" title="The turkey problem" kind="hypothetical" note="An invented curve that illustrates Taleb’s story. It is not market data.">
+    <Panel id="turkey" title="Il problema del tacchino" kind="hypothetical" note="Una curva inventata che illustra il racconto di Taleb. Non sono dati di mercato.">
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
-        <div><p>A turkey is fed every day. Each day adds evidence that people are kind. On day 1,000, just before the holiday, its confidence is at its highest and so is its danger.</p>
-          <label className="mt-4 block"><span className="mb-1 block text-[0.86rem] text-muted">Day {days}</span><input type="range" className="w-full" min={100} max={1000} step={10} value={days} onChange={(e) => setDays(Number(e.target.value))} /></label>
-          <p className="mt-3" aria-live="polite">{days < 1000 ? `After ${days} days, the record shows no bad day at all.` : 'The history was accurate. It was simply not about the day that mattered.'}</p>
-          <div className="mt-3"><Notice>The team’s 361 weeks of history contain one real bear market, in 2022. That is why the portfolio is not tuned to it.</Notice></div></div>
-        <Lines numericX label="Illustrative well-being of the turkey" data={path} series={[{ key: 'v', name: 'Well-being (invented)', color: INK.navy }]} fmt={(v) => num(v, 0)} xFmt={(d) => `Day ${d}`} height={260} />
+        <div><p>Un tacchino viene nutrito ogni giorno. Ogni giorno aggiunge una prova che gli esseri umani sono gentili. Il giorno 1.000, poco prima della festa, la sua fiducia è al massimo, e anche il pericolo.</p>
+          <label className="mt-4 block"><span className="mb-1 block text-[0.86rem] text-muted">Giorno {days}</span><input type="range" className="w-full" min={100} max={1000} step={10} value={days} onChange={(e) => setDays(Number(e.target.value))} /></label>
+          <p className="mt-3" aria-live="polite">{days < 1000 ? `Dopo ${it(days)} giorni, lo storico non mostra nemmeno un giorno negativo.` : 'La storia era accurata. Semplicemente non parlava del giorno che contava.'}</p>
+          <div className="mt-3"><Notice>Le 361 settimane di storia del team contengono un solo vero mercato ribassista, nel 2022. Per questo il portafoglio non è tarato su di esse.</Notice></div></div>
+        <Lines numericX label="Benessere illustrativo del tacchino" data={path} series={[{ key: 'v', name: 'Benessere (inventato)', color: INK.navy }]} fmt={(v) => num(v, 0)} xFmt={(d) => `Giorno ${it(Number(d))}`} height={260} />
       </div>
     </Panel>
   );

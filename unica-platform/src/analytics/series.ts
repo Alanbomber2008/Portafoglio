@@ -6,33 +6,33 @@ import { quantile } from '../simulations/montecarlo';
 export interface PriceTable { name: string; dates: string[]; prices: Record<string, number[]>; benchmark: number[] | null; periodsPerYear: number }
 
 export const BENCHMARK = 'benchmark';
-export const csvTemplate = () => ['date', ...IDS, BENCHMARK].join(',') + '\n';
+export const csvTemplate = () => ['date', ...IDS, BENCHMARK].join(';') + '\n';
 
 /** Reads `date,<holding id>,…,benchmark`. Rows with any missing price are dropped, not filled. */
 export function parsePrices(text: string, name: string): { table: PriceTable; notes: string[] } | { error: string } {
   const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter((l) => l.trim());
-  if (lines.length < 2) return { error: 'The file has no data rows.' };
+  if (lines.length < 2) return { error: 'Il file non contiene righe di dati.' };
   const sep = lines[0].includes(';') ? ';' : ',';
   const cells = (l: string) => l.split(sep).map((c) => c.trim().replace(/^"|"$/g, ''));
   const head = cells(lines[0]).map((c) => c.toLowerCase());
-  if (head[0] !== 'date') return { error: 'The first column must be named “date”.' };
+  if (head[0] !== 'date') return { error: 'La prima colonna deve chiamarsi “date”.' };
   const known = head.map((c, i) => ({ c, i })).filter(({ c }) => c === BENCHMARK || IDS.includes(c));
-  if (new Set(known.map((k) => k.c)).size !== known.length) return { error: 'A column name appears twice.' };
-  if (known.filter((k) => k.c !== BENCHMARK).length < 2) return { error: 'At least two columns must match the holding names in the template.' };
+  if (new Set(known.map((k) => k.c)).size !== known.length) return { error: 'Un nome di colonna compare due volte.' };
+  if (known.filter((k) => k.c !== BENCHMARK).length < 2) return { error: 'Almeno due colonne devono avere i nomi degli strumenti usati nel modello.' };
   // With semicolons, a comma is the decimal separator.
   const num = (s: string | undefined) => (s === undefined || s === '' ? NaN : Number(sep === ';' ? s.replace(',', '.') : s));
   const rows: { d: string; v: number[] }[] = [];
   let dropped = 0;
   for (const l of lines.slice(1)) {
     const c = cells(l);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(c[0]) || Number.isNaN(Date.parse(c[0]))) return { error: `“${c[0].slice(0, 20)}” is not a date in the form 2026-12-31.` };
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(c[0]) || Number.isNaN(Date.parse(c[0]))) return { error: `“${c[0].slice(0, 20)}” non è una data nel formato 2026-12-31.` };
     const v = known.map(({ i }) => num(c[i]));
     if (v.some((x) => !(x > 0) || !Number.isFinite(x))) dropped++;
     else rows.push({ d: c[0], v });
   }
   rows.sort((a, b) => (a.d < b.d ? -1 : 1));
-  if (rows.some((r, i) => i && r.d === rows[i - 1].d)) return { error: 'A date appears twice.' };
-  if (rows.length < 13) return { error: `Only ${rows.length} complete rows. At least 13 are needed.` };
+  if (rows.some((r, i) => i && r.d === rows[i - 1].d)) return { error: 'Una data compare due volte.' };
+  if (rows.length < 13) return { error: `Solo ${rows.length} righe complete. Ne servono almeno 13.` };
   const gaps = rows.slice(1).map((r, i) => (Date.parse(r.d) - Date.parse(rows[i].d)) / 864e5).sort((a, b) => a - b);
   const gap = quantile(gaps, 0.5);
   const periodsPerYear = gap <= 4 ? 252 : gap <= 10 ? 52 : gap <= 45 ? 12 : gap <= 120 ? 4 : 1;
@@ -40,9 +40,9 @@ export function parsePrices(text: string, name: string): { table: PriceTable; no
   let benchmark: number[] | null = null;
   known.forEach(({ c }, k) => { const col = rows.map((r) => r.v[k]); if (c === BENCHMARK) benchmark = col; else prices[c] = col; });
   const notes: string[] = [];
-  if (dropped) notes.push(`${dropped} rows with a missing or invalid price were left out.`);
+  if (dropped) notes.push(`Righe escluse perché con un prezzo mancante o non valido: ${dropped}.`);
   const missing = IDS.filter((id) => !prices[id]);
-  if (missing.length) notes.push(`${missing.length} of ${IDS.length} holdings have no column, so the portfolio risk model stays on its current basis.`);
+  if (missing.length) notes.push(`Strumenti senza colonna: ${missing.length} su ${IDS.length}. Il modello di rischio del portafoglio resta quindi sulla base attuale.`);
   return { table: { name, dates: rows.map((r) => r.d), prices, benchmark, periodsPerYear }, notes };
 }
 

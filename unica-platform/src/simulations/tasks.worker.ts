@@ -8,6 +8,6 @@ self.onmessage = (e: MessageEvent<Task>) => {
     const t = e.data;
     self.postMessage({ ok: true, result: t.kind === 'mc' ? simulate(t.input) : optimise(t.problem, t.objective) });
   } catch (err) {
-    self.postMessage({ ok: false, error: err instanceof Error ? err.message : 'The calculation failed.' });
+    self.postMessage({ ok: false, error: err instanceof Error ? err.message : 'Il calcolo non è riuscito.' });
   }
 };

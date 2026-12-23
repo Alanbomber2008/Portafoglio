@@ -21,7 +21,7 @@ function useSeries<T extends { key: string }>(all: T[]) {
   return { shown: shown.length ? shown : all, off, toggle: (k: string) => setOff((o) => (o.includes(k) ? o.filter((x) => x !== k) : shown.length > 1 ? [...o, k] : o)) };
 }
 const Switches = ({ series, off, toggle }: { series: { key: string; name: string; color: string }[]; off: string[]; toggle: (k: string) => void }) => (
-  <ul className="mb-3 flex flex-wrap gap-1.5 text-[0.88rem]" aria-label="Show or hide">{series.map((s) => <li key={s.key}><button type="button" aria-pressed={!off.includes(s.key)} title="Show or hide this series" onClick={() => toggle(s.key)} className={`rounded-full border border-line px-2.5 py-0.5 hover:border-[#8fa0b3] ${off.includes(s.key) ? 'text-muted line-through' : ''}`}><span aria-hidden className="mr-1.5 inline-block size-2.5 rounded-full" style={{ background: off.includes(s.key) ? '#cbd3dc' : s.color }} />{s.name}</button></li>)}</ul>
+  <ul className="mb-3 flex flex-wrap gap-1.5 text-[0.88rem]" aria-label="Mostra o nascondi">{series.map((s) => <li key={s.key}><button type="button" aria-pressed={!off.includes(s.key)} title="Mostra o nascondi questa serie" onClick={() => toggle(s.key)} className={`rounded-full border border-line px-2.5 py-0.5 hover:border-[#8fa0b3] ${off.includes(s.key) ? 'text-muted line-through' : ''}`}><span aria-hidden className="mr-1.5 inline-block size-2.5 rounded-full" style={{ background: off.includes(s.key) ? '#cbd3dc' : s.color }} />{s.name}</button></li>)}</ul>
 );
 export const Legend = ({ items }: { items: [string, string][] }) => (
   <ul className="mb-2 flex flex-wrap gap-x-5 gap-y-1 text-[0.86rem] text-muted">{items.map(([l, c]) => <li key={l}><span aria-hidden className="mr-1.5 inline-block size-2.5 rounded-full" style={{ background: c }} />{l}</li>)}</ul>
@@ -113,13 +113,13 @@ export function Fan({ r, height = 340 }: { r: McResult; height?: number }) {
   const data = r.bands.map((b, k) => ({ t: b.t, outer: [b.q[0], b.q[6]], inner: [b.q[2], b.q[4]], med: b.q[3], q: b.q, ...Object.fromEntries(r.paths.slice(0, 14).map((p, i) => ['p' + i, p[k]])) }));
   return (
     <div className="min-w-0">
-      <Legend items={[['P5 to P95', '#d5e0ef'], ['P25 to P75', '#a9c1e1'], ['Median', INK.navy], ['Individual paths', '#b4bcc8']]} />
-      <Box h={height} label={`Simulated wealth. Final median ${eurM(r.finals[3])}, P5 ${eurM(r.finals[0])}, P95 ${eurM(r.finals[6])}`}>
+      <Legend items={[['Da P5 a P95', '#d5e0ef'], ['Da P25 a P75', '#a9c1e1'], ['Mediana', INK.navy], ['Singoli percorsi', '#b4bcc8']]} />
+      <Box h={height} label={`Patrimonio simulato. Mediana finale ${eurM(r.finals[3])}, P5 ${eurM(r.finals[0])}, P95 ${eurM(r.finals[6])}`}>
         <ComposedChart data={data} margin={{ top: 8, right: 16, bottom: 0, left: 4 }}>
           <CartesianGrid stroke={GRID} vertical={false} />
-          <XAxis dataKey="t" type="number" domain={[0, 'dataMax']} ticks={yearTicks(r.input.years)} tick={AX} tickFormatter={(t) => `${+Number(t).toFixed(2)}y`} axisLine={{ stroke: '#aab3c2' }} tickLine={false} />
+          <XAxis dataKey="t" type="number" domain={[0, 'dataMax']} ticks={yearTicks(r.input.years)} tick={AX} tickFormatter={(t) => `${String(+Number(t).toFixed(2)).replace('.', ',')} a`} axisLine={{ stroke: '#aab3c2' }} tickLine={false} />
           <YAxis tick={AX} tickFormatter={(v) => eurM(v, 1)} axisLine={false} tickLine={false} width={64} domain={['auto', 'auto']} />
-          <Tooltip content={({ active, payload }) => { if (!active || !payload?.length) return null; const d = payload[0].payload as (typeof data)[number]; return <Tip title={`Year ${num(d.t, 1)}`} rows={[...PCTS].map((p, i) => [`P${p}`, eurM(d.q[i])] as [string, string]).reverse()} />; }} />
+          <Tooltip content={({ active, payload }) => { if (!active || !payload?.length) return null; const d = payload[0].payload as (typeof data)[number]; return <Tip title={`Anno ${num(d.t, 1)}`} rows={[...PCTS].map((p, i) => [`P${p}`, eurM(d.q[i])] as [string, string]).reverse()} />; }} />
           <Area dataKey="outer" stroke="none" fill="#d5e0ef" isAnimationActive={false} activeDot={false} />
           <Area dataKey="inner" stroke="none" fill="#a9c1e1" isAnimationActive={false} activeDot={false} />
           {r.paths.slice(0, 14).map((_, i) => <Line key={i} dataKey={'p' + i} stroke="#6b7688" strokeOpacity={0.38} strokeWidth={0.8} dot={false} activeDot={false} isAnimationActive={false} />)}
@@ -135,13 +135,13 @@ export function Histogram({ r }: { r: McResult }) {
   const data = r.histogram.map((b) => ({ name: eurM((b.from + b.to) / 2, 1), share: b.count / r.input.sims, loss: b.to <= r.invested, from: b.from, to: b.to }));
   return (
     <div className="min-w-0">
-      <Legend items={[['Below the money put in', INK.loss], ['At or above it', INK.navy]]} />
-      <Box h={250} label="Distribution of final wealth">
+      <Legend items={[['Sotto il capitale versato', INK.loss], ['Pari o sopra', INK.navy]]} />
+      <Box h={250} label="Distribuzione del patrimonio finale">
         <BarChart data={data} margin={{ top: 6, right: 10, bottom: 0, left: 0 }} barCategoryGap={1}>
           <CartesianGrid stroke={GRID} vertical={false} />
           <XAxis dataKey="name" tick={AX} axisLine={{ stroke: '#aab3c2' }} tickLine={false} minTickGap={40} />
           <YAxis tick={AX} tickFormatter={(v) => frac(v, 1)} axisLine={false} tickLine={false} width={46} />
-          <Tooltip cursor={{ fill: '#0b4a82', fillOpacity: 0.06 }} content={({ active, payload }) => { if (!active || !payload?.length) return null; const d = payload[0].payload as (typeof data)[number]; return <Tip title={`${eurM(d.from)} to ${eurM(d.to)}`} rows={[['Share of simulations', frac(d.share)]]} />; }} />
+          <Tooltip cursor={{ fill: '#0b4a82', fillOpacity: 0.06 }} content={({ active, payload }) => { if (!active || !payload?.length) return null; const d = payload[0].payload as (typeof data)[number]; return <Tip title={`Da ${eurM(d.from)} a ${eurM(d.to)}`} rows={[['Quota di simulazioni', frac(d.share)]]} />; }} />
           <Bar dataKey="share" isAnimationActive={false}>{data.map((d) => <Cell key={d.name + d.from} fill={d.loss ? INK.loss : INK.navy} />)}</Bar>
         </BarChart>
       </Box>
@@ -154,15 +154,15 @@ export interface Dot { x: number; y: number; name: string; color: string; size?:
 export function RiskReturn({ line, dots, height = 340 }: { line?: { vol: number; ret: number }[]; dots: Dot[]; height?: number }) {
   return (
     <div className="min-w-0">
-      <Legend items={[...(line ? [['Efficient frontier', INK.grey] as [string, string]] : []), ...dots.slice(0, 6).map((d) => [d.name, d.color] as [string, string])]} />
-      <Box h={height} label="Expected return against volatility">
+      <Legend items={[...(line ? [['Frontiera efficiente', INK.grey] as [string, string]] : []), ...dots.slice(0, 6).map((d) => [d.name, d.color] as [string, string])]} />
+      <Box h={height} label="Rendimento atteso e volatilità">
         <ScatterChart margin={{ top: 10, right: 20, bottom: 18, left: 0 }}>
           <CartesianGrid stroke={GRID} />
-          <XAxis type="number" dataKey="x" name="Volatility" domain={['auto', 'auto']} tick={AX} tickFormatter={(v) => frac(v, 1)} axisLine={{ stroke: '#aab3c2' }} tickLine={false} label={{ value: 'Volatility', position: 'insideBottom', offset: -12, style: AX }} />
-          <YAxis type="number" dataKey="y" name="Expected return" domain={['auto', 'auto']} tick={AX} tickFormatter={(v) => frac(v, 1)} axisLine={false} tickLine={false} width={54} />
+          <XAxis type="number" dataKey="x" name="Volatilità" domain={['auto', 'auto']} tick={AX} tickFormatter={(v) => frac(v, 1)} axisLine={{ stroke: '#aab3c2' }} tickLine={false} label={{ value: 'Volatilità', position: 'insideBottom', offset: -12, style: AX }} />
+          <YAxis type="number" dataKey="y" name="Rendimento atteso" domain={['auto', 'auto']} tick={AX} tickFormatter={(v) => frac(v, 1)} axisLine={false} tickLine={false} width={54} />
           <ZAxis type="number" dataKey="size" range={[24, 130]} domain={[0, 1]} />
-          <Tooltip content={({ active, payload }) => { if (!active || !payload?.length) return null; const d = payload[0].payload as Dot; return <Tip title={d.name} rows={[['Volatility', frac(d.x)], ['Expected return', frac(d.y)]]} />; }} />
-          {line && <Scatter data={line.map((q) => ({ x: q.vol, y: q.ret, name: 'Frontier portfolio', color: INK.grey, size: 0 }))} fill={INK.grey} line={{ stroke: INK.grey, strokeWidth: 2 }} isAnimationActive={false} />}
+          <Tooltip content={({ active, payload }) => { if (!active || !payload?.length) return null; const d = payload[0].payload as Dot; return <Tip title={d.name} rows={[['Volatilità', frac(d.x)], ['Rendimento atteso', frac(d.y)]]} />; }} />
+          {line && <Scatter data={line.map((q) => ({ x: q.vol, y: q.ret, name: 'Portafoglio sulla frontiera', color: INK.grey, size: 0 }))} fill={INK.grey} line={{ stroke: INK.grey, strokeWidth: 2 }} isAnimationActive={false} />}
           {dots.map((d) => <Scatter key={d.name} data={[{ ...d, size: 1 }]} fill={d.color} stroke="#fff" isAnimationActive={false} />)}
         </ScatterChart>
       </Box>

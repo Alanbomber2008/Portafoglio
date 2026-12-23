@@ -9,12 +9,12 @@ export const scaleShock = (s: Shock, k: number): Shock => ({
   buckets: Object.fromEntries(Object.entries(s.buckets).map(([b, v]) => [b, Math.max(-100, +(v * k).toFixed(4))])) as Shock['buckets'],
   eurusd: Math.max(-60, +(s.eurusd * k).toFixed(4)),
 });
-export const swanName = (name: string, k: number) => (k === 1 ? name : `${name}, ${k}× size`);
+export const swanName = (name: string, k: number) => (k === 1 ? name : `${name}, intensità ${String(k).replace('.', ',')}×`);
 /** Reads back which preset a shock came from, and its size. Edited shocks have no preset. */
 export function readSwan(shockName: string) {
-  const m = /^(.*?)(?:, ([\d.]+)× size)?$/.exec(shockName);
+  const m = /^(.*?)(?:, intensità ([\d,]+)×)?$/.exec(shockName);
   const preset = SCENARIOS.find((s) => s.name === m?.[1]) ?? null;
-  return { preset, size: preset && m?.[2] ? Number(m[2]) : 1 };
+  return { preset, size: preset && m?.[2] ? Number(m[2].replace(',', '.')) : 1 };
 }
 
 /** Gain needed to get back to the starting value after a loss, both decimal. */
@@ -43,4 +43,4 @@ export function protectedReturn(r: number, cover: number, strike: number, vol: n
   return (1 - cover * putPrice(strike, vol, rate)) * (1 + r) + cover * Math.max(0, strike - (1 + r)) - 1;
 }
 
-export const shortName = (id: string) => HOLDINGS.find((h) => h.id === id)!.name.replace(' (iShares)', '').replace(' (Invesco)', '').replace(' (ADR)', '').replace('EUR Inflation-Linked Govt', 'EUR Linkers').replace('EUR Govt Bond', 'EUR Govt').replace(' Networks', '').replace(' Hathaway B', '').replace(' Electric', '');
+export const shortName = (id: string) => HOLDINGS.find((h) => h.id === id)!.name.replace(' (iShares)', '').replace(' (Invesco)', '').replace(' (ADR)', '').replace('EUR Inflation-Linked Govt', 'EUR Inflazione').replace('EUR Govt Bond', 'EUR Govt').replace(' Networks', '').replace(' Hathaway B', '').replace(' Electric', '');
