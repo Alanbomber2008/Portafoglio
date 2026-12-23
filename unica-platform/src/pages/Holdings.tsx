@@ -128,10 +128,10 @@ function ProfileBody({ p, a, m, i }: { p: Portfolio; a: Analysis; m: RiskModel; 
         <table className="tbl"><tbody>{facts.map(([k, val, kind]) => <tr key={k}><td>{k}</td><td><KindTag kind={kind} /></td><td className="num font-medium">{val}</td></tr>)}</tbody></table>
       </Panel>
       <Panel title="Moves most with" kind={m.basis === 'imported' ? 'historical' : 'historical'} note={m.basis === 'imported' ? 'From your price file.' : 'Correlation 2020–2026, read from the report’s heatmap (±0.02).'}>
-        <Bars vertical label="Highest correlations" labelWidth={140} data={corr.slice(0, 6)} series={[{ key: 'v', name: 'Correlation', color: INK.navy }]} fmt={(x) => num(x)} domain={[0, 1]} />
+        <Bars vertical label="Highest correlations" labelWidth={140} data={corr.slice(0, 6)} series={[{ key: 'v', name: 'Correlation', color: INK.navy }]} fmt={(x) => num(x)} />
       </Panel>
       <Panel title="Moves least with" kind="historical">
-        <Bars vertical label="Lowest correlations" labelWidth={140} data={corr.slice(-6).reverse()} series={[{ key: 'v', name: 'Correlation', color: INK.gold }]} fmt={(x) => num(x)} domain={['auto', 1]} />
+        <Bars vertical label="Lowest correlations" labelWidth={140} data={corr.slice(-6).reverse()} series={[{ key: 'v', name: 'Correlation', color: INK.gold }]} fmt={(x) => num(x)} />
       </Panel>
     </div>
   );

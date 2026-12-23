@@ -17,6 +17,8 @@ export interface McResult {
   /** One entry per checkpoint: time in years, and wealth at each percentile in PCTS. */
   bands: { t: number; q: number[] }[];
   finals: number[];
+  /** Starting capital plus contributions, before any withdrawal. */
+  paidIn: number;
   histogram: { from: number; to: number; count: number }[];
   paths: number[][];
   invested: number;
@@ -41,7 +43,7 @@ export function validateMc(i: McInput): string | null {
   if (!(Number.isInteger(i.sims) && i.sims >= 100 && i.sims <= 50000)) return 'Use between 100 and 50,000 simulations.';
   if (!Number.isInteger(i.seed)) return 'The seed must be a whole number.';
   if (!Number.isFinite(i.monthly)) return 'Enter a monthly amount, or 0.';
-  if (i.monthly < 0 && i.capital + i.monthly * i.years * 12 <= 0) return 'Withdrawals would exceed the starting capital over this horizon.';
+  if (i.monthly < 0 && i.capital + i.monthly * i.years * 12 <= 0) return 'Planned withdrawals add up to more than the starting capital. Lower the amount or shorten the horizon.';
   return null;
 }
 
@@ -121,6 +123,8 @@ export function simulate(i: McInput): McResult {
   const sorted = grid.map((g) => g.slice().sort());
   const finals = sorted[marks];
   const invested = i.capital + months * i.monthly;
+  // Gains are measured against all money paid in, so withdrawals do not shrink the base.
+  const paidIn = i.capital + months * Math.max(0, i.monthly);
   const losses = finals.reduce((c, v) => c + (v < invested ? 1 : 0), 0);
   const pl = losses / i.sims;
   // Wilson interval for a proportion; order statistics for quantiles.
@@ -137,14 +141,14 @@ export function simulate(i: McInput): McResult {
   const histogram = Array.from({ length: bins }, (_, b) => ({ from: lo + b * width, to: lo + (b + 1) * width, count: 0 }));
   for (const v of finals) if (v >= lo && v <= hi) histogram[Math.min(bins - 1, Math.floor((v - lo) / width))].count++;
   return {
-    input: i, invested, histogram, paths,
+    input: i, invested, paidIn, histogram, paths,
     bands: sorted.map((g, k) => ({ t: markAt[k] / STEPS_PER_YEAR, q: PCTS.map((q) => quantile(g, q / 100)) })),
     finals: PCTS.map((q) => quantile(finals, q / 100)),
     probLoss: pl, probLossCI: [Math.max(0, mid - half), Math.min(1, mid + half)],
     medianCI: qCI(0.5), p5CI: qCI(0.05),
     mean: finals.reduce((a, b) => a + b, 0) / nn,
-    var95: quantile(finals, 0.05) / invested - 1,
-    cvar95: finals.subarray(0, tailN).reduce((a, b) => a + b, 0) / tailN / invested - 1,
+    var95: (quantile(finals, 0.05) - invested) / paidIn,
+    cvar95: finals.subarray(0, tailN).reduce((a, b) => a + b, 0) / tailN / paidIn - invested / paidIn,
     probDD20: dd20 / nn, probRuin: ruin / nn,
   };
 }

@@ -43,7 +43,7 @@ export function Dashboard() {
                 <Metric {...METRICS.sharpe} value={num(a.sharpe)} kind={pub ? 'estimated' : 'hypothetical'} compare={pub ? undefined : `Original ${num(PUBLISHED.sharpeExpected)}`} />
               </div>
               <div>
-                <Metric label="Historical performance" kind="historical" source="report" value="+25.1% a year" method="Compound annual rate derived from the seven published yearly returns, 1 January 2020 to 4 December 2026. An in-sample simulation of the original weights, chosen with hindsight. Nobody earned it." />
+                <Metric label="Historical performance" kind="historical" source="report" value="+25.1%" compare="a year" method="Compound annual rate derived from the seven published yearly returns, 1 January 2020 to 4 December 2026. An in-sample simulation of the original weights, chosen with hindsight. Nobody earned it." />
                 <Metric {...METRICS.histVol} value="Not published" />
                 <Metric {...METRICS.histSharpe} value={num(PUBLISHED.sharpeHistorical)} />
                 <Metric {...METRICS.maxDD} value={pct(PUBLISHED.maxDrawdown)} tone="loss" />
@@ -57,9 +57,9 @@ export function Dashboard() {
             </div>
           </Panel>
 
-          <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
+          <div className="grid gap-5 xl:grid-cols-2">
             <Panel title="Allocation" kind={p.modified ? 'hypothetical' : 'actual'} right={<Seg label="Group by" value={by} onChange={setBy} options={[{ id: 'pillar', label: 'By pillar' }, { id: 'class', label: 'By asset class' }]} />}>
-              <div className="grid items-center gap-5 sm:grid-cols-[230px_1fr]">
+              <div className="grid items-center gap-5 sm:grid-cols-[180px_minmax(0,1fr)] 2xl:grid-cols-[210px_minmax(0,1fr)]">
                 <Donut data={slices} onPick={(id) => go(by === 'pillar' ? `pillars/${id}` : `holdings/class-${id}`)} center={<><span className="font-serif text-[1.5rem] leading-none">{eurM(p.capital, 1)}</span><span className="mt-1 text-[0.84rem] text-muted">24 instruments</span></>} />
                 <ul>{slices.map((s) => (
                   <li key={s.id} className="border-b border-line last:border-0"><a href={by === 'pillar' ? `#/pillars/${s.id}` : `#/holdings/class-${s.id}`} className="flex items-baseline justify-between gap-3 py-1.5 text-ink no-underline hover:underline"><span><Swatch color={s.color} />{s.name}</span><span className="whitespace-nowrap">{pct(s.value)} <span className="ml-2 text-muted">{eurM((p.capital * s.value) / total)}</span></span></a></li>
@@ -74,7 +74,7 @@ export function Dashboard() {
             </Panel>
           </div>
 
-          <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
+          <div className="grid gap-5 xl:grid-cols-2">
             <Panel title="Risk contribution by holding" kind="estimated" note="Share of portfolio volatility. Within a pillar the calibrated model gives every holding the same volatility, so differences come from weight and correlation.">
               <Bars vertical label="Ten largest contributions to risk" labelWidth={128} data={HOLDINGS.map((h, i) => ({ name: h.name.replace(' (iShares)', ''), id: h.id, v: a.risk.share[i] * 100, c: PILLAR[h.pillar].color })).sort((x, y) => y.v - x.v).slice(0, 10)} series={[{ key: 'v', name: 'Share of risk', color: INK.navy }]} fmt={(v) => pct(v, v % 1 ? 1 : 0)} colorOf={(r) => String(r.c)} onPick={(r) => go(`holdings/${r.id}`)} />
               <a href="#/risk" className="mt-2 inline-block">See the full risk decomposition</a>

@@ -38,6 +38,7 @@ export function buildReport(r: ReportInput): jsPDF {
   const para = (x: string, color: RGB = INK, size = 9.5) => { font(size, 'normal', color); const ls = doc.splitTextToSize(t(x), W) as string[]; const lh = size * 0.46; for (const l of ls) { room(lh); doc.text(l, L, y); y += lh; } y += 2; };
   const table = (head: string[], body: RowInput[], nums: number[], foot?: string[]) => {
     const clean = (c: unknown) => (typeof c === 'string' ? t(c) : c);
+    room(Math.min(body.length, 3) * 6 + 10);
     autoTable(doc, {
       startY: y, margin: { left: L, right: 18, top: 26, bottom: 24 }, theme: 'plain', head: [head.map(t)], body: body.map((b) => (b as unknown[]).map(clean)) as RowInput[], foot: foot ? [foot.map(t)] : undefined, showFoot: 'lastPage',
       styles: { font: 'helvetica', fontSize: 8.5, textColor: INK, cellPadding: { top: 1.25, bottom: 1.25, left: 1.2, right: 1.2 }, lineColor: LINE, lineWidth: { bottom: 0.1 } }, headStyles: { textColor: MUTED, fontStyle: 'bold', lineWidth: { bottom: 0.3 }, lineColor: MUTED }, footStyles: { fontStyle: 'bold', lineWidth: { top: 0.3 } },
@@ -70,7 +71,7 @@ export function buildReport(r: ReportInput): jsPDF {
   for (const { id } of SECTIONS.filter((x) => r.sections.includes(x.id))) {
     if (id === 'summary') {
       h1('Executive summary');
-      para('Resilient Growth spreads its capital over 24 instruments in five pillars. It does not try to predict extreme events. It tries to stop any single one from deciding the result, through limits on every position and rules written in advance. Its distinctive choice is no crypto and 15% in companies that secure systems against quantum computers.');
+      para('Resilient Growth spreads its capital over 24 instruments in five pillars. It does not try to predict extreme events. It tries to stop any single one from deciding the result, through limits on every position and rules written in advance. The distinctive choice of the original is no crypto and 15% in companies that secure systems against quantum computers.');
       const kind = r.asPublished ? 'Estimated' : 'Hypothetical';
       table(['Measure', 'Value', 'Kind', 'Basis'], [
         ['Capital', eur(s.capital), s.capital === CAPITAL ? 'Actual' : 'Hypothetical', 'Notional mandate amount'], ['Expected return, 12 months', frac(a.ret), kind, r.asPublished ? 'Published Black-Litterman estimate' : 'Weights x return assumptions'], ['Expected volatility', frac(a.risk.vol), kind, 'Annualised, from the covariance matrix'], ['Expected Sharpe ratio', num(a.sharpe), kind, `Risk-free rate ${PUBLISHED.riskFree}%`],
@@ -105,6 +106,7 @@ export function buildReport(r: ReportInput): jsPDF {
     }
     if (id === 'pillars') {
       h1('Pillars');
+      para('The thesis and risks are the team’s and describe the original portfolio.', MUTED, 8.5);
       for (const p of PILLARS) {
         room(48);
         doc.setFillColor(...hex(p.color)).rect(L, y - 0.5, 2.4, 2.4, 'F'); font(11, 'bold'); doc.text(t(`${p.name}, ${pct(pillarWeight(s.weights, p.id))} of capital`), L + 4.2, y + 1.7); y += 6.5;
@@ -123,7 +125,7 @@ export function buildReport(r: ReportInput): jsPDF {
       doc.setDrawColor(...NAVY).setLineWidth(0.6); c.bands.slice(1).forEach((b, i) => doc.line(X(c.bands[i].t), Y(c.bands[i].q[3]), X(b.t), Y(b.q[3])));
       font(7.5, 'normal', MUTED); [0, 1, 2, 3].forEach((i) => { const q = min + ((max - min) * i) / 3; doc.text(t(eurM(q, 1)), x0 - 2, Y(q) + 1, { align: 'right' }); }); for (let q = 0; q <= tm + 0.01; q += Math.max(1, Math.round(tm / 5))) doc.text(`${q}y`, X(q), yb + 4, { align: 'center' });
       y += hh + 3; para('Dark band: middle half of the paths. Light band: 5th to 95th percentile. Line: median.', MUTED, 8.5);
-      table(['Percentile', ...PCTS.map((q) => `P${q}`)], [['Final value', ...c.finals.map((q) => eurM(q))], ['Total return', ...c.finals.map((q) => frac(q / c.invested - 1, 1, true))]], [1, 2, 3, 4, 5, 6, 7]);
+      table(['Percentile', ...PCTS.map((q) => `P${q}`)], [['Final value', ...c.finals.map((q) => eurM(q))], ['Total return', ...c.finals.map((q) => frac((q - c.invested) / c.paidIn, 1, true))]], [1, 2, 3, 4, 5, 6, 7]);
       table(['Measure', 'Result'], [['Probability of loss', frac(c.probLoss)], ['CVaR 95% over the horizon', frac(c.cvar95, 1, true)], ['Probability of a drawdown above 20%', frac(c.probDD20)]], [1]);
     }
     if (id === 'stress') {
@@ -139,9 +141,9 @@ export function buildReport(r: ReportInput): jsPDF {
       const cols = [{ name: 'Original', a: o, weights: ORIGINAL_WEIGHTS as Record<string, number>, capital: CAPITAL }, ...(r.asPublished ? [] : [{ name: 'This portfolio', a, weights: s.weights, capital: s.capital }]), ...r.others].slice(0, 6);
       if (cols.length < 2) para('Only the original portfolio is available. Change the allocation or save a scenario to compare it.');
       else {
+        para('Every column except the original is hypothetical.', MUTED, 8.5);
         const nn = cols.map((_, i) => i + 1);
         table(['Measure', ...cols.map((c) => c.name)], [['Capital', ...cols.map((c) => eurM(c.capital))], ['Expected return', ...cols.map((c) => frac(c.a.ret, 2))], ['Volatility', ...cols.map((c) => frac(c.a.risk.vol, 2))], ['Sharpe ratio', ...cols.map((c) => num(c.a.sharpe, 3))], ['VaR 95%, one year', ...cols.map((c) => frac(-c.a.var95))], ['CVaR 95%, one year', ...cols.map((c) => frac(-c.a.cvar95))], [`Shock: ${s.shockName}`, ...cols.map((c) => frac(runStress(c.weights, s.shock).total, 1, true))], ...PILLARS.map((p) => [`${p.name}, weight`, ...cols.map((c) => pct(pillarWeight(c.weights, p.id)))])], nn);
-        para('Every column except the original is hypothetical.', MUTED, 8.5);
       }
     }
   }

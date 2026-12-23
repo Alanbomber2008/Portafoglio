@@ -59,9 +59,9 @@ function Tails({ a, capital }: { a: Analysis; capital: number }) {
             <div><dt className="text-muted">The bell curve expects it once in</dt><dd className="font-serif text-[1.55rem] leading-tight">{every(t / pn)}</dd></div>
             <div><dt className="text-muted">The fat-tailed curve, once in</dt><dd className="font-serif text-[1.55rem] leading-tight">{every(t / pt)}</dd></div>
           </dl>
-          <p className="mt-4">That is a move of {num(Math.abs(z), 1)} standard deviations. In the replay of 2020–2026, these same weights lost 20.7% in the COVID crash.</p>
+          <p className="mt-4">That is a move of {num(Math.abs(z), 1)} standard deviations. In the replay of 2020–2026, the original weights lost 20.7% in the COVID crash.</p>
         </div>
-        <Lines label="Probability of a move beyond a number of standard deviations, logarithmic" numericX data={curve} xFmt={(x) => num(Number(x), 1)} fmt={(v) => { const q = 10 ** v; return q >= 0.01 ? frac(q, 0) : `1 in ${q > 1e-6 ? Math.round(1 / q).toLocaleString('en-GB', { maximumSignificantDigits: 2 }) : `${num(1e-6 / q, 0)}m`}`; }} series={[{ key: 'n', name: 'Bell curve (normal)', color: INK.grey }, { key: 't', name: 'Fat tails (Student-t, 5 df)', color: INK.navy }]} height={260} />
+        <Lines label="Probability of a move beyond a number of standard deviations, logarithmic" numericX data={curve} xFmt={(x) => num(Number(x), 1)} fmt={(v) => { const q = 10 ** v; return q >= 0.01 ? frac(q, 0) : `1 in ${q > 1e-6 ? Math.round(1 / q).toLocaleString('en-GB', { maximumSignificantDigits: 2 }) : `${num(1e-6 / q, 0)}m`}`; }} series={[{ key: 'n', name: 'Bell curve (normal)', color: INK.grey }, { key: 't', name: 'Fat tails (Student-t, 5 df)', color: INK.navy }]} height={260} yWidth={92} />
       </div>
     </Panel>
   );
@@ -81,7 +81,7 @@ function Crisis({ a, m }: { a: Analysis; m: RiskModel }) {
           <table className="tbl mt-3" aria-live="polite"><thead><tr><th>Measure</th><th className="num">Normal times</th><th className="num">Crisis</th></tr></thead><tbody>
             <tr><td>Volatility</td><td className="num">{frac(a.risk.vol)}</td><td className="num font-medium">{frac(x.r.vol)}</td></tr><tr><td>VaR 95%, one year</td><td className="num">{frac(-a.var95)}</td><td className="num font-medium">{frac(-x.v.var)}</td></tr><tr><td>CVaR 95%, one year</td><td className="num">{frac(-a.cvar95)}</td><td className="num font-medium">{frac(-x.v.cvar)}</td></tr><tr><td>Diversification ratio</td><td className="num">{num(a.diversification)}</td><td className="num font-medium">{num(x.d)}</td></tr><tr><td>Risk from bonds</td><td className="num">{frac(HOLDINGS.reduce((s, h, i) => s + (h.assetClass === 'Bond' ? a.risk.share[i] : 0), 0))}</td><td className="num font-medium">{frac(inc)}</td></tr></tbody></table>
         </div>
-        <div><h3 className="mb-2 text-[1.05rem]">Portfolio volatility as correlations rise</h3><Lines numericX label="Volatility as correlations rise" data={path} series={[{ key: 'v', name: 'Volatility', color: INK.navy }]} fmt={(v) => frac(v, 0)} xFmt={(q) => `${q}%`} height={250} /></div>
+        <div><h3 className="mb-2 text-[1.05rem]">Portfolio volatility as correlations rise</h3><Lines numericX label="Volatility as correlations rise" data={path} series={[{ key: 'v', name: 'Volatility', color: INK.navy }]} fmt={(v) => frac(v)} xFmt={(q) => `${q}%`} height={250} /></div>
       </div>
     </Panel>
   );
@@ -129,7 +129,7 @@ function Turkey() {
         <div><p>A turkey is fed every day. Each day adds evidence that people are kind. On day 1,000, just before the holiday, its confidence is at its highest and so is its danger.</p>
           <label className="mt-4 block"><span className="mb-1 block text-[0.86rem] text-muted">Day {days}</span><input type="range" className="w-full" min={100} max={1000} step={10} value={days} onChange={(e) => setDays(Number(e.target.value))} /></label>
           <p className="mt-3" aria-live="polite">{days < 1000 ? `After ${days} days, the record shows no bad day at all.` : 'The history was accurate. It was simply not about the day that mattered.'}</p>
-          <Notice>The team’s 361 weeks of history contain one real bear market, in 2022. That is why the portfolio is not tuned to it.</Notice></div>
+          <div className="mt-3"><Notice>The team’s 361 weeks of history contain one real bear market, in 2022. That is why the portfolio is not tuned to it.</Notice></div></div>
         <Lines numericX label="Illustrative well-being of the turkey" data={path} series={[{ key: 'v', name: 'Well-being (invented)', color: INK.navy }]} fmt={(v) => num(v, 0)} xFmt={(d) => `Day ${d}`} height={260} />
       </div>
     </Panel>

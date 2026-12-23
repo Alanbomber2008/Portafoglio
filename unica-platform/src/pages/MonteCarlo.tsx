@@ -21,14 +21,14 @@ export function MonteCarlo() {
   const set = <K extends keyof typeof f>(k: K) => (v: (typeof f)[K]) => setF((s) => ({ ...s, [k]: v }));
   const stale = r && JSON.stringify(r.input) !== JSON.stringify(input);
   const usual = r && !stale && f.years === 3 && f.mu === 8.3 && f.vol === 15 && f.dist === 't5' && f.monthly === 0;
-  const pc = (v: number) => frac(v / r!.invested - 1, 1, true);
+  const pc = (v: number) => frac((v - r!.invested) / r!.paidIn, 1, true);
   const exportCsv = () => r && download(`unica-monte-carlo-${stamp()}.csv`, csv([['years', ...PCTS.map((q) => `p${q}`)], ...r.bands.map((b) => [+b.t.toFixed(3), ...b.q.map((x) => Math.round(x))])]), 'text/csv');
 
   return (
     <Page title="Monte Carlo" lede="Thousands of possible paths for the portfolio’s value. A way to see the range, not a forecast." actions={<button type="button" className="btn" disabled={!r} onClick={exportCsv}>Export percentiles (CSV)</button>}>
       <div className="grid items-start gap-5 lg:grid-cols-[310px_minmax(0,1fr)]">
         <Panel title="Inputs" kind="assumed">
-          <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); start(); }}>
+          <form noValidate className="grid gap-3" onSubmit={(e) => { e.preventDefault(); start(); }}>
             <NumField label="Starting capital" suffix="€" value={f.capital} min={1} max={1e12} step={100000} onChange={set('capital')} />
             <div className="grid grid-cols-2 gap-3"><NumField label="Return a year" suffix="%" value={f.mu} min={-100} max={100} onChange={set('mu')} /><NumField label="Volatility" suffix="%" value={f.vol} min={0} max={200} onChange={set('vol')} /></div>
             {(f.mu !== base.mu || f.vol !== base.vol) && <button type="button" className="justify-self-start text-navy underline" onClick={() => setF((s) => ({ ...s, ...base }))}>Use the current portfolio: {num(base.mu)}% and {num(base.vol)}%</button>}
@@ -49,7 +49,7 @@ export function MonteCarlo() {
           {r && (
             <>
               <Panel title={`Portfolio value over ${num(r.input.years, r.input.years % 1 ? 2 : 0)} ${r.input.years === 1 ? 'year' : 'years'}`} kind="simulated"><Fan r={r} /></Panel>
-              <Panel title="Final value" kind="simulated" note={r.input.monthly ? `Percentages are relative to the ${eur(r.invested)} put in, net of withdrawals.` : undefined}>
+              <Panel title="Final value" kind="simulated" note={r.input.monthly ? r.input.monthly > 0 ? `Returns are measured on the ${eur(r.paidIn)} paid in. The highest 1% of outcomes is not drawn.` : `Returns are measured on the ${eur(r.paidIn)} paid in and count planned withdrawals as received, so they flatter the paths that run out of money. The highest 1% of outcomes is not drawn.` : 'The highest 1% of outcomes is not drawn.'}>
                 <Scroll><table className="tbl"><thead><tr><th>Percentile</th>{PCTS.map((q) => <th key={q} className="num">P{q}</th>)}</tr></thead><tbody><tr><td>Value</td>{r.finals.map((v, i) => <td key={i} className="num font-medium">{eurM(v)}</td>)}</tr><tr><td>Total return</td>{r.finals.map((v, i) => <td key={i} className="num">{pc(v)}</td>)}</tr></tbody></table></Scroll>
                 <div className="mt-5"><Histogram r={r} /></div>
               </Panel>

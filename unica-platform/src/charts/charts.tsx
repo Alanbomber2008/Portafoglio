@@ -23,8 +23,8 @@ const Box = ({ h, label, children }: { h: number; label: string; children: React
 export interface Slice { id: string; name: string; value: number; color: string }
 export function Donut({ data, center, onPick }: { data: Slice[]; center: ReactNode; onPick?: (id: string) => void }) {
   return (
-    <div className="relative mx-auto w-full max-w-[250px]">
-      <Box h={230} label={data.map((d) => `${d.name} ${pct(d.value)}`).join(', ')}>
+    <div className="relative mx-auto w-full max-w-[210px]">
+      <Box h={200} label={data.map((d) => `${d.name} ${pct(d.value)}`).join(', ')}>
         <PieChart>
           <Pie data={data} dataKey="value" nameKey="name" innerRadius="66%" outerRadius="97%" stroke="#fff" strokeWidth={2} startAngle={90} endAngle={-270} isAnimationActive={false}
             onClick={(_, i) => onPick?.(data[i].id)} className={onPick ? 'cursor-pointer' : ''}>
@@ -38,17 +38,29 @@ export function Donut({ data, center, onPick }: { data: Slice[]; center: ReactNo
   );
 }
 
+/** Round axis steps that always include zero, because a bar’s length is only honest from zero. */
+export function zeroTicks(v: number[]): number[] {
+  const lo = Math.min(0, ...v), hi = Math.max(0, ...v);
+  const raw = (hi - lo || 1) / 4;
+  const mag = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].map((k) => k * mag).find((k) => k >= raw * 0.999)!;
+  const a = Math.floor(lo / step + 1e-9), b = Math.ceil(hi / step - 1e-9);
+  return Array.from({ length: Math.max(1, b - a) + 1 }, (_, i) => +((a + i) * step).toPrecision(10));
+}
+
 export interface BarRow { name: string; [k: string]: string | number }
-export function Bars({ data, series, fmt, height, vertical, label, domain, colorOf, labelWidth = 130, onPick }: { data: BarRow[]; series: { key: string; name: string; color: string }[]; fmt: (n: number) => string; height?: number; vertical?: boolean; label: string; domain?: [number | 'auto', number | 'auto']; colorOf?: (r: BarRow) => string; labelWidth?: number; onPick?: (r: BarRow) => void }) {
+export function Bars({ data, series, fmt, height, vertical, label, colorOf, labelWidth = 130, onPick }: { data: BarRow[]; series: { key: string; name: string; color: string }[]; fmt: (n: number) => string; height?: number; vertical?: boolean; label: string; colorOf?: (r: BarRow) => string; labelWidth?: number; onPick?: (r: BarRow) => void }) {
+  const ticks = zeroTicks(data.flatMap((r) => series.map((s) => Number(r[s.key]))));
+  const dom = [ticks[0], ticks[ticks.length - 1]];
   const h = height ?? (vertical ? Math.max(120, data.length * (series.length * 13 + 13) + 34) : 270);
   return (
-    <>
+    <div className="min-w-0">
       {series.length > 1 && <Legend items={series.map((s) => [s.name, s.color])} />}
       <Box h={h} label={label}>
         <BarChart data={data} layout={vertical ? 'vertical' : 'horizontal'} margin={{ top: 6, right: 14, bottom: 0, left: 0 }} barGap={2} barCategoryGap={vertical ? 7 : '24%'}>
           <CartesianGrid stroke={GRID} vertical={!!vertical} horizontal={!vertical} />
-          {vertical ? <><XAxis type="number" tick={AX} tickFormatter={fmt} axisLine={false} tickLine={false} domain={domain} /><YAxis type="category" dataKey="name" width={labelWidth} tick={{ ...AX, fill: '#15233b' }} axisLine={false} tickLine={false} interval={0} /></>
-            : <><XAxis dataKey="name" tick={AX} axisLine={{ stroke: '#aab3c2' }} tickLine={false} /><YAxis tick={AX} tickFormatter={fmt} axisLine={false} tickLine={false} width={52} domain={domain} /></>}
+          {vertical ? <><XAxis type="number" tick={AX} tickFormatter={fmt} axisLine={false} tickLine={false} domain={dom} ticks={ticks} /><YAxis type="category" dataKey="name" width={labelWidth} tick={{ ...AX, fill: '#15233b' }} axisLine={false} tickLine={false} interval={0} /></>
+            : <><XAxis dataKey="name" tick={AX} axisLine={{ stroke: '#aab3c2' }} tickLine={false} /><YAxis tick={AX} tickFormatter={fmt} axisLine={false} tickLine={false} width={52} domain={dom} ticks={ticks} /></>}
           <ReferenceLine {...(vertical ? { x: 0 } : { y: 0 })} stroke="#7c889b" />
           <Tooltip cursor={{ fill: '#eef2f8' }} content={({ active, payload, label: l }) => (active && payload?.length ? <Tip title={String(l)} rows={payload.map((p) => [String(p.name), fmt(Number(p.value)), colorOf ? colorOf(p.payload as BarRow) : String(p.color)])} /> : null)} />
           {series.map((s) => (
@@ -58,39 +70,40 @@ export function Bars({ data, series, fmt, height, vertical, label, domain, color
           ))}
         </BarChart>
       </Box>
-    </>
+    </div>
   );
 }
 
 export interface XY { x: number | string; [k: string]: number | string | null }
-export function Lines({ data, series, fmt, xFmt, height = 280, label, numericX, area }: { data: XY[]; series: { key: string; name: string; color: string; dash?: boolean }[]; fmt: (n: number) => string; xFmt?: (x: number | string) => string; height?: number; label: string; numericX?: boolean; area?: boolean }) {
+export function Lines({ data, series, fmt, xFmt, height = 280, label, numericX, area, yWidth = 58 }: { data: XY[]; series: { key: string; name: string; color: string; dash?: boolean }[]; fmt: (n: number) => string; xFmt?: (x: number | string) => string; height?: number; label: string; numericX?: boolean; area?: boolean; yWidth?: number }) {
   return (
-    <>
+    <div className="min-w-0">
       {series.length > 1 && <Legend items={series.map((s) => [s.name, s.color])} />}
       <Box h={height} label={label}>
         <ComposedChart data={data} margin={{ top: 8, right: 14, bottom: 0, left: 0 }}>
           <CartesianGrid stroke={GRID} vertical={false} />
           <XAxis dataKey="x" type={numericX ? 'number' : 'category'} domain={numericX ? ['dataMin', 'dataMax'] : undefined} tick={AX} tickFormatter={xFmt} axisLine={{ stroke: '#aab3c2' }} tickLine={false} minTickGap={38} />
-          <YAxis tick={AX} tickFormatter={fmt} axisLine={false} tickLine={false} width={58} domain={['auto', 'auto']} />
+          <YAxis tick={AX} tickFormatter={fmt} axisLine={false} tickLine={false} width={yWidth} domain={['auto', 'auto']} />
           <Tooltip content={({ active, payload, label: l }) => (active && payload?.length ? <Tip title={xFmt ? xFmt(l as string) : String(l)} rows={payload.map((p) => [String(p.name), fmt(Number(p.value)), String(p.color)])} /> : null)} />
           {series.map((s) => area
             ? <Area key={s.key} dataKey={s.key} name={s.name} stroke={s.color} fill={s.color} fillOpacity={0.14} strokeWidth={1.6} dot={false} isAnimationActive={false} />
             : <Line key={s.key} dataKey={s.key} name={s.name} stroke={s.color} strokeWidth={2} strokeDasharray={s.dash ? '5 4' : undefined} dot={data.length < 14 ? { r: 3 } : false} isAnimationActive={false} connectNulls={false} />)}
         </ComposedChart>
       </Box>
-    </>
+    </div>
   );
 }
 
+const yearTicks = (y: number) => { const step = y <= 1 ? 0.25 : y <= 6 ? 1 : y <= 12 ? 2 : 5; return Array.from({ length: Math.floor(y / step + 1e-9) + 1 }, (_, i) => i * step); };
 export function Fan({ r, height = 340 }: { r: McResult; height?: number }) {
   const data = r.bands.map((b, k) => ({ t: b.t, outer: [b.q[0], b.q[6]], inner: [b.q[2], b.q[4]], med: b.q[3], q: b.q, ...Object.fromEntries(r.paths.slice(0, 14).map((p, i) => ['p' + i, p[k]])) }));
   return (
-    <>
+    <div className="min-w-0">
       <Legend items={[['P5 to P95', '#d5e0ef'], ['P25 to P75', '#a9c1e1'], ['Median', INK.navy], ['Individual paths', '#b4bcc8']]} />
       <Box h={height} label={`Simulated wealth. Final median ${eurM(r.finals[3])}, P5 ${eurM(r.finals[0])}, P95 ${eurM(r.finals[6])}`}>
         <ComposedChart data={data} margin={{ top: 8, right: 16, bottom: 0, left: 4 }}>
           <CartesianGrid stroke={GRID} vertical={false} />
-          <XAxis dataKey="t" type="number" domain={[0, 'dataMax']} tick={AX} tickFormatter={(t) => `${+Number(t).toFixed(1)}y`} axisLine={{ stroke: '#aab3c2' }} tickLine={false} />
+          <XAxis dataKey="t" type="number" domain={[0, 'dataMax']} ticks={yearTicks(r.input.years)} tick={AX} tickFormatter={(t) => `${+Number(t).toFixed(2)}y`} axisLine={{ stroke: '#aab3c2' }} tickLine={false} />
           <YAxis tick={AX} tickFormatter={(v) => eurM(v, 1)} axisLine={false} tickLine={false} width={64} domain={['auto', 'auto']} />
           <Tooltip content={({ active, payload }) => { if (!active || !payload?.length) return null; const d = payload[0].payload as (typeof data)[number]; return <Tip title={`Year ${num(d.t, 1)}`} rows={[...PCTS].map((p, i) => [`P${p}`, eurM(d.q[i])] as [string, string]).reverse()} />; }} />
           <Area dataKey="outer" stroke="none" fill="#d5e0ef" isAnimationActive={false} activeDot={false} />
@@ -100,25 +113,25 @@ export function Fan({ r, height = 340 }: { r: McResult; height?: number }) {
           <ReferenceLine y={r.input.capital} stroke="#56637a" strokeDasharray="3 3" />
         </ComposedChart>
       </Box>
-    </>
+    </div>
   );
 }
 
 export function Histogram({ r }: { r: McResult }) {
   const data = r.histogram.map((b) => ({ name: eurM((b.from + b.to) / 2, 1), share: b.count / r.input.sims, loss: b.to <= r.invested, from: b.from, to: b.to }));
   return (
-    <>
+    <div className="min-w-0">
       <Legend items={[['Below the money put in', INK.loss], ['At or above it', INK.navy]]} />
       <Box h={250} label="Distribution of final wealth">
         <BarChart data={data} margin={{ top: 6, right: 10, bottom: 0, left: 0 }} barCategoryGap={1}>
           <CartesianGrid stroke={GRID} vertical={false} />
           <XAxis dataKey="name" tick={AX} axisLine={{ stroke: '#aab3c2' }} tickLine={false} minTickGap={40} />
-          <YAxis tick={AX} tickFormatter={(v) => frac(v, 0)} axisLine={false} tickLine={false} width={42} />
+          <YAxis tick={AX} tickFormatter={(v) => frac(v, 1)} axisLine={false} tickLine={false} width={46} />
           <Tooltip cursor={{ fill: '#eef2f8' }} content={({ active, payload }) => { if (!active || !payload?.length) return null; const d = payload[0].payload as (typeof data)[number]; return <Tip title={`${eurM(d.from)} to ${eurM(d.to)}`} rows={[['Share of simulations', frac(d.share)]]} />; }} />
           <Bar dataKey="share" isAnimationActive={false}>{data.map((d) => <Cell key={d.name + d.from} fill={d.loss ? INK.loss : INK.navy} />)}</Bar>
         </BarChart>
       </Box>
-    </>
+    </div>
   );
 }
 
@@ -126,7 +139,7 @@ export interface Dot { x: number; y: number; name: string; color: string; size?:
 /** Risk on the horizontal axis, return on the vertical, both decimals. */
 export function RiskReturn({ line, dots, height = 340 }: { line?: { vol: number; ret: number }[]; dots: Dot[]; height?: number }) {
   return (
-    <>
+    <div className="min-w-0">
       <Legend items={[...(line ? [['Efficient frontier', INK.grey] as [string, string]] : []), ...dots.slice(0, 6).map((d) => [d.name, d.color] as [string, string])]} />
       <Box h={height} label="Expected return against volatility">
         <ScatterChart margin={{ top: 10, right: 20, bottom: 18, left: 0 }}>
@@ -139,6 +152,6 @@ export function RiskReturn({ line, dots, height = 340 }: { line?: { vol: number;
           {dots.map((d) => <Scatter key={d.name} data={[{ ...d, size: 1 }]} fill={d.color} stroke="#fff" isAnimationActive={false} />)}
         </ScatterChart>
       </Box>
-    </>
+    </div>
   );
 }

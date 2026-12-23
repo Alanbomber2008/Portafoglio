@@ -71,9 +71,9 @@ export function ScenarioLab() {
               : <Notice tone="error">Bring the weights to 100% to see return and risk.</Notice>}
           </Panel>
           <Panel title="Saved scenarios" note="Kept in this browser only. Up to four can be compared at a time.">
-            <form className="mb-3 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); setPicked(null); saveScenario(name.trim() || `Scenario ${p.scenarios.length + 1}`); setName(''); }}>
+            <form noValidate className="mb-3 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); setPicked(null); saveScenario(name.trim() || `Scenario ${p.scenarios.length + 1}`); setName(''); }}>
               <input className="field flex-1" aria-label="Scenario name" maxLength={60} placeholder={`Scenario ${p.scenarios.length + 1}`} value={name} onChange={(e) => setName(e.target.value)} /><button className="btn btn-primary" disabled={!p.current}>Save scenario</button></form>
-            {!p.scenarios.length ? <p className="text-muted">Nothing saved yet. Change something on the left, then save it.</p>
+            {!p.scenarios.length ? <p className="text-muted">Nothing saved yet. Change something, then save it.</p>
               : <ul>{p.scenarios.map((s) => (
                 <li key={s.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-line py-2 last:border-0">
                   <label className="flex min-w-0 items-baseline gap-2"><input type="checkbox" checked={sel.includes(s.id)} disabled={!sel.includes(s.id) && sel.length >= 4} onChange={(e) => setPicked(e.target.checked ? [...sel, s.id] : sel.filter((x) => x !== s.id))} /><span className="min-w-0 break-words">{s.name}<span className="block text-[0.82rem] text-muted">{day(s.savedAt)}, {eurM(s.capital, 1)}</span></span></label>

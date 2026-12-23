@@ -1,7 +1,7 @@
 import { Bars, INK } from '../charts/charts';
 import { Heatmap } from '../charts/special';
 import { Gate } from '../components/Gate';
-import { KindTag, Page, Panel, Scroll, Swatch } from '../components/ui';
+import { KindTag, Page, Panel, Scroll } from '../components/ui';
 import { HOLDINGS, PILLAR, PILLARS, VIEWS } from '../data/portfolio';
 import type { PillarId } from '../data/types';
 import { groupCorrelation } from '../engine/risk';
@@ -44,7 +44,7 @@ function PillarPage({ id }: { id: PillarId }) {
   const members = HOLDINGS.map((h, i) => ({ h, i })).filter(({ h }) => h.pillar === id);
   const next = PILLARS[(n + 1) % PILLARS.length];
   return (
-    <Page title={x.name} lede={<><span lang="it" className="italic">{x.italian}</span>. {x.tagline}</>} actions={<><a className="btn" href="#/pillars">All pillars</a><a className="btn" href={`#/pillars/${next.id}`}>Next: {next.name}</a></>}>
+    <Page title={x.name} lede={<>{x.italian !== x.name && <><span lang="it" className="italic">{x.italian}</span>. </>}{x.tagline}</>} actions={<><a className="btn" href="#/pillars">All pillars</a><a className="btn" href={`#/pillars/${next.id}`}>Next: {next.name}</a></>}>
       <Gate p={p}>{(a, m) => {
         const w = pillarWeight(p.weights, id);
         const risk = pillarRisk(a)[n];
@@ -82,11 +82,10 @@ function PillarPage({ id }: { id: PillarId }) {
                 <table className="tbl"><thead><tr><th>View</th><th className="num">Return</th><th className="num">Confidence</th></tr></thead><tbody>{VIEWS.filter((v) => x.viewIds.includes(v.id)).map((v) => <tr key={v.id}><td>{v.label}</td><td className="num">{pct(v.q, 1, true)}</td><td className="num">{v.confidence}%</td></tr>)}</tbody></table>
               </Panel>
               <Panel title="Correlation with the other pillars" kind="estimated" note="Correlation between the pillars as held, from the covariance matrix in use.">
-                {links.some((l) => l.v === null) ? <p className="text-muted">A pillar with no capital has no correlation.</p> : <Bars vertical label="Correlation with other pillars" labelWidth={150} data={links.map((l) => ({ name: l.name, v: l.v! }))} series={[{ key: 'v', name: 'Correlation', color: x.color }]} fmt={(v) => num(v)} domain={['auto', 1]} />}
+                {links.some((l) => l.v === null) ? <p className="text-muted">A pillar with no capital has no correlation.</p> : <Bars vertical label="Correlation with other pillars" labelWidth={150} data={links.map((l) => ({ name: l.name, v: l.v! }))} series={[{ key: 'v', name: 'Correlation', color: x.color }]} fmt={(v) => num(v)} />}
               </Panel>
             </div>
             <Panel title="Correlation inside the pillar" kind="historical"><Heatmap digits labels={members.map(({ h }) => h.name.replace(' (iShares)', ''))} matrix={members.map(({ i }) => members.map(({ i: j }) => m.corr[i][j]))} /></Panel>
-            <p className="text-muted"><Swatch color={x.color} />This colour marks {x.name} on every page.</p>
           </>);
       }}</Gate>
     </Page>

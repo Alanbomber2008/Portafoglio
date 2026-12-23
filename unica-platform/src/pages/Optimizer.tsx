@@ -59,7 +59,7 @@ export function Optimizer() {
     r[big] = +(r[big] + 100 - r.reduce((a, b) => a + b, 0)).toFixed(2);
     return Object.fromEntries(IDS.map((id, i) => [id, r[i]]));
   }, [out]);
-  const best = weights && p.model && !stale ? analyse(weights, p.model) : null;
+  const best = weights && p.model && !stale && !task.busy ? analyse(weights, p.model) : null;
   const o = p.original;
   const implied = p.model && p.model.userMu.length === 0;
   const backToOriginal = best && o && HOLDINGS.every((h) => Math.abs(weights![h.id] - h.weight) < 1);
@@ -72,7 +72,7 @@ export function Optimizer() {
       {implied && <Notice tone="warn" title="These returns were worked out from the original portfolio">The source gives no expected return per instrument, so the platform uses the returns that would make the original portfolio the best trade-off. Highest Sharpe therefore leads back to it when your limits allow. To test a different opinion, <a href="#/data">enter your own expected returns</a>. Lowest volatility does not depend on returns.</Notice>}
       <div className="grid items-start gap-5 lg:grid-cols-[350px_minmax(0,1fr)]">
         <Panel title="Goal and limits">
-          <form onSubmit={(e) => { e.preventDefault(); run(); }}>
+          <form noValidate onSubmit={(e) => { e.preventDefault(); run(); }}>
             <fieldset><legend className="sr-only">Goal</legend>
               {GOALS.map((g) => <label key={g.id} className="flex cursor-pointer gap-2 py-1"><input type="radio" name="goal" checked={goal === g.id} onChange={() => setGoal(g.id)} /><span>{g.label}{goal === g.id && <span className="block text-[0.86rem] text-muted">{g.help}</span>}</span></label>)}
             </fieldset>

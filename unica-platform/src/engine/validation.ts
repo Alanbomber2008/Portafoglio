@@ -11,7 +11,7 @@ export function validate(s: { weights: Weights; capital: number; shock: Shock },
   const out: Test[] = [];
   const add = (group: string, label: string, ok: boolean, detail: string) => out.push({ group, label, ok, detail });
   const near = (a: number, b: number, tol: number) => Math.abs(a - b) <= tol;
-  const f = (x: number, d = 2) => x.toFixed(d);
+  const f = (x: number, d = 2) => x.toFixed(d).replace('-', '−');
 
   add('Source data', 'Original weights add up to 100%', near(totalWeight(ORIGINAL_WEIGHTS), 100, 1e-9), `${f(totalWeight(ORIGINAL_WEIGHTS))}%`);
   add('Source data', 'Every pillar equals the sum of its holdings', PILLARS.every((p) => near(pillarWeight(ORIGINAL_WEIGHTS, p.id), p.weight, 1e-9)), '5 of 5 compared');
@@ -29,7 +29,7 @@ export function validate(s: { weights: Weights; capital: number; shock: Shock },
   add('Calibration', 'Pillar risk shares match the report', worst < 0.1, `largest gap ${f(worst)} points`);
   const fx = runStress(ORIGINAL_WEIGHTS, SCENARIOS.find((x) => x.id === 'usd')!.shock).total * 100;
   const ref = PUBLISHED_HYPOTHETICALS.find((x) => x.id === 'usd')!.impact;
-  add('Calibration', 'The dollar scenario matches the report', near(fx, ref, 0.06), `${f(fx)}% against ${ref}%`);
+  add('Calibration', 'The dollar scenario matches the report', near(fx, ref, 0.06), `${f(fx)}% against ${f(ref, 1)}%`);
 
   const bad = HOLDINGS.filter((h) => !(s.weights[h.id] >= 0 && s.weights[h.id] <= 100));
   add('Current portfolio', 'Every weight is between 0% and 100%', !bad.length, bad.length ? bad.map((h) => h.name).join(', ') : '24 of 24');

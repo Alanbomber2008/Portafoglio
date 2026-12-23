@@ -14,7 +14,7 @@ const KINDS: Record<Kind, { label: string; cls: string; tip: string }> = {
 
 export function KindTag({ kind }: { kind: Kind }) {
   const k = KINDS[kind];
-  return <span title={k.tip} className={`inline-block border px-1.5 py-px text-[0.74rem] leading-tight font-medium whitespace-nowrap rounded-[2px] ${k.cls}`}>{k.label}</span>;
+  return <span title={k.tip} className={`inline-block border px-1.5 font-sans py-px text-[0.74rem] leading-tight font-medium whitespace-nowrap rounded-[2px] ${k.cls}`}>{k.label}</span>;
 }
 export const KIND_LIST = Object.entries(KINDS) as [Kind, (typeof KINDS)[Kind]][];
 
@@ -59,7 +59,7 @@ export function Metric({ label, value, kind, method, source, tone, compare }: { 
           <KindTag kind={kind} />
         </button>
         <span className="text-right">
-          <span className={`font-serif text-[1.32rem] leading-none ${kind === 'unavailable' ? 'text-muted' : tone === 'gain' ? 'text-gain' : tone === 'loss' ? 'text-loss' : ''}`}>{value}</span>
+          <span className={`leading-none ${kind === 'unavailable' ? 'text-[0.92rem]' : 'font-serif text-[1.32rem]'} ${kind === 'unavailable' ? 'text-muted' : tone === 'gain' ? 'text-gain' : tone === 'loss' ? 'text-loss' : ''}`}>{value}</span>
           {compare && <span className="block text-[0.8rem] text-muted">{compare}</span>}
         </span>
       </div>
@@ -112,6 +112,6 @@ export function CheckRow({ ok, label, detail }: { ok: boolean; label: string; de
     </li>
   );
 }
-export const Swatch = ({ color }: { color: string }) => <span aria-hidden className="mr-2 inline-block size-2.5 shrink-0 rounded-[1px]" style={{ background: color }} />;
+export const Swatch = ({ color }: { color: string }) => <span aria-hidden className="mr-2 inline-block size-2.5 shrink-0 max-sm:float-left max-sm:mt-[0.42em] rounded-[1px]" style={{ background: color }} />;
 export const Scroll = ({ children, className = '' }: { children: ReactNode; className?: string }) => <div tabIndex={0} className={`relative overflow-x-auto ${className}`}>{children}</div>;
 export const signTone = (x: number) => (x > 1e-9 ? 'text-gain' : x < -1e-9 ? 'text-loss' : '');

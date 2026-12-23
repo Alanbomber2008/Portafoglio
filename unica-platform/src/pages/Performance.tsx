@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Bars, INK, Lines } from '../charts/charts';
-import { CheckRow, Metric, Notice, NumField, Page, Panel, Scroll, Seg, signTone } from '../components/ui';
+import { Metric, Notice, NumField, Page, Panel, Scroll, Seg, signTone } from '../components/ui';
 import { drawdowns, monthly, portfolioReturns, rolling, summary, toReturns, versus } from '../analytics/series';
 import { ANNUAL_RETURNS, EPISODES, METRICS, PUBLISHED } from '../data/portfolio';
 import { day, frac, num, pct } from '../utils/format';
@@ -40,7 +40,7 @@ function Published({ modified }: { modified: boolean }) {
         <Bars label="Portfolio and benchmarks in five events" vertical labelWidth={170} data={EPISODES.map((e) => ({ name: e.name, p: e.portfolio, c: e.composite, w: e.world }))} series={[{ key: 'p', name: 'Portfolio', color: INK.navy }, { key: 'c', name: 'Composite reference', color: INK.gold }, { key: 'w', name: 'MSCI World', color: INK.grey }]} fmt={(v) => pct(v, v % 1 ? 1 : 0)} />
       </Panel>
       <Panel title="What the source does not allow" note="The report shows some of these as pictures. Reading a line off a picture and presenting it as data would be inventing observations, so the platform does not.">
-        <ul>{[['Monthly returns', 'needs monthly or finer prices'], ['Rolling return and volatility', 'needs a price series'], ['Drawdown path', 'only the maximum, −25.4%, is published'], ['Historical volatility and historical VaR', 'needs a price series'], ['Tracking error and information ratio', 'needs a benchmark series']].map(([l, d]) => <CheckRow key={l} ok={false} label={l} detail={d} />)}</ul>
+        <table className="tbl"><tbody>{[['Monthly returns', 'needs monthly or finer prices'], ['Rolling return and volatility', 'needs a price series'], ['Drawdown path', 'only the maximum, −25.4%, is published'], ['Historical volatility and historical VaR', 'needs a price series'], ['Tracking error and information ratio', 'needs a benchmark series']].map(([l, d]) => <tr key={l}><td>{l}</td><td className="text-muted">{d}</td></tr>)}</tbody></table>
         <p className="mt-3"><a href="#/data/prices">Import a price file</a> and all of them are calculated here.</p>
       </Panel>
     </>
@@ -79,7 +79,7 @@ function Imported({ p, ret }: { p: Portfolio; ret: number[] }) {
       </div>
       <Panel title="Rolling volatility and return" kind="historical" right={<NumField className="w-[170px]" label="Window" suffix="periods" value={win} min={3} max={ret.length} step={1} integer onChange={setWin} />}>
         <div className="grid gap-6 lg:grid-cols-2">
-          <div><h3 className="mb-2 text-[1.05rem]">Volatility, annualised</h3><Lines label="Rolling volatility" data={roll.map((r) => ({ x: r.date, v: r.vol }))} series={[{ key: 'v', name: 'Volatility', color: INK.navy }]} fmt={(n) => frac(n, 0)} xFmt={x} height={230} /></div>
+          <div><h3 className="mb-2 text-[1.05rem]">Volatility, annualised</h3><Lines label="Rolling volatility" data={roll.map((r) => ({ x: r.date, v: r.vol }))} series={[{ key: 'v', name: 'Volatility', color: INK.navy }]} fmt={(n) => frac(n)} xFmt={x} height={230} /></div>
           <div><h3 className="mb-2 text-[1.05rem]">Return, annualised</h3><Lines label="Rolling return" data={roll.map((r) => ({ x: r.date, v: r.ret }))} series={[{ key: 'v', name: 'Return', color: INK.navy }]} fmt={(n) => frac(n, 0)} xFmt={x} height={230} /></div>
         </div>
       </Panel>

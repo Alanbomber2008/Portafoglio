@@ -62,7 +62,7 @@ export function Allocation() {
           </Panel>
           <Panel title="Mandate limits" note="The team’s own limits. A modified portfolio may break them; you decide."><ul>{checks.map((c) => <CheckRow key={c.id} ok={c.ok} label={c.label} detail={c.detail} />)}</ul></Panel>
           <Panel title="Save this version">
-            <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); saveScenario(name.trim() || `Scenario ${p.scenarios.length + 1}`); setMsg('Scenario saved.'); setName(''); }}>
+            <form noValidate className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); saveScenario(name.trim() || `Scenario ${p.scenarios.length + 1}`); setMsg('Scenario saved.'); setName(''); }}>
               <input className="field flex-1" aria-label="Scenario name" placeholder={`Scenario ${p.scenarios.length + 1}`} maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
               <button className="btn btn-primary" disabled={!ok}>Save scenario</button>
             </form>

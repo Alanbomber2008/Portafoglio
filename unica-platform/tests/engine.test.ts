@@ -135,6 +135,9 @@ describe('monte carlo', () => {
     const f = simulate({ ...base, mu: 0, vol: 0, sims: 100, years: 1, monthly: 1000 });
     expect(f.invested).toBe(1e7 + 12000);
     expect(f.finals[3]).toBeCloseTo(f.invested, 4);
+    const w = simulate({ ...f.input, monthly: -50000 });
+    expect(w.paidIn).toBe(1e7);
+    expect(w.cvar95).toBeCloseTo(0, 9);
     expect(f.probLoss).toBe(0);
   });
   it('validates inputs', () => {
