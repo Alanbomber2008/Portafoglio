@@ -66,7 +66,7 @@ function Explorer({ initialClass }: { initialClass: AssetClass | 'all' }) {
                         <td><a href={`#/holdings/${h.id}`} className="font-medium">{h.name}</a></td><td className="whitespace-nowrap text-muted">{h.ticker ?? '–'}</td>
                         <td className="whitespace-nowrap"><Swatch color={PILLAR[h.pillar].color} />{PILLAR[h.pillar].name}</td>
                         <td className="num">{pct(p.weights[h.id], 2)}</td><td className="num">{eurM((p.capital * p.weights[h.id]) / 100)}</td><td className="num">{frac(m.mu[i])}</td>
-                        <td className="num">{v.text}<span className="block text-[0.76rem] text-muted">{v.note}</span></td><td className="num">{frac(a.risk.share[i])}</td>
+                        <td className="num">{v.text}<span className="block text-[0.82rem] text-muted">{v.note}</span></td><td className="num">{frac(a.risk.share[i])}</td>
                       </tr>
                       {open === h.id && <tr><td /><td colSpan={8} className="bg-[#f6f8fb]"><p className="max-w-[80ch]">{h.rationale}</p>{h.caveat && <p className="mt-1 max-w-[80ch] text-muted">{h.caveat}</p>}<p className="mt-1.5 text-muted">{CLASS_NAME[h.assetClass]}. ISIN: {h.isin ?? 'non nella fonte'}. <a href={`#/holdings/${h.id}`}>Apri la scheda completa</a></p></td></tr>}
                     </Fragment>);

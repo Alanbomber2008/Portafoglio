@@ -47,7 +47,7 @@ function Published({ modified }: { modified: boolean }) {
   );
 }
 
-function Imported({ p, ret }: { p: Portfolio; ret: number[] }) {
+export function Imported({ p, ret }: { p: Portfolio; ret: number[] }) {
   const t = p.table!;
   const [win, setWin] = useState(Math.min(t.periodsPerYear, Math.max(3, Math.floor(ret.length / 3))));
   const rf = PUBLISHED.riskFree / 100;

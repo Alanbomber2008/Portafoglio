@@ -13,7 +13,14 @@ npm run dev        # development server
 npm test           # engine tests
 npm run build      # type check and production build, into dist/
 npm run preview    # serve the production build locally
+npm run build:giuria   # rebuild UNICA.html, the single-file jury version
 ```
+
+## Jury version
+
+`UNICA.html` is the compact edition: one file, five modules (structure, Black-Litterman, Monte Carlo, stress tests, Black Swan), no server needed. Its source is `src/jury/`; engine, data and charts are shared with the full site. Do not edit `UNICA.html` by hand.
+
+The team's Black-Litterman prior is not published. `src/engine/bl.ts` reconstructs the one from which the published views lead back to the published 8.3% and the original weights. Results for a single holding are indicative.
 
 ## Publish it
 
@@ -26,7 +33,7 @@ The build is a static site with relative paths and hash routes. Any HTTPS host c
 ## Good to know
 
 - Changes, scenarios and imported prices are stored in the visitor’s own browser. Nothing is uploaded.
-- No live market data is used. To add history, import a CSV under Data and methods → Import prices.
+- No live market data is used. To add history, import a CSV under Dati e metodi → Importa prezzi.
 - Correct the portfolio in `src/data/portfolio.ts`. Every page, chart and report reads from it.
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the structure, the methods and their limits.

@@ -1,5 +1,5 @@
 import { it } from '../utils/format';
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useId, useState, type ReactNode } from 'react';
 import { SOURCES } from '../data/portfolio';
 import type { Kind, SourceId } from '../data/types';
 
@@ -15,12 +15,19 @@ const KINDS: Record<Kind, { label: string; cls: string; tip: string }> = {
 
 export function KindTag({ kind }: { kind: Kind }) {
   const k = KINDS[kind];
-  return <span title={k.tip} className={`kind inline-block rounded-full border px-2 py-0.5 align-middle font-sans text-[0.76rem] leading-tight font-medium tracking-normal whitespace-nowrap ${k.cls}`}>{k.label}</span>;
+  return <span title={k.tip} className={`kind inline-block rounded-full border px-2 py-0.5 align-middle font-sans text-[0.82rem] leading-tight font-medium tracking-normal whitespace-nowrap ${k.cls}`}>{k.label}</span>;
 }
 export const KIND_LIST = Object.entries(KINDS) as [Kind, (typeof KINDS)[Kind]][];
 
+/** The jury version: no page headers, notes behind a button, one compact scale. */
+const Dense = createContext(false);
+export const DenseMode = ({ children }: { children: ReactNode }) => <Dense value>{children}</Dense>;
+export const useDense = () => useContext(Dense);
+
 export function Page({ title, lede, actions, children }: { title: string; lede?: ReactNode; actions?: ReactNode; children: ReactNode }) {
+  const dense = useDense();
   useEffect(() => { document.title = `${title} – UNICA Portfolio Intelligence`; }, [title]);
+  if (dense) return <div className="dense-page grid gap-2.5">{actions && <div className="flex flex-wrap justify-end gap-1.5">{actions}</div>}{children}</div>;
   return (
     <div className="mx-auto max-w-[1288px] px-4 pt-12 pb-20 sm:px-6 lg:pt-16">
       <header className="mx-auto mb-12 max-w-[820px] text-center">
@@ -34,14 +41,16 @@ export function Page({ title, lede, actions, children }: { title: string; lede?:
 }
 
 export function Panel({ id, title, kind, right, note, children, className = '' }: { id?: string; title: string; kind?: Kind; right?: ReactNode; note?: ReactNode; children: ReactNode; className?: string }) {
+  const dense = useDense();
+  const [open, setOpen] = useState(false);
   return (
     <section id={id} className={`anchor panel ${className}`}>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <h2 className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[1.5rem]">{title}{kind && <KindTag kind={kind} />}</h2>
+        <h2 className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[1.5rem]">{title}{kind && <KindTag kind={kind} />}{dense && note && <button type="button" className="info" aria-expanded={open} aria-label={`Nota: ${title}`} onClick={() => setOpen(!open)}>i</button>}</h2>
         {right}
       </div>
       {children}
-      {note && <p className="mt-3 max-w-[90ch] text-[0.86rem] text-muted">{note}</p>}
+      {note && (!dense || open) && <p className="mt-3 max-w-[90ch] text-[0.86rem] text-muted">{note}</p>}
     </section>
   );
 }
@@ -59,7 +68,7 @@ export function Metric({ label, value, kind, method, source, tone, compare }: { 
         </button>
         <span className="text-right">
           <span className={`leading-none ${kind === 'unavailable' ? 'text-[0.92rem]' : 'font-serif text-[1.32rem]'} ${kind === 'unavailable' ? 'text-muted' : tone === 'gain' ? 'text-gain' : tone === 'loss' ? 'text-loss' : ''}`}>{value}</span>
-          {compare && <span className="block text-[0.8rem] text-muted">{compare}</span>}
+          {compare && <span className="block text-[0.82rem] text-muted">{compare}</span>}
         </span>
       </div>
       {open && <p id={id} className="mt-1.5 max-w-[62ch] text-[0.86rem] text-muted">{method} <span className="text-ink">Fonte: {SOURCES[source].name}.</span></p>}
@@ -92,7 +101,7 @@ export function NumField({ value, onChange, label, min = -Infinity, max = Infini
       <input id={id} className="field text-right" inputMode="decimal" type="number" step={step} min={Number.isFinite(min) ? min : undefined} max={Number.isFinite(max) ? max : undefined} value={text} aria-invalid={bad}
         onChange={(e) => { setText(e.target.value); const n = parse(e.target.value); if (n !== null) { setSeen(n); onChange(n); } }}
         onBlur={() => bad && setText(show(value))} />
-      {bad && !hideLabel && <span className="mt-0.5 block text-[0.8rem] text-loss">Inserisci {integer ? 'un numero intero' : 'un numero'}{Number.isFinite(min) && Number.isFinite(max) ? ` da ${it(min)} a ${it(max)}` : Number.isFinite(min) ? ` non inferiore a ${it(min)}` : ''}.</span>}
+      {bad && !hideLabel && <span className="mt-0.5 block text-[0.82rem] text-loss">Inserisci {integer ? 'un numero intero' : 'un numero'}{Number.isFinite(min) && Number.isFinite(max) ? ` da ${it(min)} a ${it(max)}` : Number.isFinite(min) ? ` non inferiore a ${it(min)}` : ''}.</span>}
     </div>
   );
 }

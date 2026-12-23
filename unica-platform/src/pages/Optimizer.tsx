@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Bars, INK, RiskReturn } from '../charts/charts';
 import { CompareTable } from '../components/Compare';
-import { Notice, NumField, Page, Panel, Scroll, Swatch } from '../components/ui';
+import { Notice, NumField, Page, Panel, Scroll, Swatch, useDense } from '../components/ui';
 import { HOLDINGS, LIMITS, PILLARS, PUBLISHED } from '../data/portfolio';
 import { IDS } from '../engine/model';
 import { analyse, type Weights } from '../engine/portfolio';
@@ -23,6 +23,7 @@ const GOALS: { id: Goal; label: string; help: string }[] = [
 
 export function Optimizer() {
   const p = usePortfolio();
+  const dense = useDense();
   const [goal, setGoal] = useState<Goal>('maxSharpe');
   const [target, setTarget] = useState(8);
   const [cap, setCap] = useState<number>(14);
@@ -49,6 +50,10 @@ export function Optimizer() {
     task.run({ kind: 'opt', problem, objective });
   };
 
+  // The compact version opens on a result instead of an empty pane.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (dense && !task.result) run(); }, []);
+
   const out = task.result;
   const stale = ran !== key;
   const weights: Weights | null = useMemo(() => {
@@ -69,7 +74,7 @@ export function Optimizer() {
   return (
     <Page title="Ottimizzatore" lede="Ottimizzazione media-varianza entro i limiti che imposti. Mostra che cosa implicano le ipotesi, non che cosa comprare.">
       {p.modelError && <Notice tone="error" title="L’ottimizzatore ha bisogno di un modello di rischio utilizzabile">{p.modelError} <a href="#/data">Rivedi le ipotesi</a>.</Notice>}
-      {implied && <Notice tone="warn" title="Questi rendimenti sono ricavati dal portafoglio originale">La fonte non indica un rendimento atteso per strumento, quindi la piattaforma usa i rendimenti che renderebbero il portafoglio originale il miglior compromesso. Per questo l’indice di Sharpe massimo riporta lì, se i tuoi limiti lo permettono. Per provare un’opinione diversa, <a href="#/data">inserisci i tuoi rendimenti attesi</a>. La volatilità minima non dipende dai rendimenti.</Notice>}
+      {implied && !dense && <Notice tone="warn" title="Questi rendimenti sono ricavati dal portafoglio originale">La fonte non indica un rendimento atteso per strumento, quindi la piattaforma usa i rendimenti che renderebbero il portafoglio originale il miglior compromesso. Per questo l’indice di Sharpe massimo riporta lì, se i tuoi limiti lo permettono. Per provare un’opinione diversa, <a href="#/data">inserisci i tuoi rendimenti attesi</a>. La volatilità minima non dipende dai rendimenti.</Notice>}
       <div className="grid items-start gap-5 lg:grid-cols-[350px_minmax(0,1fr)]">
         <Panel title="Obiettivo e limiti">
           <form noValidate onSubmit={(e) => { e.preventDefault(); run(); }}>
@@ -100,7 +105,7 @@ export function Optimizer() {
               <Panel title="Frontiera efficiente" kind="hypothetical" note="Ogni punto è il portafoglio meno rischioso per il suo rendimento atteso, entro i tuoi limiti. È incerto quanto i dati di partenza.">
                 <RiskReturn line={out.frontier} dots={[{ name: 'Originale', x: o.risk.vol, y: o.ret, color: INK.gold }, { name: 'Ottimizzato', x: best.risk.vol, y: best.ret, color: INK.navy }, ...(p.modified && p.current ? [{ name: 'Attuale', x: p.current.risk.vol, y: p.current.ret, color: '#7a4fb5' }] : [])]} />
               </Panel>
-              <Panel title="Originale e ottimizzato" kind="hypothetical" right={<div className="flex flex-wrap gap-2"><button type="button" className="btn" onClick={() => { setState({ weights }); saveScenario(`Ottimizzato: ${GOALS.find((g) => g.id === goal)!.label}`); go('scenarios'); }}>Salva come scenario</button><button type="button" className="btn btn-primary" onClick={() => { setState({ weights }); go('allocation'); }}>Apri in Allocazione</button></div>}>
+              <Panel title="Originale e ottimizzato" kind="hypothetical" right={<div className="flex flex-wrap gap-2"><button type="button" className="btn" onClick={() => { setState({ weights }); saveScenario(`Ottimizzato: ${GOALS.find((g) => g.id === goal)!.label}`); go('scenarios'); }}>Salva come scenario</button><button type="button" className="btn btn-primary" onClick={() => { setState({ weights }); go('allocation'); }}>{dense ? 'Applica e apri i pesi' : 'Apri in Allocazione'}</button></div>}>
                 <CompareTable a={o} b={best} bn="Ottimizzato" />
                 <p className="mt-3 text-muted">Passare dall’originale a questo portafoglio richiederebbe di scambiarne il {pct(HOLDINGS.reduce((s, h) => s + Math.abs(weights[h.id] - h.weight), 0) / 2)}. I costi di negoziazione non sono inclusi.</p>
               </Panel>
@@ -109,7 +114,7 @@ export function Optimizer() {
                 <Scroll className="mt-4"><table className="tbl"><thead><tr><th>Strumento</th><th className="num">Originale</th><th className="num">Ottimizzato</th><th className="num">Variazione</th><th className="num">Rischio, originale</th><th className="num">Rischio, ottimizzato</th></tr></thead>
                   <tbody>{HOLDINGS.map((h, i) => ({ h, i, d: weights[h.id] - h.weight })).sort((x, y) => Math.abs(y.d) - Math.abs(x.d)).map(({ h, i, d }) => <tr key={h.id}><td className="whitespace-nowrap"><Swatch color={PILLARS.find((x) => x.id === h.pillar)!.color} />{h.name}</td><td className="num">{pct(h.weight, 2)}</td><td className="num">{pct(weights[h.id], 2)}</td><td className="num">{Math.abs(d) < 0.005 ? 'nessuna' : num(d).replace(/^(\d)/, '+$1') + ' p.p.'}</td><td className="num">{frac(o.risk.share[i])}</td><td className="num">{frac(best.risk.share[i])}</td></tr>)}</tbody></table></Scroll>
               </Panel>
-              <Panel title="Come leggerlo"><div className="prose"><p>L’ottimizzatore prende i rendimenti attesi e la matrice di covarianza come se fossero certi. Non lo sono. Piccole variazioni nei rendimenti attesi possono spostare molto la risposta: per questo il team ha scartato il Markowitz classico sulle medie storiche e ha fissato limiti per ogni posizione.</p><p>Gli strumenti che toccano un minimo o un massimo sono lì per i tuoi limiti, non perché il modello ne sia sicuro.</p></div></Panel>
+              {!dense && <Panel title="Come leggerlo"><div className="prose"><p>L’ottimizzatore prende i rendimenti attesi e la matrice di covarianza come se fossero certi. Non lo sono. Piccole variazioni nei rendimenti attesi possono spostare molto la risposta: per questo il team ha scartato il Markowitz classico sulle medie storiche e ha fissato limiti per ogni posizione.</p><p>Gli strumenti che toccano un minimo o un massimo sono lì per i tuoi limiti, non perché il modello ne sia sicuro.</p></div></Panel>}
             </>)}
         </div>
       </div>

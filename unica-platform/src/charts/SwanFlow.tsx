@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { HOLDINGS, PILLARS } from '../data/portfolio';
 import { recovery, readSwan, scaleShock, shortName, swanName } from '../engine/swan';
+import { useDense } from '../components/ui';
 import type { Analysis } from '../engine/portfolio';
 import { tailProbability } from '../engine/risk';
 import { runStress, SCENARIOS } from '../engine/stress';
@@ -13,6 +14,7 @@ export const pickSwan = setSwan;
 
 /** One event, followed through the pillars to each holding. Ribbon width is money lost or gained. */
 export function SwanFlow({ p, a }: { p: Portfolio; a: Analysis }) {
+  const dense = useDense();
   const box = useRef<HTMLDivElement>(null);
   const [W, setW] = useState(1000);
   const [on, setOn] = useState<string | null>(null);
@@ -24,7 +26,7 @@ export function SwanFlow({ p, a }: { p: Portfolio; a: Analysis }) {
   const gross = rows.reduce((s, q) => s + Math.abs(q.contribution), 0);
   const top = Math.max(...rows.map((q) => Math.abs(q.contribution)), 1e-9);
 
-  const small = W < 620, RH = 23, gap = 13, pad = 6;
+  const small = W < 620, RH = dense ? 19 : 23, gap = dense ? 9 : 13, pad = 6;
   const k = Math.min(17 / top, 320 / (gross || 1));
   const x1 = small ? 78 : W * 0.34, x2 = small ? W - 178 : W * 0.7;
   let y = pad;
@@ -48,15 +50,15 @@ export function SwanFlow({ p, a }: { p: Portfolio; a: Analysis }) {
       <div role="group" aria-label="Scegli un evento" className="flex flex-wrap justify-center gap-2">
         {SCENARIOS.map((s) => <button key={s.id} type="button" aria-pressed={preset?.id === s.id} className="chip" onClick={() => setSwan(s.id, size)}>{s.name}</button>)}
       </div>
-      <div className="mx-auto mt-10 grid max-w-[980px] items-end gap-x-14 gap-y-6 md:grid-cols-[auto_minmax(0,1fr)]">
-        <div aria-live="polite"><div className="text-muted">{p.shockName}</div><div className="font-serif text-[4rem] leading-none sm:text-[5.2rem]">{frac(r.total, 1, true)}</div><div className="mt-2 text-[1.1rem]">{eur(r.total * p.capital)}</div></div>
+      <div className="flow-head mx-auto mt-10 grid max-w-[980px] items-end gap-x-14 gap-y-6 md:grid-cols-[auto_minmax(0,1fr)]">
+        <div aria-live="polite"><div className="text-muted">{p.shockName}</div><div className="big font-serif text-[4rem] leading-none sm:text-[5.2rem]">{frac(r.total, 1, true)}</div><div className="mt-1 text-[1.1rem]">{eur(r.total * p.capital)}</div></div>
         <div>
           {preset ? <label className="block"><span className="mb-1 block text-muted">Intensità dell’evento: {size}×</span><input type="range" className="w-full" min={0.5} max={2.5} step={0.25} value={size} onChange={(e) => setSwan(preset.id, Number(e.target.value))} /></label>
             : <p className="text-muted">Hai modificato questo shock negli <a href="#/stress">Stress test</a>. Scegli un evento qui sopra per cambiarne l’intensità.</p>}
-          <p className="mt-4 max-w-[62ch]">{r.total < -0.005 ? <>Al portafoglio servirebbe un {frac(recovery(-r.total), 0, true)} per tornare al punto di partenza. Se accadesse tutto in un mese, una curva a campana lo prevederebbe una volta in {every(month / tailProbability(z, 'normal'))}; una curva a code grasse, una volta in {every(month / tailProbability(z, 't5'))}.</> : 'Questo evento lascia il portafoglio vicino al punto di partenza, o sopra.'}</p>
+          <p className="mt-2 max-w-[62ch]">{r.total < -0.005 ? <>Al portafoglio servirebbe un {frac(recovery(-r.total), 0, true)} per tornare al punto di partenza. Se accadesse tutto in un mese, una curva a campana lo prevederebbe una volta in {every(month / tailProbability(z, 'normal'))}; una curva a code grasse, una volta in {every(month / tailProbability(z, 't5'))}.</> : 'Questo evento lascia il portafoglio vicino al punto di partenza, o sopra.'}</p>
         </div>
       </div>
-      <div ref={box} className="mt-8">
+      <div ref={box} className="flow-box mt-8">
         <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="block" role="group" aria-label={`${p.shockName}: come il risultato si divide tra pilastri e strumenti`} onMouseLeave={() => setOn(null)}>
           {gross > 0 && flows.map((f) => f.t > 0 && (
             <g key={f.x.id}>

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Bars, INK, RiskReturn } from '../charts/charts';
 import { COMPARE_ROWS } from '../components/Compare';
-import { KindTag, Notice, NumField, Page, Panel, Scroll, Seg, signTone, Swatch } from '../components/ui';
+import { KindTag, Notice, NumField, Page, Panel, Scroll, Seg, signTone, Swatch, useDense } from '../components/ui';
 import { CAPITAL, HOLDINGS, ORIGINAL_WEIGHTS, PILLARS } from '../data/portfolio';
 import type { PillarId } from '../data/types';
 import { buildModel } from '../engine/model';
@@ -14,6 +14,7 @@ const COLORS = ['#7a4fb5', '#0a8f70', '#c2502e', '#5b6b82'];
 interface Col { id: string; name: string; weights: Weights; capital: number; a: Analysis; shock: number; shockName: string; color: string }
 
 export function ScenarioLab() {
+  const dense = useDense();
   const p = usePortfolio();
   const [name, setName] = useState('');
   const [picked, setPicked] = useState<string[] | null>(null);
@@ -47,7 +48,7 @@ export function ScenarioLab() {
   ]), 'text/csv');
 
   return (
-    <Page title="Laboratorio scenari" lede="Costruisci una versione del portafoglio, mettila alla prova, salvala e affiancala alle altre." actions={<><button type="button" className="btn" disabled={cols.length < 2} onClick={exportCsv}>Esporta il confronto (CSV)</button><button type="button" className="btn" disabled={!p.modified && !p.edited} onClick={resetPortfolio}>Torna all’originale</button></>}>
+    <Page title="Laboratorio scenari" lede="Costruisci una versione del portafoglio, mettila alla prova, salvala e affiancala alle altre." actions={<><button type="button" className="btn" disabled={cols.length < 2} onClick={exportCsv}>Esporta il confronto (CSV)</button>{!dense && <button type="button" className="btn" disabled={!p.modified && !p.edited} onClick={resetPortfolio}>Torna all’originale</button>}</>}>
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
         <Panel title="Costruisci una versione" kind="hypothetical" note="Un rendimento o una volatilità impostati qui valgono per tutti gli strumenti del pilastro e contano come tua ipotesi. Modifica i singoli strumenti in Allocazione e le singole ipotesi in Dati e metodi.">
           <div className="grid grid-cols-[minmax(0,1fr)_74px_74px_74px] gap-2 border-b border-[#aab3c2] pb-1 text-[0.84rem] text-muted sm:grid-cols-[minmax(0,1fr)_90px_90px_90px]"><span>Pilastro</span><span className="text-right">Peso %</span><span className="text-right">Rendimento %</span><span className="text-right">Volatilità %</span></div>
@@ -89,7 +90,7 @@ export function ScenarioLab() {
             <Scroll><table className="tbl"><thead><tr><th>Misura</th>{cols.map((c, i) => <th key={c.id} className="num"><Swatch color={c.color} />{uniq[i]}</th>)}</tr></thead><tbody>
               <tr><td>Capitale</td>{cols.map((c) => <td key={c.id} className="num">{eurM(c.capital)}</td>)}</tr>
               {COMPARE_ROWS.map((r) => <tr key={r.label}><td>{r.label}</td>{cols.map((c) => <td key={c.id} className="num">{r.show(r.f(c.a))}</td>)}</tr>)}
-              <tr><td>{same === 'same' ? p.shockName : 'Shock proprio'}</td>{cols.map((c) => <td key={c.id} className={`num ${signTone(c.shock)}`}>{frac(c.shock, 1, true)}{same === 'own' && <span className="block text-[0.78rem] text-muted">{c.shockName}</span>}</td>)}</tr>
+              <tr><td>{same === 'same' ? p.shockName : 'Shock proprio'}</td>{cols.map((c) => <td key={c.id} className={`num ${signTone(c.shock)}`}>{frac(c.shock, 1, true)}{same === 'own' && <span className="block text-[0.82rem] text-muted">{c.shockName}</span>}</td>)}</tr>
             </tbody></table></Scroll>
           </Panel>
           <Panel title="Grafici" kind="hypothetical" right={<Seg label="Grafico" value={chart} onChange={setChart} options={[{ id: 'pillars', label: 'Pesi' }, { id: 'risk', label: 'Rischio e rendimento' }, { id: 'key', label: 'Esiti negativi' }]} />}>

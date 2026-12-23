@@ -6,7 +6,7 @@ import tailwindcss from '@tailwindcss/vite';
 export default defineConfig({
   base: './',
   plugins: [react(), tailwindcss()],
-  worker: { format: 'es' },
+  worker: { format: 'iife' },
   build: { chunkSizeWarningLimit: 700 },
   test: { include: ['tests/**/*.test.ts'] },
 });

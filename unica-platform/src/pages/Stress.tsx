@@ -71,7 +71,7 @@ function Hypothetical() {
   );
 }
 
-function Spread({ m }: { m: RiskModel }) {
+export function Spread({ m }: { m: RiskModel }) {
   const p = usePortfolio();
   const [shocks, setShocks] = useState<Record<string, number>>({ thales: -30 });
   const moves = propagate(m.cov, new Map(Object.entries(shocks).map(([id, v]) => [IDS.indexOf(id), v / 100])));
@@ -93,7 +93,7 @@ function Spread({ m }: { m: RiskModel }) {
   );
 }
 
-function Observed({ modified }: { modified: boolean }) {
+export function Observed({ modified }: { modified: boolean }) {
   return (
     <>
       {modified && <Notice tone="warn">Questi risultati sono pubblicati per i pesi originali. Senza la storia dei prezzi non si possono ricalcolare per la tua versione.</Notice>}

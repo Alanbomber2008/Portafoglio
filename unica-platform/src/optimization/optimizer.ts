@@ -16,7 +16,7 @@ export type Outcome = { ok: true; best: Point; frontier: Point[] } | { ok: false
  * minimise ½xᵀPx − qᵀx  subject to  lo ≤ Ax ≤ hi, by operator splitting (ADMM).
  * Returns null when no point satisfies the constraints.
  */
-function solveQP(P: Mat, q: Vec, rowsIn: Row[]): Vec | null {
+function solveQP(P: Mat, q: Vec, rowsIn: Row[], tol = 1e-6): Vec | null {
   const n = q.length;
   const rows = rowsIn.map((r) => {
     const k = 1 / Math.sqrt(dot(r.a, r.a) || 1);
@@ -45,10 +45,10 @@ function solveQP(P: Mat, q: Vec, rowsIn: Row[]): Vec | null {
     const prim = Math.max(...ax.map((v, k) => Math.abs(v - z[k])));
     const px = matVec(P, x);
     const dual = Math.max(...px.map((p, i) => Math.abs(p - q[i] + rows.reduce((s, r, k) => s + r.a[i] * y[k], 0))));
-    if (prim < 1e-7 && dual < 1e-6) return x;
+    if (prim < 1e-7 && dual < tol) return x;
     if (it % 200 === 0) {
       // Rebalance the penalty when one residual lags the other.
-      const ratio = Math.sqrt(prim / 1e-7 / Math.max(dual / 1e-6, 1e-12));
+      const ratio = Math.sqrt(prim / 1e-7 / Math.max(dual / tol, 1e-12));
       if (ratio > 5 || ratio < 0.2) {
         base = Math.min(1e5, Math.max(1e-5, base * Math.min(100, Math.max(0.01, ratio))));
         rh = rho();
@@ -104,7 +104,7 @@ export function optimise(p: Problem, objective: Objective, points = 24): Outcome
       if (objective.value > highest.ret + 1e-6) return { ok: false, reason: `Il rendimento più alto consentito da questi limiti è ${pct(highest.ret * 100)}. Abbassa l’obiettivo o allenta un limite.` };
       return done(objective.value <= lowest.ret ? lowest : atReturn(objective.value));
     case 'riskAversion': {
-      const x = solveQP(P, p.mu.map((m) => (m * scale) / objective.value), rows);
+      const x = solveQP(P, p.mu.map((m) => (m * scale) / objective.value), rows, 1e-9);
       return done(x && point(x));
     }
     case 'volCap': {

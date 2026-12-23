@@ -20,8 +20,16 @@ export const eur = (x: number) => it(Math.round(x) || 0) + '\u00a0€';
 export const eurM = (x: number, d = 2) => (Math.abs(x) >= 1e9 ? num(x / 1e9, d) + '\u00a0mld\u00a0€' : num(x / 1e6, d) + '\u00a0mln\u00a0€');
 export const day = (iso: string) => new Date(iso).toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: 'numeric' });
 
+type Host = { use(name: string): Promise<{ save(f: { filename: string; data: Blob }): Promise<unknown> } | null> };
+/** Saves a file. Inside a claude.ai page the host does the saving, because the frame cannot. */
 export function download(name: string, content: BlobPart, type: string) {
-  const url = URL.createObjectURL(new Blob([content], { type }));
+  const data = new Blob([content], { type });
+  const host = (window as { claude?: Host }).claude;
+  if (host?.use) void host.use('downloads').then((d) => (d ? d.save({ filename: name, data }) : saveHere(name, data))).catch((e: unknown) => console.warn('File non salvato', e));
+  else saveHere(name, data);
+}
+function saveHere(name: string, data: Blob) {
+  const url = URL.createObjectURL(data);
   const a = document.createElement('a');
   a.href = url;
   a.download = name;

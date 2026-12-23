@@ -72,7 +72,7 @@ export function YearsField({ mu, vol, capital }: { mu: number; vol: number; capi
         g.beginPath(); g.arc(now[2 * i], now[2 * i + 1], Math.max(0.9, lay.pitch * 0.4) * (bad ? 1.25 : 1), 0, 7); g.fill();
       }
       g.strokeStyle = '#4a7196'; g.lineWidth = 1; g.beginPath(); g.moveTo(0, base + 0.5); g.lineTo(size.w, base + 0.5); g.stroke();
-      g.font = '500 12.5px "Public Sans Variable", sans-serif'; g.fillStyle = '#a9bfd6'; g.textBaseline = 'middle';
+      g.font = '500 13.2px "Public Sans Variable", sans-serif'; g.fillStyle = '#a9bfd6'; g.textBaseline = 'middle';
       const step = size.w < 560 ? 40 : 20;
       for (let r = Math.ceil(lay.lo / step) * step; r <= lay.hi; r += step) { const x = X(r); g.textAlign = x < 20 ? 'left' : x > size.w - 20 ? 'right' : 'center'; g.fillText(pct(r, 0, true), x, base + 16); }
       g.strokeStyle = '#e6bf66'; g.lineWidth = 2; g.beginPath(); g.moveTo(cx, 0); g.lineTo(cx, base); g.stroke();
@@ -95,8 +95,8 @@ export function YearsField({ mu, vol, capital }: { mu: number; vol: number; capi
         onPointerUp={() => { drag.current = false; }} onPointerCancel={() => { drag.current = false; }} onPointerLeave={() => setAt(null)}
         onPointerMove={(e) => { const r = value(e); if (drag.current) place(r); const b = Math.floor(r / lay.bin); const from = b * lay.bin, to = from + lay.bin; const c = years[shape].filter((q) => q >= from && q < to).length; if (!at || at.from !== from || at.n !== c) setAt({ from, to, n: c }); }} />
       <p className="mt-1 min-h-6 text-center text-[0.9rem] text-muted">{at ? `Da ${pct(at.from, lay.bin % 1 ? 1 : 0)} a ${pct(at.to, lay.bin % 1 ? 1 : 0)}: ${at.n} ${at.n === 1 ? 'anno' : 'anni'}` : 'Ogni punto è un anno simulato. Trascina la linea dorata.'}</p>
-      <div className="mt-6 grid items-center gap-x-12 gap-y-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <p className="font-serif text-[1.5rem] leading-snug" aria-live="polite"><strong className="font-medium text-[#e6bf66]">{n} su 1.000</strong> anni perdono il {pct(-cut, 0)} o più, cioè almeno {eurM((-cut * capital) / 100, 1)}. Con {shape === 't5' ? 'una curva a campana' : 'le code grasse'} sarebbero {other}.</p>
+      <div className="years-read mt-6 grid items-center gap-x-12 gap-y-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <p className="big-text font-serif text-[1.5rem] leading-snug" aria-live="polite"><strong className="font-medium text-[#e6bf66]">{n} su 1.000</strong> anni perdono il {pct(-cut, 0)} o più, cioè almeno {eurM((-cut * capital) / 100, 1)}. Con {shape === 't5' ? 'una curva a campana' : 'le code grasse'} sarebbero {other}.</p>
         <div>
           <label className="block"><span className="mb-1 block text-[0.9rem] text-muted">Un anno così negativo: {pct(cut, 0)}</span><input type="range" className="w-full" min={-60} max={0} value={cut} onChange={(e) => setCut(Number(e.target.value))} /></label>
           <div className="mt-4 flex flex-wrap items-center gap-3"><Seg label="Forma della distribuzione" value={shape} onChange={setShape} options={[{ id: 't5', label: 'Code grasse' }, { id: 'normal', label: 'Curva a campana' }]} /><button type="button" className="btn" onClick={() => setSeed((s) => s + 1)}>Nuova estrazione</button><KindTag kind="simulated" /></div>

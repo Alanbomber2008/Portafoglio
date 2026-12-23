@@ -3,7 +3,7 @@ import { Area, Bar, BarChart, Brush, CartesianGrid, Cell, ComposedChart, Line, P
 import { PCTS, type McResult } from '../simulations/montecarlo';
 import { eurM, frac, num, pct } from '../utils/format';
 
-const AX = { fontSize: 12.5, fill: '#56637a' };
+const AX = { fontSize: 13.2, fill: '#56637a' };
 const MOVE = { isAnimationActive: !window.matchMedia('(prefers-reduced-motion: reduce)').matches, animationDuration: 450 };
 const GRID = '#e6e9ee';
 export const INK = { navy: '#1f66ad', gold: '#b98412', grey: '#8b96a8', loss: '#a5382f', gain: '#1f6b4a' };
@@ -118,7 +118,7 @@ export function Fan({ r, height = 340 }: { r: McResult; height?: number }) {
         <ComposedChart data={data} margin={{ top: 8, right: 16, bottom: 0, left: 4 }}>
           <CartesianGrid stroke={GRID} vertical={false} />
           <XAxis dataKey="t" type="number" domain={[0, 'dataMax']} ticks={yearTicks(r.input.years)} tick={AX} tickFormatter={(t) => `${String(+Number(t).toFixed(2)).replace('.', ',')} a`} axisLine={{ stroke: '#aab3c2' }} tickLine={false} />
-          <YAxis tick={AX} tickFormatter={(v) => eurM(v, 1)} axisLine={false} tickLine={false} width={64} domain={['auto', 'auto']} />
+          <YAxis tick={AX} tickFormatter={(v) => eurM(v, 1)} axisLine={false} tickLine={false} width={78} domain={['auto', 'auto']} />
           <Tooltip content={({ active, payload }) => { if (!active || !payload?.length) return null; const d = payload[0].payload as (typeof data)[number]; return <Tip title={`Anno ${num(d.t, 1)}`} rows={[...PCTS].map((p, i) => [`P${p}`, eurM(d.q[i])] as [string, string]).reverse()} />; }} />
           <Area dataKey="outer" stroke="none" fill="#d5e0ef" isAnimationActive={false} activeDot={false} />
           <Area dataKey="inner" stroke="none" fill="#a9c1e1" isAnimationActive={false} activeDot={false} />
@@ -131,12 +131,12 @@ export function Fan({ r, height = 340 }: { r: McResult; height?: number }) {
   );
 }
 
-export function Histogram({ r }: { r: McResult }) {
+export function Histogram({ r, height = 250 }: { r: McResult; height?: number }) {
   const data = r.histogram.map((b) => ({ name: eurM((b.from + b.to) / 2, 1), share: b.count / r.input.sims, loss: b.to <= r.invested, from: b.from, to: b.to }));
   return (
     <div className="min-w-0">
       <Legend items={[['Sotto il capitale versato', INK.loss], ['Pari o sopra', INK.navy]]} />
-      <Box h={250} label="Distribuzione del patrimonio finale">
+      <Box h={height} label="Distribuzione del patrimonio finale">
         <BarChart data={data} margin={{ top: 6, right: 10, bottom: 0, left: 0 }} barCategoryGap={1}>
           <CartesianGrid stroke={GRID} vertical={false} />
           <XAxis dataKey="name" tick={AX} axisLine={{ stroke: '#aab3c2' }} tickLine={false} minTickGap={40} />

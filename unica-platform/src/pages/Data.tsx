@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { CheckRow, KIND_LIST, KindTag, Notice, NumField, Page, Panel, Scroll, Swatch } from '../components/ui';
+import { CheckRow, KIND_LIST, KindTag, Notice, NumField, Page, Panel, Scroll, Swatch, useDense } from '../components/ui';
 import { csvTemplate, parsePrices, portfolioReturns } from '../analytics/series';
 import { DISCREPANCIES, GAPS, HOLDINGS, PILLAR, SOURCES } from '../data/portfolio';
 import { validate } from '../engine/validation';
@@ -18,28 +18,30 @@ export function Data({ id }: { id?: string }) {
   );
 }
 
-function Checks() {
+export function Checks() {
   const p = usePortfolio();
+  const dense = useDense();
   const all = validate(p, p.model);
   const bad = all.filter((t) => !t.ok).length;
   return (
     <>
-      <Notice tone={bad ? 'error' : 'info'} title={bad ? `Controlli da rivedere: ${bad} su ${all.length}` : `Tutti i ${all.length} controlli sono superati`}>Si ripetono a ogni modifica. I dati che dipendono da un controllo fallito vengono nascosti, non mostrati sbagliati.</Notice>
+      <Notice tone={bad ? 'error' : 'info'} title={bad ? `Controlli da rivedere: ${bad} su ${all.length}` : `Tutti i ${all.length} controlli sono superati`}>{dense ? 'Si ripetono a ogni modifica.' : 'Si ripetono a ogni modifica. I dati che dipendono da un controllo fallito vengono nascosti, non mostrati sbagliati.'}</Notice>
       <div className="grid gap-5 lg:grid-cols-2">{[...new Set(all.map((t) => t.group))].map((g) => <Panel key={g} title={g}><ul>{all.filter((t) => t.group === g).map((t) => <CheckRow key={t.label} ok={t.ok} label={t.label} detail={t.detail} />)}</ul></Panel>)}</div>
       {p.modelError && <Notice tone="error">{p.modelError}</Notice>}
-      <Panel title="Che cosa significano le etichette"><dl className="grid gap-x-10 gap-y-3 md:grid-cols-2">{KIND_LIST.map(([k, v]) => <div key={k} className="grid grid-cols-[110px_minmax(0,1fr)] items-baseline"><dt><KindTag kind={k} /></dt><dd>{v.tip}</dd></div>)}</dl></Panel>
+      {!dense && <Panel title="Che cosa significano le etichette"><dl className="grid gap-x-10 gap-y-3 md:grid-cols-2">{KIND_LIST.map(([k, v]) => <div key={k} className="grid grid-cols-[110px_minmax(0,1fr)] items-baseline"><dt><KindTag kind={k} /></dt><dd>{v.tip}</dd></div>)}</dl></Panel>}
     </>
   );
 }
 
-function Assumptions() {
+export function Assumptions() {
   const p = usePortfolio();
+  const dense = useDense();
   const m = p.model;
   const set = (key: 'volOverrides' | 'muOverrides', id: string, v: number) => setState((s) => ({ [key]: { ...s[key], [id]: v } }));
   const drop = (id: string) => setState((s) => { const f = (o: Record<string, number>) => Object.fromEntries(Object.entries(o).filter(([k]) => k !== id)); return { volOverrides: f(s.volOverrides), muOverrides: f(s.muOverrides) }; });
   return (
     <>
-      <Notice tone="warn">La fonte non pubblica né rendimento né volatilità dei singoli strumenti. I valori iniziali sono ricavati dal portafoglio pubblicato. Sostituiscili con i tuoi: tutto si ricalcola e viene indicato come ipotetico.</Notice>
+      {!dense && <Notice tone="warn">La fonte non pubblica né rendimento né volatilità dei singoli strumenti. I valori iniziali sono ricavati dal portafoglio pubblicato. Sostituiscili con i tuoi: tutto si ricalcola e viene indicato come ipotetico.</Notice>}
       {p.modelError && <Notice tone="error">{p.modelError}</Notice>}
       <Panel title="Rendimento atteso e volatilità" kind={p.edited ? 'assumed' : 'estimated'} right={<button type="button" className="btn" disabled={!p.edited} onClick={() => setState({ volOverrides: {}, muOverrides: {} })}>Ripristina tutto</button>}>
         <Scroll><table className="tbl"><thead><tr><th>Strumento</th><th className="num">Rendimento atteso %</th><th className="num">Volatilità %</th><th>Base</th></tr></thead><tbody>
@@ -54,8 +56,9 @@ function Assumptions() {
   );
 }
 
-function Prices() {
+export function Prices() {
   const p = usePortfolio();
+  const dense = useDense();
   const input = useRef<HTMLInputElement>(null);
   const [msg, setMsg] = useState<{ bad: boolean; lines: string[] } | null>(null);
   const read = async (f: File | undefined) => {
@@ -73,7 +76,7 @@ function Prices() {
   return (
     <>
       <Panel title="Importa un file di prezzi" note="Il file viene letto nel tuo browser e mai caricato altrove. Usa prezzi in euro, rettificati per i dividendi se vuoi rendimenti totali.">
-        <ol className="list-decimal space-y-1.5 pl-5"><li>Scarica il modello. Ha una colonna per strumento, più un benchmark facoltativo.</li><li>Compila una riga per data, nel formato 2026-12-31. Le righe con un prezzo mancante vengono escluse, mai completate.</li><li>Scegli il file. Servono almeno 13 righe complete; due anni di prezzi settimanali sono un minimo ragionevole.</li></ol>
+        {!dense && <ol className="list-decimal space-y-1.5 pl-5"><li>Scarica il modello. Ha una colonna per strumento, più un benchmark facoltativo.</li><li>Compila una riga per data, nel formato 2026-12-31. Le righe con un prezzo mancante vengono escluse, mai completate.</li><li>Scegli il file. Servono almeno 13 righe complete; due anni di prezzi settimanali sono un minimo ragionevole.</li></ol>}
         <div className="mt-4 flex flex-wrap gap-2"><button type="button" className="btn" onClick={() => download('unica-prices-template.csv', csvTemplate(), 'text/csv')}>Scarica il modello</button><button type="button" className="btn btn-primary" onClick={() => input.current?.click()}>Scegli un file CSV</button>
           <input ref={input} type="file" accept=".csv,text/csv" className="hidden" aria-label="File di prezzi" onChange={(e) => { void read(e.target.files?.[0]); e.target.value = ''; }} /></div>
         {msg && <div className="mt-4" role="status"><Notice tone={msg.bad ? 'error' : 'info'} title={msg.bad ? 'Il file non è stato importato' : 'Importato'}>{msg.lines.map((l) => <p key={l}>{l}</p>)}</Notice></div>}

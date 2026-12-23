@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { Gate } from '../components/Gate';
-import { Notice, NumField, Page, Panel } from '../components/ui';
+import { Notice, NumField, Page, Panel, useDense } from '../components/ui';
 import { ORIGINAL_WEIGHTS } from '../data/portfolio';
 import { buildModel } from '../engine/model';
 import { analyse } from '../engine/portfolio';
 import { simulate } from '../simulations/montecarlo';
-import { stamp } from '../utils/format';
+import { download, stamp } from '../utils/format';
 import type { Section } from '../utils/report';
 import { usePortfolio } from '../utils/store';
 
@@ -21,6 +21,7 @@ const PRESETS: { label: string; ids: Section[] }[] = [
 
 export function Reports() {
   const p = usePortfolio();
+  const dense = useDense();
   const [sel, setSel] = useState<Section[]>(PRESETS[0].ids);
   const [title, setTitle] = useState('Resilient Growth: report del portafoglio');
   const [years, setYears] = useState(3);
@@ -37,15 +38,16 @@ export function Reports() {
             const mc = sel.includes('mc') ? simulate({ capital: p.capital, mu: a.ret, vol: a.risk.vol, years, sims: 10000, monthly: 0, dist: 't5', seed }) : null;
             const others = p.scenarios.slice(-4).flatMap((s) => { const q = buildModel({ volOverrides: s.volOverrides, muOverrides: s.muOverrides, imported: p.imported }).model; const x = q && analyse(s.weights, q); return x ? [{ name: s.name, a: x, weights: s.weights, capital: s.capital }] : []; });
             const base = buildModel({ volOverrides: {}, muOverrides: {}, imported: p.imported }).model;
-            buildReport({ title: title.trim() || 'Report del portafoglio', sections: sel, state: p, a, original: (base && analyse(ORIGINAL_WEIGHTS, base)) || original, model: m, mc, asPublished: p.asPublished, others }).save(`unica-report-${stamp()}.pdf`);
+            const pdf = buildReport({ title: title.trim() || 'Report del portafoglio', sections: sel, state: p, a, original: (base && analyse(ORIGINAL_WEIGHTS, base)) || original, model: m, mc, asPublished: p.asPublished, others });
+            download(`unica-report-${stamp()}.pdf`, pdf.output('arraybuffer'), 'application/pdf');
             setStateMsg({ busy: false, msg: 'Il PDF è stato creato. Lo trovi tra i download.' });
-          } catch { setStateMsg({ busy: false, bad: true, msg: 'Non è stato possibile creare il PDF. Prova con meno sezioni o ricarica la pagina.' }); }
+          } catch (e) { console.error(e); setStateMsg({ busy: false, bad: true, msg: 'Non è stato possibile creare il PDF. Prova con meno sezioni o ricarica la pagina.' }); }
         };
         return (
           <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
             <Panel title="Contenuto">
               <div className="mb-4 flex flex-wrap gap-2">{PRESETS.map((x) => <button key={x.label} type="button" className="btn" aria-pressed={x.ids.length === sel.length && x.ids.every((i) => sel.includes(i))} onClick={() => setSel(x.ids)}>{x.label}</button>)}</div>
-              {SECTIONS.map((s) => <label key={s.id} className="flex gap-3 border-b border-line py-2 last:border-0"><input type="checkbox" checked={sel.includes(s.id)} onChange={(e) => setSel(e.target.checked ? [...sel, s.id] : sel.filter((x) => x !== s.id))} /><span><span className="font-medium">{s.label}</span><span className="block text-[0.9rem] text-muted">{s.about}</span></span></label>)}
+              {SECTIONS.map((s) => <label key={s.id} className="flex gap-3 border-b border-line py-2 last:border-0"><input type="checkbox" checked={sel.includes(s.id)} onChange={(e) => setSel(e.target.checked ? [...sel, s.id] : sel.filter((x) => x !== s.id))} /><span><span className="font-medium">{s.label}</span>{!dense && <span className="block text-[0.9rem] text-muted">{s.about}</span>}</span></label>)}
               <p className="mt-3 text-[0.88rem] text-muted">Le note sui metodi e sui limiti dei dati sono sempre incluse.</p>
             </Panel>
             <Panel title="Crea il report">

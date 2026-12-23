@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Heatmap } from '../charts/special';
 import { Gate } from '../components/Gate';
-import { Metric, Notice, Page, Panel, Seg, Swatch } from '../components/ui';
+import { Metric, Notice, Page, Panel, Seg, Swatch, useDense } from '../components/ui';
 import { HOLDINGS, PILLARS, PUBLISHED } from '../data/portfolio';
 import { groupCorrelation, meanCorrelation } from '../engine/risk';
 import { frac, num } from '../utils/format';
@@ -12,6 +12,7 @@ const short = (s: string) => s.replace(' (iShares)', '').replace('EUR Inflation-
 
 export function Correlation() {
   const p = usePortfolio();
+  const dense = useDense();
   const [by, setBy] = useState<'instrument' | 'pillar' | 'class'>('instrument');
   const [off, setOff] = useState<Set<string>>(new Set());
   const [pair, setPair] = useState<[string, string]>(['gold', 'thales']);
@@ -28,7 +29,7 @@ export function Correlation() {
         const List = ({ rows }: { rows: typeof pairs }) => <table className="tbl"><tbody>{rows.map((r) => <tr key={r.s.h.id + r.t.h.id}><td><button type="button" className="text-left underline decoration-line underline-offset-4" onClick={() => setPair([r.s.h.id, r.t.h.id])}>{short(r.s.h.name)} e {short(r.t.h.name)}</button></td><td className="num">{num(r.v)}</td></tr>)}</tbody></table>;
         return (
           <>
-            <Panel title="Matrice di correlazione" kind={by === 'instrument' ? 'historical' : 'estimated'} right={<Seg label="Raggruppa per" value={by} onChange={setBy} options={[{ id: 'instrument', label: 'Strumenti' }, { id: 'pillar', label: 'Pilastri' }, { id: 'class', label: 'Classi di attivo' }]} />}
+            <Panel id="matrice" title="Matrice di correlazione" kind={by === 'instrument' ? 'historical' : 'estimated'} right={<Seg label="Raggruppa per" value={by} onChange={setBy} options={[{ id: 'instrument', label: 'Strumenti' }, { id: 'pillar', label: 'Pilastri' }, { id: 'class', label: 'Classi di attivo' }]} />}
               note={by === 'instrument' ? (m.basis === 'imported' ? 'Dal tuo file di prezzi: metà Ledoit–Wolf, metà EWMA (λ 0,97).' : 'Storia di mercato 2020–2026, riletta dall’immagine della mappa nel report tramite la sua scala di colori. Precisione di circa ±0,02. La serie dei rendimenti sottostante non è pubblicata.') : 'Correlazione tra i gruppi così come sono in portafoglio, dai pesi attuali e dalla covarianza in uso.'}>
               {by === 'instrument' ? (shown.length < 2 ? <Notice>Seleziona almeno due strumenti qui sotto.</Notice>
                 : <Heatmap labels={shown.map(({ h }) => short(h.name))} matrix={shown.map(({ i }) => shown.map(({ i: j }) => m.corr[i][j]))} selected={(() => { const u = shown.findIndex((s) => s.h.id === pair[0]), v = shown.findIndex((s) => s.h.id === pair[1]); return u >= 0 && v >= 0 ? [u, v] as [number, number] : null; })()} onPick={(i, j) => i !== j && setPair([shown[i].h.id, shown[j].h.id])} />)
@@ -55,7 +56,7 @@ export function Correlation() {
                 <div><Metric label="Indice di diversificazione" value={num(a.diversification)} kind="estimated" source="platform" method="Volatilità media ponderata ÷ volatilità del portafoglio." />
                   <Metric label="Volatilità se tutto si muovesse insieme" value={frac(a.diversification * a.risk.vol)} compare={`Oggi ${frac(a.risk.vol)}`} kind="hypothetical" source="platform" method="La media ponderata delle singole volatilità: quella che il portafoglio avrebbe con tutte le correlazioni a 1." /></div>
               </div>
-              <p className="mt-3">Le correlazioni salgono nelle crisi, proprio quando la diversificazione serve di più. <a href="#/black-swan">Prova su questo portafoglio</a>.</p>
+              {!dense && <p className="mt-3">Le correlazioni salgono nelle crisi, proprio quando la diversificazione serve di più. <a href="#/black-swan">Prova su questo portafoglio</a>.</p>}
             </Panel>
           </>);
       }}</Gate>
