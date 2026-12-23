@@ -1,3 +1,4 @@
+import { protectedReturn, putPrice, readSwan, rebalancePillar, recovery, scaleShock, swanName } from '../src/engine/swan';
 import { describe, expect, it } from 'vitest';
 import { SOURCE_CORRELATION } from '../src/data/correlation';
 import { CAPITAL, HOLDINGS, ORIGINAL_WEIGHTS, PILLARS, PUBLISHED, PUBLISHED_MC } from '../src/data/portfolio';
@@ -217,6 +218,31 @@ describe('price analytics (synthetic fixtures, used in tests only)', () => {
     expect(parsePrices('date,gold,silver\n2026-13-45,1,2', 'x')).toHaveProperty('error');
     expect(parsePrices('date,gold,silver\n2026-01-01,1,2', 'x')).toHaveProperty('error');
   });
+});
+
+describe('black swan tools', () => {
+  it('scales shocks without passing a total loss', () => {
+    const s = scaleShock(SCENARIOS.find((x) => x.id === 'severe')!.shock, 2.5);
+    expect(s.buckets.financials).toBe(-100);
+    expect(s.buckets.gold).toBe(-12.5);
+    expect(readSwan(swanName('Recession', 1.5))).toMatchObject({ size: 1.5, preset: { id: 'recession' } });
+    expect(readSwan('Recession (edited)').preset).toBeNull();
+  });
+  it('keeps the total at 100% when one pillar moves, even from extremes', () => {
+    const all = rebalancePillar(ORIGINAL_WEIGHTS, 'ai', 100);
+    expect(totalWeight(all)).toBeCloseTo(100, 9);
+    const back = rebalancePillar(all, 'ai', 16.5);
+    expect(totalWeight(back)).toBeCloseTo(100, 9);
+    expect(back.gold).toBeCloseTo(8, 9);
+  });
+  it('prices a put to the textbook value and floors the loss', () => {
+    // Black–Scholes, S 100, K 100, r 5%, σ 20%, one year: 5.5735
+    expect(putPrice(1, 0.2, 0.05) * 100).toBeCloseTo(5.5735, 3);
+    const c = putPrice(0.8, 0.2, 0.025);
+    expect(protectedReturn(-0.2, 1, 0.8, 0.2, 0.025)).toBeCloseTo(0.8 * (1 - c) - 1, 12);
+    expect(protectedReturn(0.1, 0, 0.8, 0.2, 0.025)).toBeCloseTo(0.1, 12);
+  });
+  it('knows a 50% loss needs a 100% gain', () => { expect(recovery(0.5)).toBe(1); });
 });
 
 describe('validation and tails', () => {

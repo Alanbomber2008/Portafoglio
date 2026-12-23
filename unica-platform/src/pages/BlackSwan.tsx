@@ -1,23 +1,49 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Bars, INK, Lines } from '../charts/charts';
+import { SwanFlow, pickSwan } from '../charts/SwanFlow';
+import { YearsRemoved } from '../charts/YearsRemoved';
 import { Gate } from '../components/Gate';
-import { KindTag, Notice, NumField, Page, Panel, Scroll, signTone } from '../components/ui';
-import { HOLDINGS, PILLARS } from '../data/portfolio';
+import { jump } from '../components/Layout';
+import { KindTag, Notice, NumField, Panel, Scroll, signTone } from '../components/ui';
+import { HOLDINGS, PILLARS, PUBLISHED } from '../data/portfolio';
 import type { Analysis } from '../engine/portfolio';
 import { covFrom } from '../engine/linalg';
 import type { RiskModel } from '../engine/model';
 import { decompose, diversificationRatio, parametricVar, stressCorrelation, tailProbability } from '../engine/risk';
+import { SCENARIOS } from '../engine/stress';
+import { protectedReturn, putPrice } from '../engine/swan';
 import { rng, sampler } from '../simulations/montecarlo';
-import { eur, frac, num, pct } from '../utils/format';
+import { eur, eurM, frac, num, pct } from '../utils/format';
 import { usePortfolio } from '../utils/store';
+import { every } from './shared';
 
-const every = (years: number) => (years < 1 ? `${Math.max(1, Math.round(years * 12))} months` : years < 1e4 ? `${Math.round(years).toLocaleString('en-GB')} years` : years < 1e6 ? `${Math.round(years / 1000).toLocaleString('en-GB')},000 years` : years < 1e9 ? `${num(years / 1e6, 0)} million years` : 'more than a billion years');
-
-export function BlackSwan() {
+/** The address can name an event (black-swan/recession) or a part of the page (black-swan/tails). */
+export function BlackSwan({ id }: { id?: string }) {
   const p = usePortfolio();
+  useEffect(() => { document.title = 'Black Swan – UNICA Portfolio Intelligence'; }, []);
+  useEffect(() => {
+    if (!id) return;
+    const event = SCENARIOS.some((s) => s.id === id);
+    if (event) pickSwan(id);
+    const t = setTimeout(() => jump(event ? 'flow' : id), 60);
+    return () => clearTimeout(t);
+  }, [id]);
   return (
-    <Page title="Black Swan" lede="Nassim Taleb’s ideas, applied to these 24 holdings. The point is not to predict the extreme, but to stop it deciding everything by itself.">
+    <>
+      <section className="on-dark px-4 pt-16 pb-24 sm:px-6 lg:pt-24">
+        <div className="mx-auto max-w-[1240px]">
+          <header className="mx-auto max-w-[820px] text-center"><h1 className="text-[clamp(3.2rem,9vw,7rem)] leading-[0.98]">Black Swan</h1><p className="mx-auto mt-5 max-w-[50ch] text-[1.25rem] text-balance text-muted">Nassim Taleb’s ideas, applied to these 24 holdings. The point is not to predict the extreme, but to stop it deciding everything by itself.</p></header>
+          <div id="flow" className="anchor pt-14">
+            <header className="mx-auto mb-8 max-w-[760px] text-center"><h2 className="display text-[clamp(1.9rem,3.6vw,2.7rem)]">Follow the loss</h2><p className="mt-3 text-muted">Choose an event and trace it through the pillars to every holding. Select a holding to open it.</p><div className="mt-3"><KindTag kind="hypothetical" /></div></header>
+            <Gate p={p}>{(a) => <SwanFlow p={p} a={a} />}</Gate>
+            <p className="mx-auto mt-10 max-w-[76ch] text-center text-[0.94rem] text-muted">The shock sizes are illustrative assumptions made for this platform. An event you can list in advance is at most what Taleb calls a grey swan. The same event is now selected in <a href="#/stress">Stress tests</a> and in the <a href="#/reports">PDF report</a>.</p>
+          </div>
+        </div>
+      </section>
+      <div className="mx-auto grid max-w-[1288px] gap-6 px-4 pt-16 pb-24 sm:px-6">
       <Gate p={p}>{(a, m) => <><Tails a={a} capital={p.capital} /><Crisis a={a} m={m} /><Ruin a={a} capital={p.capital} /></>}</Gate>
+      <Panel id="years" title="Rare years carry the record" kind="historical" note="*To 4 December 2026. The published yearly returns of the original weights, chosen with hindsight. Leaving a year out is arithmetic, not a strategy: nobody can know in advance which year to skip."><p className="mb-8 max-w-[70ch]">In Extremistan, a few observations make most of the total. Take one out and see.</p><YearsRemoved /></Panel>
+      <Gate p={p}>{(a) => <Protection a={a} capital={p.capital} />}</Gate>
       <Worlds />
       <Turkey />
       <Panel title="Fragile, robust, antifragile" kind="assumed">
@@ -37,11 +63,41 @@ export function BlackSwan() {
           ['Platonicity', 'Mistaking a tidy model for the world it simplifies.'], ['Narrative fallacy', 'Building a story after the fact that makes the past look inevitable.'],
           ['Model risk', 'The loss that comes from the model itself being wrong.'], ['Tail dependency', 'Assets that look unrelated on calm days and fall together in a crisis.'],
         ].map(([t, d]) => <div key={t}><dt className="font-medium">{t}</dt><dd>{d}</dd></div>)}</dl>
-        <blockquote lang="it" className="mt-6 border-l-2 border-gold pl-4 font-serif text-[1.15rem] italic">«Non prevedere l’estremo. Impedire che da solo decida tutto.»</blockquote>
+        <blockquote lang="it" className="mt-12 mb-4 text-center font-serif text-[clamp(1.5rem,3vw,2.2rem)] leading-tight italic">«Non prevedere l’estremo. Impedire che da solo decida tutto.»</blockquote>
       </Panel>
-    </Page>
+      </div>
+    </>
   );
 }
+
+function Protection({ a, capital }: { a: Analysis; capital: number }) {
+  const [cover, setCover] = useState(100);
+  const [strike, setStrike] = useState(80);
+  const [iv, setIv] = useState(22);
+  const rf = PUBLISHED.riskFree / 100, k = strike / 100, c = cover / 100;
+  const price = putPrice(k, iv / 100, rf), cost = c * price;
+  const at = (r: number) => protectedReturn(r, c, k, iv / 100, rf);
+  const data = Array.from({ length: 41 }, (_, i) => { const r = -60 + i * 2.5; return { x: r, plain: r, hedged: at(r / 100) * 100 }; });
+  const shape = cover === 0 ? 'Without options the line is straight: every extra fall hurts by the same amount.' : cover <= 100 ? 'The fall is limited beyond the strike. The price is a slightly lower result in every other year.' : 'Beyond the strike the line turns upwards: the worse the crash, the better the result. That is what Taleb calls antifragile, and it costs money every calm year.';
+  return (
+    <Panel id="protection" title="What would make it antifragile?" kind="hypothetical" note={`A one-year put option on the portfolio itself, priced with Black–Scholes and a ${pct(PUBLISHED.riskFree)} rate, paid for by selling part of the portfolio. No such option is in the original, real ones trade on indices rather than on this mix, and crash protection usually costs more than this formula says. Raise the implied volatility to reflect that.`}>
+      <div className="grid gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]">
+        <div>
+          <Slide label="Cover" text={`${cover}% of the portfolio`} min={0} max={300} step={25} value={cover} set={setCover} />
+          <Slide label="Protection starts below" text={pct(strike - 100, 0)} min={60} max={100} step={5} value={strike} set={setStrike} />
+          <Slide label="Implied volatility" text={`${iv}%`} min={10} max={60} step={1} value={iv} set={setIv} />
+          <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-4" aria-live="polite">
+            <div><dt className="text-muted">Cost of one year</dt><dd className="font-serif text-[1.7rem] leading-tight">{pct(cost * 100, 2)}</dd><dd className="text-muted">{eurM(cost * capital)}</dd></div>
+            <div><dt className="text-muted">Result if the portfolio falls 40%</dt><dd className="font-serif text-[1.7rem] leading-tight">{frac(at(-0.4), 1, true)}</dd></div>
+            <div><dt className="text-muted">Result in the expected year, {frac(a.ret, 1, true)}</dt><dd className="font-serif text-[1.7rem] leading-tight">{frac(at(a.ret), 1, true)}</dd></div>
+          </dl>
+        </div>
+        <div><Lines numericX height={360} label="Result with and without protection" data={data} series={[{ key: 'plain', name: 'As it is', color: INK.grey }, { key: 'hedged', name: 'With protection', color: INK.navy }]} fmt={(v) => pct(v, v % 1 ? 1 : 0)} xFmt={(x) => pct(Number(x), Number(x) % 1 ? 1 : 0, true)} /><p className="mt-2 text-center text-[0.9rem] text-muted">Portfolio return before options (across) and after (up)</p><p className="mt-4">{shape}</p></div>
+      </div>
+    </Panel>
+  );
+}
+const Slide = ({ label, text, value, set, ...r }: { label: string; text: string; value: number; set: (n: number) => void; min: number; max: number; step: number }) => <label className="mb-3 block"><span className="flex justify-between gap-4"><span className="text-muted">{label}</span><span className="font-medium">{text}</span></span><input type="range" className="w-full" value={value} onChange={(e) => set(Number(e.target.value))} {...r} /></label>;
 
 function Tails({ a, capital }: { a: Analysis; capital: number }) {
   const [loss, setLoss] = useState(20);
@@ -51,7 +107,7 @@ function Tails({ a, capital }: { a: Analysis; capital: number }) {
   const pn = tailProbability(z, 'normal'), pt = tailProbability(z, 't5');
   const curve = Array.from({ length: 41 }, (_, i) => { const x = -5 + i * 0.1; return { x, n: Math.log10(tailProbability(x, 'normal')), t: Math.log10(tailProbability(x, 't5')) }; });
   return (
-    <Panel title="How surprised would a bell curve be?" kind="estimated" note="Same volatility, two shapes. Overlapping periods are ignored. The fat-tailed curve is also only a model, and real crises can be worse than both.">
+    <Panel id="tails" title="How surprised would a bell curve be?" kind="estimated" note="Same volatility, two shapes. Overlapping periods are ignored. The fat-tailed curve is also only a model, and real crises can be worse than both.">
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
         <div>
           <div className="mb-5 flex flex-wrap items-end gap-4"><label className="min-w-[180px] flex-1"><span className="mb-1 block text-[0.86rem] text-muted">A loss of {loss}% ({eur((capital * loss) / 100)})</span><input type="range" className="w-full" min={3} max={50} value={loss} onChange={(e) => setLoss(Number(e.target.value))} /></label><NumField className="w-[120px]" label="Within weeks" value={weeks} min={1} max={52} step={1} integer onChange={setWeeks} /></div>
@@ -61,7 +117,7 @@ function Tails({ a, capital }: { a: Analysis; capital: number }) {
           </dl>
           <p className="mt-4">That is a move of {num(Math.abs(z), 1)} standard deviations. In the replay of 2020–2026, the original weights lost 20.7% in the COVID crash.</p>
         </div>
-        <Lines label="Probability of a move beyond a number of standard deviations, logarithmic" numericX data={curve} xFmt={(x) => num(Number(x), 1)} fmt={(v) => { const q = 10 ** v; return q >= 0.01 ? frac(q, 0) : `1 in ${q > 1e-6 ? Math.round(1 / q).toLocaleString('en-GB', { maximumSignificantDigits: 2 }) : `${num(1e-6 / q, 0)}m`}`; }} series={[{ key: 'n', name: 'Bell curve (normal)', color: INK.grey }, { key: 't', name: 'Fat tails (Student-t, 5 df)', color: INK.navy }]} height={260} yWidth={92} />
+        <Lines label="Probability of a move beyond a number of standard deviations, logarithmic" numericX data={curve} xFmt={(x) => num(Number(x), 1)} fmt={(v) => { const q = 10 ** v; return q >= 0.01 ? frac(q, 0) : `1 in ${q > 1e-6 ? Math.round(1 / q).toLocaleString('en-GB', { maximumSignificantDigits: 2 }) : `${num(1e-6 / q, 0)}m`}`; }} series={[{ key: 'n', name: 'Bell curve (normal)', color: INK.grey }, { key: 't', name: 'Fat tails (Student-t, 5 df)', color: INK.navy }]} height={260} yWidth={108} />
       </div>
     </Panel>
   );
@@ -74,7 +130,7 @@ function Crisis({ a, m }: { a: Analysis; m: RiskModel }) {
   const path = Array.from({ length: 21 }, (_, i) => ({ x: i * 5, v: at(i / 20).r.vol }));
   const inc = HOLDINGS.reduce((s, h, i) => s + (h.assetClass === 'Bond' ? x.r.share[i] : 0), 0);
   return (
-    <Panel title="When everything falls together" kind="hypothetical" note="Every correlation is moved part of the way to 1. Volatilities are left unchanged, although in a real crisis they rise as well.">
+    <Panel id="together" title="When everything falls together" kind="hypothetical" note="Every correlation is moved part of the way to 1. Volatilities are left unchanged, although in a real crisis they rise as well.">
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
         <div>
           <label><span className="mb-1 block text-[0.86rem] text-muted">Correlations moved {k}% of the way to 1</span><input type="range" className="w-full" min={0} max={100} step={5} value={k} onChange={(e) => setK(Number(e.target.value))} /></label>
@@ -93,7 +149,7 @@ function Ruin({ a, capital }: { a: Analysis; capital: number }) {
   const eq = rows.filter((r) => r.eq);
   const pil = PILLARS.map((x) => ({ name: x.name, v: -HOLDINGS.reduce((s, h, i) => s + (h.pillar === x.id ? a.w[i] : 0), 0) * cut })).sort((x, y) => x.v - y.v);
   return (
-    <Panel title="Can one event decide everything?" kind="hypothetical" note="Direct effect only, with nothing else moving. Spread one shock across correlated holdings in Stress tests.">
+    <Panel id="ruin" title="Can one event decide everything?" kind="hypothetical" note="Direct effect only, with nothing else moving. Spread one shock across correlated holdings in Stress tests.">
       <label className="block max-w-[420px]"><span className="mb-1 block text-[0.86rem] text-muted">One holding, or one whole pillar, loses {cut}%</span><input type="range" className="w-full" min={10} max={100} step={5} value={cut} onChange={(e) => setCut(Number(e.target.value))} /></label>
       <div className="mt-4 grid gap-8 lg:grid-cols-2">
         <div><h3 className="mb-1 text-[1.05rem]">The largest stocks</h3><Scroll><table className="tbl"><tbody>{eq.slice(0, 6).map((r) => <tr key={r.name}><td>{r.name}</td><td className={`num ${signTone(r.v)}`}>{pct(r.v)}</td><td className="num">{eur((capital * r.v) / 100)}</td></tr>)}</tbody></table></Scroll></div>
@@ -113,7 +169,7 @@ function Worlds() {
     return { m: top(med), e: top(ext) };
   }, [seed]);
   return (
-    <Panel title="Mediocristan and Extremistan" kind="simulated" right={<button type="button" className="btn" onClick={() => setSeed((s) => s + 2)}>Draw again</button>} note={`Illustration with random numbers, seed ${seed}: 500 heights from a bell curve, and 500 fortunes from a Pareto distribution with exponent 1.16. It is not portfolio data.`}>
+    <Panel id="worlds" title="Mediocristan and Extremistan" kind="simulated" right={<button type="button" className="btn" onClick={() => setSeed((s) => s + 2)}>Draw again</button>} note={`Illustration with random numbers, seed ${seed}: 500 heights from a bell curve, and 500 fortunes from a Pareto distribution with exponent 1.16. It is not portfolio data.`}>
       <Bars label="Share of the total held by the five largest of 500 observations" data={d.m.map((v, i) => ({ name: ['Largest', '2nd', '3rd', '4th', '5th'][i], m: v, e: d.e[i] }))} series={[{ key: 'm', name: 'Heights (Mediocristan)', color: INK.gold }, { key: 'e', name: 'Fortunes (Extremistan)', color: INK.navy }]} fmt={(v) => pct(v, 1)} />
       <p className="mt-3">The tallest of 500 people is {pct(d.m[0], 2)} of their combined height. The richest here holds {pct(d.e[0], 1)} of the money. An average means something in the first world and very little in the second.</p>
     </Panel>
@@ -124,7 +180,7 @@ function Turkey() {
   const [days, setDays] = useState(900);
   const path = Array.from({ length: 101 }, (_, i) => ({ x: i * 10, v: i <= 99 ? 100 + 60 * Math.sqrt((i * 10) / 1000) : 20 })).filter((q) => q.x <= days);
   return (
-    <Panel title="The turkey problem" kind="hypothetical" note="An invented curve that illustrates Taleb’s story. It is not market data.">
+    <Panel id="turkey" title="The turkey problem" kind="hypothetical" note="An invented curve that illustrates Taleb’s story. It is not market data.">
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
         <div><p>A turkey is fed every day. Each day adds evidence that people are kind. On day 1,000, just before the holiday, its confidence is at its highest and so is its danger.</p>
           <label className="mt-4 block"><span className="mb-1 block text-[0.86rem] text-muted">Day {days}</span><input type="range" className="w-full" min={100} max={1000} step={10} value={days} onChange={(e) => setDays(Number(e.target.value))} /></label>

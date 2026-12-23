@@ -1,7 +1,7 @@
 import { Bars, INK } from '../charts/charts';
 import { Heatmap } from '../charts/special';
 import { Gate } from '../components/Gate';
-import { KindTag, Page, Panel, Scroll } from '../components/ui';
+import { KindTag, Page, Panel, Scroll, Swatch } from '../components/ui';
 import { HOLDINGS, PILLAR, PILLARS, VIEWS } from '../data/portfolio';
 import type { PillarId } from '../data/types';
 import { groupCorrelation } from '../engine/risk';
@@ -25,9 +25,9 @@ function Overview() {
             <Panel title="Capital against risk" kind={p.asPublished ? 'estimated' : 'hypothetical'}>
               <Bars label="Capital and risk share by pillar" data={PILLARS.map((x, i) => ({ name: x.name, c: pillarWeight(p.weights, x.id), r: risk[i] }))} vertical labelWidth={150} series={[{ key: 'c', name: 'Capital', color: INK.navy }, { key: 'r', name: 'Risk', color: INK.gold }]} fmt={(v) => pct(v, v % 1 ? 1 : 0)} />
             </Panel>
-            <div>{PILLARS.map((x, i) => (
-              <a key={x.id} href={`#/pillars/${x.id}`} className="grid gap-x-8 gap-y-2 border-t border-line bg-paper px-5 py-5 text-ink no-underline last:border-b hover:bg-[#f6f8fb] md:grid-cols-[250px_minmax(0,1fr)_170px]" style={{ borderLeft: `4px solid ${x.color}` }}>
-                <span><span className="block font-serif text-[1.35rem] leading-tight">{x.name}</span><span lang="it" className="text-muted italic">{x.italian}</span></span>
+            <div className="grid gap-4">{PILLARS.map((x, i) => (
+              <a key={x.id} href={`#/pillars/${x.id}`} className="grid gap-x-8 gap-y-2 rounded-[20px] bg-paper px-7 py-6 text-ink no-underline transition-colors hover:bg-[#e4eef8] md:grid-cols-[270px_minmax(0,1fr)_170px]">
+                <span><span className="block font-serif text-[1.5rem] leading-tight"><Swatch color={x.color} />{x.name}</span><span lang="it" className="text-muted italic">{x.italian}</span></span>
                 <span className="max-w-[70ch]">{x.thesis}</span>
                 <span className="text-muted md:text-right">{pct(pillarWeight(p.weights, x.id))} of capital<br />{pct(risk[i])} of risk</span>
               </a>))}</div>

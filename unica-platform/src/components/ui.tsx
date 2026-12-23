@@ -14,31 +14,29 @@ const KINDS: Record<Kind, { label: string; cls: string; tip: string }> = {
 
 export function KindTag({ kind }: { kind: Kind }) {
   const k = KINDS[kind];
-  return <span title={k.tip} className={`inline-block border px-1.5 font-sans py-px text-[0.74rem] leading-tight font-medium whitespace-nowrap rounded-[2px] ${k.cls}`}>{k.label}</span>;
+  return <span title={k.tip} className={`kind inline-block rounded-full border px-2 py-0.5 align-middle font-sans text-[0.76rem] leading-tight font-medium tracking-normal whitespace-nowrap ${k.cls}`}>{k.label}</span>;
 }
 export const KIND_LIST = Object.entries(KINDS) as [Kind, (typeof KINDS)[Kind]][];
 
 export function Page({ title, lede, actions, children }: { title: string; lede?: ReactNode; actions?: ReactNode; children: ReactNode }) {
   useEffect(() => { document.title = `${title} – UNICA Portfolio Intelligence`; }, [title]);
   return (
-    <div className="mx-auto max-w-[1360px] px-4 pt-6 pb-16 sm:px-6 lg:px-9 lg:pt-8">
-      <header className="mb-6 flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
-        <div>
-          <h1 className="text-[2rem] sm:text-[2.35rem]">{title}</h1>
-          {lede && <p className="mt-1.5 max-w-[72ch] text-muted">{lede}</p>}
-        </div>
-        {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+    <div className="mx-auto max-w-[1288px] px-4 pt-12 pb-20 sm:px-6 lg:pt-16">
+      <header className="mx-auto mb-12 max-w-[820px] text-center">
+        <h1 className="text-[clamp(2.5rem,5.4vw,4rem)] leading-[1.06]">{title}</h1>
+        {lede && <p className="mx-auto mt-4 max-w-[58ch] text-[1.15rem] text-balance text-muted">{lede}</p>}
+        {actions && <div className="mt-6 flex flex-wrap justify-center gap-2.5">{actions}</div>}
       </header>
       <div className="grid gap-5">{children}</div>
     </div>
   );
 }
 
-export function Panel({ title, kind, right, note, children, className = '' }: { title: string; kind?: Kind; right?: ReactNode; note?: ReactNode; children: ReactNode; className?: string }) {
+export function Panel({ id, title, kind, right, note, children, className = '' }: { id?: string; title: string; kind?: Kind; right?: ReactNode; note?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={`panel ${className}`}>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <h2 className="flex flex-wrap items-center gap-x-2.5 text-[1.28rem]">{title}{kind && <KindTag kind={kind} />}</h2>
+    <section id={id} className={`anchor panel ${className}`}>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <h2 className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[1.5rem]">{title}{kind && <KindTag kind={kind} />}</h2>
         {right}
       </div>
       {children}
@@ -70,10 +68,9 @@ export function Metric({ label, value, kind, method, source, tone, compare }: { 
 
 export function Seg<T extends string>({ value, options, onChange, label }: { value: T; options: { id: T; label: string }[]; onChange: (v: T) => void; label: string }) {
   return (
-    <div role="group" aria-label={label} className="inline-flex flex-wrap overflow-hidden rounded-[3px] border border-[#b9c1ce]">
+    <div role="group" aria-label={label} className="seg">
       {options.map((o) => (
-        <button key={o.id} type="button" aria-pressed={o.id === value} onClick={() => onChange(o.id)}
-          className={`border-r border-[#b9c1ce] px-3 py-1.5 text-[0.87rem] font-medium last:border-r-0 ${o.id === value ? 'bg-navy text-white' : 'bg-paper hover:bg-[#f1f4f9]'}`}>{o.label}</button>
+        <button key={o.id} type="button" aria-pressed={o.id === value} onClick={() => onChange(o.id)}>{o.label}</button>
       ))}
     </div>
   );
@@ -100,8 +97,8 @@ export function NumField({ value, onChange, label, min = -Infinity, max = Infini
 }
 
 export function Notice({ tone = 'info', title, children }: { tone?: 'info' | 'warn' | 'error'; title?: string; children: ReactNode }) {
-  const c = tone === 'error' ? 'border-loss bg-[#fdf4f3]' : tone === 'warn' ? 'border-gold bg-goldwash' : 'border-navy bg-[#f0f4fa]';
-  return <div role={tone === 'error' ? 'alert' : undefined} className={`border-l-4 px-4 py-3 text-[0.94rem] ${c}`}>{title && <strong className="mb-0.5 block font-semibold">{title}</strong>}{children}</div>;
+  const c = tone === 'error' ? 'bg-[#fbecea]' : tone === 'warn' ? 'bg-goldwash' : 'bg-[#e4eef8]';
+  return <div role={tone === 'error' ? 'alert' : undefined} className={`rounded-[14px] px-5 py-4 text-[0.96rem] text-[#10243a] ${c}`}>{title && <strong className="mb-0.5 block font-semibold">{title}</strong>}{children}</div>;
 }
 
 export function CheckRow({ ok, label, detail }: { ok: boolean; label: string; detail: string }) {
@@ -112,6 +109,6 @@ export function CheckRow({ ok, label, detail }: { ok: boolean; label: string; de
     </li>
   );
 }
-export const Swatch = ({ color }: { color: string }) => <span aria-hidden className="mr-2 inline-block size-2.5 shrink-0 max-sm:float-left max-sm:mt-[0.42em] rounded-[1px]" style={{ background: color }} />;
+export const Swatch = ({ color }: { color: string }) => <span aria-hidden className="mr-2 inline-block size-2.5 shrink-0 max-sm:float-left max-sm:mt-[0.42em] rounded-full" style={{ background: color }} />;
 export const Scroll = ({ children, className = '' }: { children: ReactNode; className?: string }) => <div tabIndex={0} className={`relative overflow-x-auto ${className}`}>{children}</div>;
 export const signTone = (x: number) => (x > 1e-9 ? 'text-gain' : x < -1e-9 ? 'text-loss' : '');

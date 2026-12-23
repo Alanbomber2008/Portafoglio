@@ -13,11 +13,11 @@ export function Research({ id }: { id?: string }) {
   return (
     <Page title="Research center" lede="The reasoning behind the portfolio, from the deck and the report. Anything added later is listed apart, with its date.">
       <div className="grid items-start gap-5 lg:grid-cols-[210px_minmax(0,1fr)]">
-        <nav aria-label="Research topics" className="flex flex-wrap gap-x-1 gap-y-1 lg:sticky lg:top-4 lg:block">{TOPICS.map((t) => <a key={t.id} href={`#/research/${t.id}`} aria-current={t.id === at.id ? 'page' : undefined} className={`block border-l-2 px-3 py-1.5 no-underline ${t.id === at.id ? 'border-gold bg-paper font-medium' : 'border-transparent hover:bg-paper'}`}>{t.label}</a>)}</nav>
+        <nav aria-label="Research topics" className="flex flex-wrap gap-x-1 gap-y-1 lg:sticky lg:top-28 lg:block">{TOPICS.map((t) => <a key={t.id} href={`#/research/${t.id}`} aria-current={t.id === at.id ? 'page' : undefined} className={`block border-l-2 px-3 py-1.5 no-underline ${t.id === at.id ? 'border-gold bg-paper font-medium' : 'border-transparent hover:bg-paper'}`}>{t.label}</a>)}</nav>
         <div className="grid gap-5">
           {at.id === 'thesis' && <>
             <Panel title="Thesis"><div className="prose">
-              <blockquote lang="it" className="border-l-2 border-gold pl-4 font-serif text-[1.2rem] leading-snug italic">«C’è una bugia che tutti raccontano durante i colloqui di finanza: far finta di sapere cosa succederà domani usando un grafico di ieri.»</blockquote>
+              <blockquote lang="it" className="font-serif text-[1.2rem] leading-snug italic">«C’è una bugia che tutti raccontano durante i colloqui di finanza: far finta di sapere cosa succederà domani usando un grafico di ieri.»</blockquote>
               <p className="mt-3 text-muted">There is a lie everyone tells in finance interviews: pretending to know what will happen tomorrow by using yesterday’s chart.</p>
               <p>The portfolio starts from that admission. If the extreme cannot be predicted, the work is to make sure it cannot decide the result alone. Five pillars depend on different things going right, no holding dominates, and the rules for a bad day were written on a good one.</p>
               <p>It was built by Team Umani for the first Italian Financial Hackathon at Talent Garden Milano, presented on 11 December 2026, and placed third of 36.</p></div></Panel>

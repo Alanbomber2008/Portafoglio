@@ -9,3 +9,7 @@ export const pillarSlices = (w: Weights) => PILLARS.map((p) => ({ id: p.id, name
 export const classSlices = (w: Weights) => CLASSES.map((c) => ({ id: c.id, name: c.label, value: classWeight(w, c.id), color: c.color }));
 /** Share of portfolio risk per pillar, percent. */
 export const pillarRisk = (a: Analysis) => PILLARS.map((p) => HOLDINGS.reduce((s, h, i) => s + (h.pillar === p.id ? a.risk.share[i] * 100 : 0), 0));
+
+/** Pillar colours stepped for the dark sections. Checked for contrast and colour blindness on #00203f. */
+export const ON_DARK: Record<string, string> = { real: '#5b9be6', defensive: '#b98a1e', ai: '#a77fe0', pqs: '#1fa883', income: '#e0704a' };
+export const every = (years: number) => (years < 1 ? `${Math.max(1, Math.round(years * 12))} months` : years < 1e4 ? `${Math.round(years).toLocaleString('en-GB')} years` : years < 1e6 ? `${Math.round(years / 1000).toLocaleString('en-GB')},000 years` : years < 1e9 ? `${Math.round(years / 1e6)} million years` : 'more than a billion years');

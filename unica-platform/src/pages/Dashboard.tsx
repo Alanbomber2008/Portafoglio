@@ -1,106 +1,219 @@
-import { useState } from 'react';
-import { Bars, Donut, INK, Lines } from '../charts/charts';
-import { CapitalRiskRibbon } from '../charts/special';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Bars, Donut, INK } from '../charts/charts';
+import { corrColor } from '../charts/special';
+import { pickSwan, SwanBars } from '../charts/SwanFlow';
+import { YearsField } from '../charts/YearsField';
+import { YearsRemoved } from '../charts/YearsRemoved';
 import { Gate } from '../components/Gate';
-import { KindTag, Metric, Page, Panel, Scroll, Seg, Swatch } from '../components/ui';
-import { ANNUAL_RETURNS, HOLDINGS, METRICS, PILLAR, PILLARS, PUBLISHED } from '../data/portfolio';
-import { portfolioReturns } from '../analytics/series';
-import { pillarWeight } from '../engine/portfolio';
-import { eurM, frac, num, pct } from '../utils/format';
+import { jump } from '../components/Layout';
+import { KindTag, Metric, Panel, Seg, Swatch } from '../components/ui';
+import { HOLDINGS, METRICS, PILLAR, PILLARS, PUBLISHED } from '../data/portfolio';
+import type { Kind } from '../data/types';
+import type { RiskModel } from '../engine/model';
+import { analyse, checkLimits, normalise, pillarWeight, type Analysis, type Weights } from '../engine/portfolio';
+import { runStress, SCENARIOS } from '../engine/stress';
+import { readSwan, rebalancePillar, recovery, shortName } from '../engine/swan';
+import { eur, eurM, frac, num, pct } from '../utils/format';
 import { go } from '../utils/router';
-import { usePortfolio } from '../utils/store';
+import { setState, usePortfolio, type Portfolio } from '../utils/store';
 import { classSlices, pillarRisk, pillarSlices } from './shared';
+
+function Scene({ id, title, lede, kind, tone = 'ivory', children }: { id: string; title: string; lede?: ReactNode; kind?: Kind; tone?: 'ivory' | 'white' | 'dark'; children: ReactNode }) {
+  return (
+    <section id={id} className={`anchor px-4 py-24 sm:px-6 lg:py-32 ${tone === 'dark' ? 'on-dark' : tone === 'white' ? 'bg-paper' : ''}`}>
+      <div className="mx-auto max-w-[1240px]">
+        <header className="mx-auto mb-14 max-w-[820px] text-center"><h2 className="display text-[clamp(2.3rem,5vw,3.9rem)] leading-[1.06]">{title}</h2>{lede && <p className="mx-auto mt-5 max-w-[56ch] text-[1.2rem] text-balance text-muted">{lede}</p>}{kind && <div className="mt-4"><KindTag kind={kind} /></div>}</header>
+        {children}
+      </div>
+    </section>
+  );
+}
 
 export function Dashboard() {
   const p = usePortfolio();
-  const [by, setBy] = useState<'pillar' | 'class'>('pillar');
-  const [perf, setPerf] = useState<'annual' | 'growth' | 'imported'>('annual');
-  const slices = by === 'pillar' ? pillarSlices(p.weights) : classSlices(p.weights);
-  const total = slices.reduce((s, x) => s + x.value, 0);
   const pub = p.asPublished;
-  const series = p.table ? portfolioReturns(p.table, p.weights) : null;
-  let g = 100;
-  const growth = [{ x: 'Start 2020', v: 100 }, ...ANNUAL_RETURNS.map((y) => ({ x: `End ${y.year}`, v: (g *= 1 + y.value / 100) }))];
-  let c = 1;
-  const imported = series && p.table ? [{ x: p.table.dates[0], v: 0 }, ...series.map((r, i) => ({ x: p.table!.dates[i + 1], v: (c *= 1 + r) - 1 }))] : null;
-
+  useEffect(() => { document.title = 'Resilient Growth – UNICA Portfolio Intelligence'; }, []);
   return (
-    <Page title="Resilient Growth" lede="A €10 million mandate in 24 instruments and five pillars, built to keep standing when the forecast is wrong."
-      actions={<><a className="btn btn-primary" href="#/allocation">Change the allocation</a><a className="btn" href="#/reports">Create a PDF report</a></>}>
-      <Gate p={p}>{(a) => (
+    <>
+      <section id="years" className="anchor on-dark px-4 pt-16 pb-20 sm:px-6 lg:pt-20">
+        <div className="mx-auto max-w-[1240px]">
+          <div className="text-center">
+            <h1 className="text-[clamp(3.2rem,9vw,7rem)] leading-[0.98]">Resilient Growth</h1>
+            <p className="mx-auto mt-5 max-w-[46ch] text-[1.25rem] text-balance text-muted">€10 million in 24 instruments and five pillars, built to keep standing when the forecast is wrong.</p>
+            <div className="mt-7 flex flex-wrap justify-center gap-3"><button type="button" className="btn btn-primary" onClick={() => jump('mix')}>Build your own mix</button><a className="btn" href="#/black-swan">Meet the Black Swan</a></div>
+          </div>
+          <div className="mt-10"><Gate p={p}>{(a) => <YearsField mu={a.ret} vol={a.risk.vol} capital={p.capital} />}</Gate></div>
+        </div>
+      </section>
+      <Gate p={p}>{(a, m) => (
         <>
-          <Panel title="Where the capital goes, and where the risk goes" kind={pub ? 'estimated' : 'hypothetical'}
-            note={pub ? 'Risk shares are the published ones, rounded to ±0.1. Select a pillar to open its page.' : 'Recalculated from your changes with the current risk basis.'}>
-            <CapitalRiskRibbon capital={PILLARS.map((x) => pillarWeight(p.weights, x.id))} risk={pub ? PILLARS.map((x) => x.riskShare) : pillarRisk(a)} />
-          </Panel>
-
-          <Panel title="Key figures" right={<span className="text-[0.86rem] text-muted">Select a figure to see its source and method</span>}>
-            <div className="grid gap-x-10 md:grid-cols-2 xl:grid-cols-3">
-              <div>
-                <Metric {...METRICS.capital} label="Assets (mandate capital)" kind={p.capital === METRICS.capital.value ? 'actual' : 'hypothetical'} value={eurM(p.capital)} />
-                <Metric {...METRICS.expReturn} value={frac(a.ret)} kind={pub ? 'estimated' : 'hypothetical'} compare={pub ? undefined : `Original ${pct(PUBLISHED.expectedReturn)}`} method={pub ? METRICS.expReturn.method : 'Weights × the return assumptions in use.'} source={pub ? 'deck' : 'platform'} />
-                <Metric {...METRICS.expVol} value={frac(a.risk.vol)} kind={pub ? 'estimated' : 'hypothetical'} compare={pub ? undefined : `Original ${pct(PUBLISHED.expectedVol)}`} method={pub ? METRICS.expVol.method : '√(wᵀΣw) with the covariance matrix in use.'} source={pub ? 'deck' : 'platform'} />
-                <Metric {...METRICS.sharpe} value={num(a.sharpe)} kind={pub ? 'estimated' : 'hypothetical'} compare={pub ? undefined : `Original ${num(PUBLISHED.sharpeExpected)}`} />
-              </div>
-              <div>
-                <Metric label="Historical performance" kind="historical" source="report" value="+25.1%" compare="a year" method="Compound annual rate derived from the seven published yearly returns, 1 January 2020 to 4 December 2026. An in-sample simulation of the original weights, chosen with hindsight. Nobody earned it." />
-                <Metric {...METRICS.histVol} value="Not published" />
-                <Metric {...METRICS.histSharpe} value={num(PUBLISHED.sharpeHistorical)} />
-                <Metric {...METRICS.maxDD} value={pct(PUBLISHED.maxDrawdown)} tone="loss" />
-              </div>
-              <div>
-                <Metric label="VaR 95%, one year" kind="estimated" source="platform" value={frac(-a.var95)} tone="loss" method="Parametric, Student-t with 5 degrees of freedom. In 95 years out of 100 the model expects a smaller loss than this." />
-                <Metric label="CVaR 95%, one year" kind="estimated" source="platform" value={frac(-a.cvar95)} tone="loss" method="Average loss in the worst 5% of years, on the same basis. The report’s own one-year simulation gives −21.2%." />
-                <Metric label="Effective number of holdings" kind="estimated" source="platform" value={num(a.effective, 1)} method="1 ÷ Σw². How many equal positions would be this concentrated." />
-                <Metric label="Five largest holdings" kind={p.modified ? 'hypothetical' : 'actual'} source="platform" value={pct(a.top5)} method="Sum of the five largest capital weights." />
-              </div>
-            </div>
-          </Panel>
-
-          <div className="grid gap-5 xl:grid-cols-2">
-            <Panel title="Allocation" kind={p.modified ? 'hypothetical' : 'actual'} right={<Seg label="Group by" value={by} onChange={setBy} options={[{ id: 'pillar', label: 'By pillar' }, { id: 'class', label: 'By asset class' }]} />}>
-              <div className="grid items-center gap-5 sm:grid-cols-[180px_minmax(0,1fr)] 2xl:grid-cols-[210px_minmax(0,1fr)]">
-                <Donut data={slices} onPick={(id) => go(by === 'pillar' ? `pillars/${id}` : `holdings/class-${id}`)} center={<><span className="font-serif text-[1.5rem] leading-none">{eurM(p.capital, 1)}</span><span className="mt-1 text-[0.84rem] text-muted">24 instruments</span></>} />
-                <ul>{slices.map((s) => (
-                  <li key={s.id} className="border-b border-line last:border-0"><a href={by === 'pillar' ? `#/pillars/${s.id}` : `#/holdings/class-${s.id}`} className="flex items-baseline justify-between gap-3 py-1.5 text-ink no-underline hover:underline"><span><Swatch color={s.color} />{s.name}</span><span className="whitespace-nowrap">{pct(s.value)} <span className="ml-2 text-muted">{eurM((p.capital * s.value) / total)}</span></span></a></li>
-                ))}</ul>
-              </div>
-            </Panel>
-            <Panel title="Performance" kind="historical" right={<Seg label="Performance view" value={imported ? perf : perf === 'imported' ? 'annual' : perf} onChange={setPerf} options={[{ id: 'annual', label: 'Yearly' }, { id: 'growth', label: 'Growth of 100' }, ...(imported ? [{ id: 'imported' as const, label: 'Your prices' }] : [])]} />}
-              note={perf === 'imported' && imported ? 'Calculated from the price file you imported, rebalanced every period.' : 'The original weights replayed over 2020–2026, chosen with hindsight. *To 4 December 2026. Year-end points only: no path between them is published, so none is drawn as data.'}>
-              {perf === 'imported' && imported ? <Lines label="Cumulative return from imported prices" data={imported} series={[{ key: 'v', name: 'Portfolio', color: INK.navy }]} fmt={(v) => frac(v, 0)} height={250} />
-                : perf === 'growth' ? <Bars label="Value of 100 invested at the start of 2020, at each year end" height={250} data={growth.map((d) => ({ name: d.x.replace('End ', '').replace('Start 2020', 'Start'), v: d.v }))} series={[{ key: 'v', name: 'Value', color: INK.navy }]} fmt={(v) => num(v, 0)} />
-                : <Bars label="Simulated return by calendar year" height={250} data={ANNUAL_RETURNS.map((d) => ({ name: d.year, v: d.value }))} series={[{ key: 'v', name: 'Return', color: INK.navy }]} fmt={(v) => pct(v, 0)} colorOf={(r) => (Number(r.v) < 0 ? INK.loss : INK.navy)} />}
-            </Panel>
-          </div>
-
-          <div className="grid gap-5 xl:grid-cols-2">
-            <Panel title="Risk contribution by holding" kind="estimated" note="Share of portfolio volatility. Within a pillar the calibrated model gives every holding the same volatility, so differences come from weight and correlation.">
-              <Bars vertical label="Ten largest contributions to risk" labelWidth={128} data={HOLDINGS.map((h, i) => ({ name: h.name.replace(' (iShares)', ''), id: h.id, v: a.risk.share[i] * 100, c: PILLAR[h.pillar].color })).sort((x, y) => y.v - x.v).slice(0, 10)} series={[{ key: 'v', name: 'Share of risk', color: INK.navy }]} fmt={(v) => pct(v, v % 1 ? 1 : 0)} colorOf={(r) => String(r.c)} onPick={(r) => go(`holdings/${r.id}`)} />
-              <a href="#/risk" className="mt-2 inline-block">See the full risk decomposition</a>
-            </Panel>
-            <Panel title="Thesis" kind="assumed">
-              <div className="prose">
-                <blockquote className="mb-4 border-l-2 border-gold pl-4 font-serif text-[1.18rem] leading-snug italic">“There is a lie everyone tells in finance interviews: pretending to know what will happen tomorrow by using yesterday’s chart.”</blockquote>
-                <p>The portfolio does not try to predict extreme events. It tries to stop any single one from deciding everything, through five pillars, limits on every position, and rules written in advance.</p>
-                <p>Its distinctive choice is 0% in crypto and 15% in the companies that secure systems against quantum computers. That 15% of capital becomes about 26% of risk, on purpose.</p>
-                <p>Weights come from Black-Litterman: start from what the market implies, then move only where there is a reasoned view and only as far as the confidence in it.</p>
-              </div>
-              <p className="mt-4 flex flex-wrap gap-x-5 gap-y-1"><a href="#/research">Read the research</a><a href="#/quantum">Post-quantum security</a><a href="#/black-swan">Black Swan analysis</a></p>
-            </Panel>
-          </div>
-
-          <Panel title="Composition" right={<KindTag kind={p.modified ? 'hypothetical' : 'actual'} />}>
-            <Scroll><table className="tbl">
-              <thead><tr><th>Instrument</th><th>Pillar</th><th>Class</th><th className="num">Weight</th><th className="num">Capital</th><th className="num">Share of risk</th></tr></thead>
-              <tbody>{HOLDINGS.map((h, i) => ({ h, i })).sort((x, y) => (p.weights[y.h.id] - p.weights[x.h.id])).map(({ h, i }) => (
-                <tr key={h.id}><td><a href={`#/holdings/${h.id}`}>{h.name}</a></td><td className="whitespace-nowrap"><Swatch color={PILLAR[h.pillar].color} />{PILLAR[h.pillar].name}</td><td>{h.assetClass}</td><td className="num">{pct(p.weights[h.id], 2)}</td><td className="num">{eurM((p.capital * p.weights[h.id]) / 100)}</td><td className="num">{frac(a.risk.share[i])}</td></tr>
-              ))}</tbody>
-              <tfoot><tr><td colSpan={3}>Total</td><td className="num">{pct(a.total, 2)}</td><td className="num">{eurM(p.capital)}</td><td className="num">100.0%</td></tr></tfoot>
-            </table></Scroll>
-          </Panel>
+          <Scene id="figures" title="The numbers, with their origin" lede="Select any figure to see how it was calculated and where it comes from." tone="white">
+            <Figures a={a} p={p} pub={pub} />
+          </Scene>
+          <Pillars5 p={p} a={a} />
+          <Inside p={p} a={a} />
+          <Swans p={p} />
+          <Scene id="record" title="A few years make the record" kind="historical" lede="The original weights replayed over 2020–2026. They were chosen knowing who had won, so nobody earned this." tone="white">
+            <YearsRemoved />
+            <p className="mt-8 text-center text-[0.9rem] text-muted">*To 4 December 2026. <a href="#/performance">See the full performance page</a> or <a href="#/black-swan/years">read why rare years matter</a>.</p>
+          </Scene>
+          <Mix p={p} a={a} m={m} />
+          <Explore m={m} />
         </>
       )}</Gate>
-    </Page>
+    </>
+  );
+}
+
+function Figures({ a, p, pub }: { a: Analysis; p: Portfolio; pub: boolean }) {
+  return (
+    <div className="grid gap-x-14 md:grid-cols-2 xl:grid-cols-3">
+      <div>
+        <Metric {...METRICS.capital} label="Mandate capital" kind={p.capital === METRICS.capital.value ? 'actual' : 'hypothetical'} value={eurM(p.capital)} />
+        <Metric {...METRICS.expReturn} value={frac(a.ret)} kind={pub ? 'estimated' : 'hypothetical'} compare={pub ? undefined : `Original ${pct(PUBLISHED.expectedReturn)}`} method={pub ? METRICS.expReturn.method : 'Weights × the return assumptions in use.'} source={pub ? 'deck' : 'platform'} />
+        <Metric {...METRICS.expVol} value={frac(a.risk.vol)} kind={pub ? 'estimated' : 'hypothetical'} compare={pub ? undefined : `Original ${pct(PUBLISHED.expectedVol)}`} method={pub ? METRICS.expVol.method : '√(wᵀΣw) with the covariance matrix in use.'} source={pub ? 'deck' : 'platform'} />
+        <Metric {...METRICS.sharpe} value={num(a.sharpe)} kind={pub ? 'estimated' : 'hypothetical'} compare={pub ? undefined : `Original ${num(PUBLISHED.sharpeExpected)}`} />
+      </div>
+      <div>
+        <Metric label="Historical return a year" kind="historical" source="report" value="+25.1%" method="Compound annual rate derived from the seven published yearly returns, 1 January 2020 to 4 December 2026. An in-sample simulation of the original weights, chosen with hindsight. Nobody earned it." />
+        <Metric {...METRICS.histVol} value="Not published" />
+        <Metric {...METRICS.histSharpe} value={num(PUBLISHED.sharpeHistorical)} />
+        <Metric {...METRICS.maxDD} value={pct(PUBLISHED.maxDrawdown)} tone="loss" />
+      </div>
+      <div>
+        <Metric label="VaR 95%, one year" kind="estimated" source="platform" value={frac(-a.var95)} tone="loss" method="Parametric, Student-t with 5 degrees of freedom. In 95 years out of 100 the model expects a smaller loss than this." />
+        <Metric label="CVaR 95%, one year" kind="estimated" source="platform" value={frac(-a.cvar95)} tone="loss" method="Average loss in the worst 5% of years, on the same basis. The report’s own one-year simulation gives −21.2%." />
+        <Metric label="Effective holdings" kind="estimated" source="platform" value={num(a.effective, 1)} method="1 ÷ Σw². How many equal positions would be this concentrated." />
+        <Metric label="Five largest holdings" kind={p.modified ? 'hypothetical' : 'actual'} source="platform" value={pct(a.top5)} method="Sum of the five largest capital weights." />
+      </div>
+    </div>
+  );
+}
+
+/** The ribbon stays in view while the five pillars scroll past and light up in turn. */
+function Pillars5({ p, a }: { p: Portfolio; a: Analysis }) {
+  const [on, setOn] = useState(0);
+  const steps = useRef<(HTMLElement | null)[]>([]);
+  useEffect(() => {
+    const io = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && setOn(Number((e.target as HTMLElement).dataset.i))), { rootMargin: '-64% 0px -30% 0px' });
+    steps.current.forEach((s) => s && io.observe(s));
+    return () => io.disconnect();
+  }, []);
+  const cap = PILLARS.map((x) => pillarWeight(p.weights, x.id)), risk = p.asPublished ? PILLARS.map((x) => x.riskShare) : pillarRisk(a);
+  const W = 1000, bar = 46, mid = 170;
+  const edge = (v: number[]) => { const t = v.reduce((s, q) => s + q, 0) || 1; let x = 0; return v.map((q) => { const s = x; x += (q / t) * W; return [s, x]; }); };
+  const c = edge(cap), r = edge(risk);
+  const toStep = (i: number) => steps.current[i]?.scrollIntoView({ block: 'center', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  return (
+    <section id="pillars" className="anchor px-4 pt-24 pb-10 sm:px-6 lg:pt-32">
+      <div className="mx-auto max-w-[1240px]">
+        <header className="mx-auto max-w-[820px] text-center"><h2 className="display text-[clamp(2.3rem,5vw,3.9rem)] leading-[1.06]">Money goes in one shape. Risk comes out in another.</h2><p className="mx-auto mt-5 max-w-[56ch] text-[1.2rem] text-balance text-muted">Scroll through the five pillars, or select one in the picture.</p><div className="mt-4"><KindTag kind={p.asPublished ? 'estimated' : 'hypothetical'} /></div></header>
+        <div className="sticky top-[98px] z-10 mt-10 bg-ivory pt-4 pb-5 max-sm:top-[128px]">
+          <div className="mb-1.5 text-[0.95rem] text-muted">Share of capital</div>
+          <svg viewBox={`0 0 ${W} ${bar * 2 + mid}`} preserveAspectRatio="none" className="block h-[150px] w-full sm:h-[230px]" role="img" aria-label={PILLARS.map((x, i) => `${x.name}: ${pct(cap[i])} of capital, ${pct(risk[i])} of risk`).join('; ')}>
+            {PILLARS.map((x, i) => { const [s, e] = c[i], [d, f] = r[i], y1 = bar, y2 = bar + mid, ym = bar + mid / 2, lit = on === i; return (
+              <g key={x.id} onClick={() => toStep(i)} className="cursor-pointer"><path d={`M${s},${y1} C${s},${ym} ${d},${ym} ${d},${y2} L${f},${y2} C${f},${ym} ${e},${ym} ${e},${y1} Z`} fill={x.color} className="flow" opacity={lit ? 0.42 : 0.1} /><rect x={s} width={Math.max(0, e - s - 2)} height={bar} fill={x.color} className="flow" opacity={lit ? 1 : 0.38} /><rect x={d} y={y2} width={Math.max(0, f - d - 2)} height={bar} fill={x.color} className="flow" opacity={lit ? 1 : 0.38} /></g>); })}
+          </svg>
+          <div className="mt-1.5 text-[0.95rem] text-muted">Share of risk</div>
+        </div>
+        {PILLARS.map((x, i) => (
+          <article key={x.id} data-i={i} ref={(el) => { steps.current[i] = el; }} className={`flex min-h-[46vh] items-center py-10 transition-opacity duration-300 ${on === i ? '' : 'opacity-35'}`}>
+            <div className="grid w-full gap-x-14 gap-y-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+              <div><h3 className="font-serif text-[2.1rem] leading-tight"><Swatch color={x.color} />{x.name}</h3><p className="mt-3 text-[1.35rem]">{pct(cap[i])} of the money, <strong className="font-semibold">{pct(risk[i])} of the risk</strong></p></div>
+              <div><p className="text-[1.12rem]">{x.thesis}</p><p className="mt-3 text-muted">{HOLDINGS.filter((h) => h.pillar === x.id).map((h, k) => <span key={h.id}>{k > 0 && ', '}<a href={`#/holdings/${h.id}`}>{shortName(h.id)}</a></span>)}</p><a className="btn mt-5" href={`#/pillars/${x.id}`}>Explore {x.name}</a></div>
+            </div>
+          </article>))}
+      </div>
+    </section>
+  );
+}
+
+function Inside({ p, a }: { p: Portfolio; a: Analysis }) {
+  const [by, setBy] = useState<'pillar' | 'class'>('pillar');
+  const slices = by === 'pillar' ? pillarSlices(p.weights) : classSlices(p.weights);
+  const total = slices.reduce((s, x) => s + x.value, 0);
+  return (
+    <section className="px-4 pb-24 sm:px-6 lg:pb-32"><div className="mx-auto grid max-w-[1240px] gap-5 lg:grid-cols-2">
+      <Panel title="Allocation" kind={p.modified ? 'hypothetical' : 'actual'} right={<Seg label="Group by" value={by} onChange={setBy} options={[{ id: 'pillar', label: 'By pillar' }, { id: 'class', label: 'By asset class' }]} />}>
+        <Donut data={slices} onPick={(id) => go(by === 'pillar' ? `pillars/${id}` : `holdings/class-${id}`)} center={<><span className="font-serif text-[1.6rem] leading-none">{eurM(p.capital, 1)}</span><span className="mt-1 text-[0.88rem] text-muted">24 instruments</span></>} />
+        <ul className="mt-5">{slices.map((s) => <li key={s.id} className="border-b border-line last:border-0"><a href={by === 'pillar' ? `#/pillars/${s.id}` : `#/holdings/class-${s.id}`} className="flex items-baseline justify-between gap-3 py-2 text-ink no-underline hover:underline"><span><Swatch color={s.color} />{s.name}</span><span className="whitespace-nowrap">{pct(s.value)} <span className="ml-2 text-muted">{eurM((p.capital * s.value) / total)}</span></span></a></li>)}</ul>
+      </Panel>
+      <Panel title="Ten largest sources of risk" kind="estimated" note="Share of portfolio volatility. Select a bar to open the holding.">
+        <Bars vertical height={430} label="Ten largest contributions to risk" labelWidth={118} data={HOLDINGS.map((h, i) => ({ name: shortName(h.id), id: h.id, v: a.risk.share[i] * 100, c: PILLAR[h.pillar].color })).sort((x, y) => y.v - x.v).slice(0, 10)} series={[{ key: 'v', name: 'Share of risk', color: INK.navy }]} fmt={(v) => pct(v, v % 1 ? 1 : 0)} colorOf={(r) => String(r.c)} onPick={(r) => go(`holdings/${r.id}`)} />
+        <a href="#/risk" className="mt-3 inline-block">See the full risk decomposition</a>
+      </Panel>
+    </div></section>
+  );
+}
+
+function Swans({ p }: { p: Portfolio }) {
+  const { preset } = readSwan(p.shockName);
+  const s = preset ?? SCENARIOS[0];
+  const r = runStress(p.weights, s.shock);
+  const worst = r.rows.map((q, i) => ({ ...q, h: HOLDINGS[i] })).sort((x, y) => x.contribution - y.contribution).slice(0, 3);
+  return (
+    <Scene id="swans" tone="dark" title="What if the unthinkable happens?" kind="hypothetical" lede="Ten imagined events. Pick one. A true Black Swan is the event missing from this list, so use it to find weak points, not to predict.">
+      <div className="grid items-center gap-x-16 gap-y-12 lg:grid-cols-2">
+        <SwanBars values={SCENARIOS.map((x) => runStress(p.weights, x.shock).total)} active={s.id} onPick={(id) => pickSwan(id)} unit="Effect on the portfolio in ten events" />
+        <div aria-live="polite">
+          <h3 className="text-[1.6rem]">{s.name}</h3><p className="mt-1 text-muted">{s.story}</p>
+          <div className="mt-6 font-serif text-[clamp(4rem,9vw,6.4rem)] leading-none">{frac(r.total, 1, true)}</div>
+          <p className="mt-3 text-[1.1rem]">{eur(r.total * p.capital)}{r.total < 0 && <>. It would take {frac(recovery(-r.total), 0, true)} to get back.</>}</p>
+          <p className="mt-4 text-muted">Hit hardest: {worst.map((q, i) => <span key={q.id}>{i > 0 && ', '}<a href={`#/holdings/${q.id}`}>{shortName(q.id)}</a> {frac(q.contribution, 1, true)}</span>)}</p>
+          <div className="mt-7 flex flex-wrap gap-3"><a className="btn btn-primary" href={`#/black-swan/${s.id}`}>Follow the loss</a><a className="btn" href="#/stress">Change the shocks</a></div>
+        </div>
+      </div>
+    </Scene>
+  );
+}
+
+function Mix({ p, a, m }: { p: Portfolio; a: Analysis; m: RiskModel }) {
+  const [w, setW] = useState<Weights>(p.weights);
+  const [from, setFrom] = useState(p.weights);
+  if (from !== p.weights) { setFrom(p.weights); setW(p.weights); }
+  const x = analyse(w, m);
+  const severe = SCENARIOS.find((s) => s.id === 'severe')!.shock;
+  const changed = w !== p.weights;
+  if (!x) return null;
+  const bad = checkLimits(w, x.risk.vol).filter((c) => !c.ok);
+  const rows: [string, string, number, boolean][] = [['Expected return', frac(x.ret), x.ret - a.ret, true], ['Volatility', frac(x.risk.vol), x.risk.vol - a.risk.vol, false], ['A bad year (VaR 95%)', frac(-x.var95), -(x.var95 - a.var95), true], ['Severe market dislocation', frac(runStress(w, severe).total), runStress(w, severe).total - runStress(p.weights, severe).total, true]];
+  return (
+    <Scene id="mix" title="Now build your own" kind="hypothetical" lede="Move one pillar and the others make room, so the total stays at 100%.">
+      <div className="grid gap-x-16 gap-y-12 lg:grid-cols-2">
+        <div>
+          <div className="mb-8 flex h-14 overflow-hidden rounded-[12px]" aria-hidden>{PILLARS.map((q) => <span key={q.id} style={{ width: `${pillarWeight(w, q.id)}%`, background: q.color }} />)}</div>
+          {PILLARS.map((q) => { const v = pillarWeight(w, q.id); return <label key={q.id} className="mb-3 grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4"><span><Swatch color={q.color} />{q.name}</span><span className="font-medium">{pct(v)}</span><input type="range" className="col-span-2 w-full" min={0} max={60} step={0.5} value={Math.min(60, v)} aria-label={`${q.name}, share of capital`} onChange={(e) => setW(normalise(rebalancePillar(w, q.id, Number(e.target.value)))!)} /></label>; })}
+        </div>
+        <div>
+          <dl aria-live="polite">{rows.map(([l, v, d, up]) => <div key={l} className="flex items-baseline justify-between gap-4 border-b border-[#cbd4de] py-4 first:pt-0"><dt className="text-[1.05rem]">{l}</dt><dd className="text-right"><span className="font-serif text-[2.4rem] leading-none">{v}</span><span className={`block text-[0.9rem] ${Math.abs(d) < 5e-5 ? 'text-muted' : d > 0 === up ? 'text-gain' : 'text-loss'}`}>{Math.abs(d) < 5e-5 ? 'No change' : `${d > 0 ? '+' : ''}${num(d * 100, 1)} pp`}</span></dd></div>)}</dl>
+          <p className="mt-4 text-muted">{bad.length ? `Outside the mandate: ${bad.map((c) => c.label.toLowerCase()).join(', ')}.` : 'Within every limit of the mandate.'}</p>
+          <div className="mt-6 flex flex-wrap gap-3"><button type="button" className="btn btn-primary" disabled={!changed} onClick={() => { setState({ weights: w }); go('allocation'); }}>Use this mix</button><button type="button" className="btn" disabled={!changed} onClick={() => setW(p.weights)}>Start over</button><a className="btn" href="#/optimizer">Let the optimizer try</a></div>
+        </div>
+      </div>
+    </Scene>
+  );
+}
+
+function Explore({ m }: { m: RiskModel }) {
+  const [at, setAt] = useState<[number, number]>([1, 0]);
+  const tile = 'flex flex-col rounded-[24px] p-7 sm:p-9 no-underline';
+  return (
+    <section className="bg-paper px-4 py-24 sm:px-6 lg:py-32"><div className="mx-auto max-w-[1240px]">
+      <h2 className="display mb-12 text-center text-[clamp(2.3rem,5vw,3.9rem)]">Go deeper</h2>
+      <div className="grid gap-5 lg:grid-cols-2">
+        <div className={`${tile} bg-ivory`}>
+          <h3 className="text-[1.9rem]">What moves together</h3><p className="mt-2 text-muted" aria-live="polite">{shortName(HOLDINGS[at[0]].id)} and {shortName(HOLDINGS[at[1]].id)}: <strong className="font-semibold text-ink">{num(m.corr[at[0]][at[1]])}</strong></p>
+          <div className="mx-auto my-6 grid w-full max-w-[470px] gap-px" style={{ gridTemplateColumns: `repeat(${HOLDINGS.length}, 1fr)` }} role="img" aria-label="Correlation of the 24 holdings. Read every value on the correlation page.">{m.corr.flatMap((row, i) => row.map((v, j) => <span key={i * 24 + j} onPointerEnter={() => setAt([i, j])} onPointerDown={() => setAt([i, j])} className="aspect-square" style={{ background: corrColor(v), outline: at[0] === i && at[1] === j ? '2px solid #c6a35a' : undefined }} />))}</div>
+          <a className="btn mt-auto self-start" href="#/correlation">Open the correlation map</a>
+        </div>
+        <div className="grid gap-5">
+          <div className={`${tile} on-dark`}><h3 className="text-[1.9rem]">Security for the quantum age</h3><p className="mt-2 mb-6 max-w-[46ch] text-muted">15% of the original portfolio is in the companies that have to replace today’s encryption. It is the boldest choice in the deck.</p><a className="btn btn-primary mt-auto self-start" href="#/quantum">Read the thesis</a></div>
+          <div className={`${tile} bg-ivory`}><h3 className="text-[1.9rem]">Thousands of futures</h3><p className="mt-2 mb-6 max-w-[46ch] text-muted">Choose the horizon, the monthly amount and the shape of the tails, then run up to 50,000 paths in your browser.</p><a className="btn mt-auto self-start" href="#/monte-carlo">Run a simulation</a></div>
+          <div className={`${tile} bg-goldwash`}><h3 className="text-[1.9rem]">Take it with you</h3><p className="mt-2 mb-6 max-w-[46ch] text-muted">A PDF report of the original or of your own version, with methods and limits included.</p><a className="btn mt-auto self-start" href="#/reports">Create a PDF report</a></div>
+        </div>
+      </div>
+      <blockquote className="mx-auto mt-28 max-w-[900px] text-center font-serif text-[clamp(1.6rem,3.4vw,2.6rem)] leading-tight text-balance italic">“There is a lie everyone tells in finance interviews: pretending to know what will happen tomorrow by using yesterday’s chart.”</blockquote>
+      <p className="mt-6 text-center text-muted">From the Resilient Growth deck. <a href="#/research">Read the research</a></p>
+    </div></section>
   );
 }

@@ -1,0 +1,107 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { KindTag, Seg } from '../components/ui';
+import { sampler } from '../simulations/montecarlo';
+import { eurM, pct } from '../utils/format';
+
+const N = 1000, AXIS = 28, TOP = 14;
+type Shape = 'normal' | 't5';
+const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** One dot per simulated year, stacked into a distribution. Changing the shape moves the same dots. */
+export function YearsField({ mu, vol, capital }: { mu: number; vol: number; capital: number }) {
+  const [shape, setShape] = useState<Shape>('t5');
+  const [cut, setCut] = useState(-30);
+  const [seed, setSeed] = useState(42);
+  const [size, setSize] = useState({ w: 1000, h: 330 });
+  const [at, setAt] = useState<{ from: number; to: number; n: number } | null>(null);
+  const cv = useRef<HTMLCanvasElement>(null);
+  const pos = useRef<Float32Array | null>(null);
+  const drag = useRef(false);
+
+  const years = useMemo(() => {
+    const draw = (d: Shape) => { const s = sampler(seed, d); return Array.from({ length: N }, () => Math.max(-100, (mu + vol * s()) * 100)).sort((a, b) => a - b); };
+    return { normal: draw('normal'), t5: draw('t5') };
+  }, [mu, vol, seed]);
+
+  useEffect(() => {
+    const el = cv.current!;
+    const ro = new ResizeObserver(() => setSize({ w: el.clientWidth, h: el.clientHeight }));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const lay = useMemo(() => {
+    const all = [...years.normal, ...years.t5];
+    const lo = Math.floor(Math.min(-60, ...all) / 10) * 10, hi = Math.ceil(Math.max(70, ...all) / 10) * 10;
+    let best = { bin: 1, pitch: 0 };
+    for (const bin of [0.5, 1, 2, 2.5, 4, 5]) {
+      let most = 0;
+      for (const v of [years.normal, years.t5]) { const c = new Map<number, number>(); for (const r of v) { const b = Math.floor(r / bin); c.set(b, (c.get(b) ?? 0) + 1); } most = Math.max(most, ...c.values()); }
+      const pitch = Math.min((bin / (hi - lo)) * size.w, (size.h - AXIS - TOP) / most);
+      if (pitch > best.pitch) best = { bin, pitch };
+    }
+    return { lo, hi, ...best };
+  }, [years, size]);
+
+  const X = (r: number) => ((r - lay.lo) / (lay.hi - lay.lo)) * size.w;
+
+  useEffect(() => {
+    const el = cv.current!, g = el.getContext('2d')!;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    el.width = size.w * dpr; el.height = size.h * dpr;
+    const v = years[shape];
+    const target = new Float32Array(N * 2);
+    const seen = new Map<number, number>();
+    v.forEach((r, i) => { const b = Math.floor(r / lay.bin), k = seen.get(b) ?? 0; seen.set(b, k + 1); target[2 * i] = X((b + 0.5) * lay.bin); target[2 * i + 1] = size.h - AXIS - (k + 0.5) * lay.pitch; });
+    const from = pos.current ?? Float32Array.from(target, (q, i) => (i % 2 ? -20 : q));
+    const now = new Float32Array(from);
+    pos.current = now;
+    const moving = !still() && from.some((q, i) => Math.abs(q - target[i]) > 0.5);
+    const t0 = performance.now();
+    let id = 0;
+    const paint = (t: number) => {
+      const u = moving ? Math.min(1, (t - t0) / 700) : 1, e = 1 - (1 - u) ** 3;
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      g.clearRect(0, 0, size.w, size.h);
+      const cx = X(cut), base = size.h - AXIS;
+      g.fillStyle = 'rgba(214,176,92,0.10)'; g.fillRect(0, 0, cx, base);
+      for (let i = 0; i < N; i++) {
+        now[2 * i] = from[2 * i] + (target[2 * i] - from[2 * i]) * e; now[2 * i + 1] = from[2 * i + 1] + (target[2 * i + 1] - from[2 * i + 1]) * e;
+        const bad = v[i] <= cut;
+        g.fillStyle = bad ? '#e6bf66' : '#6da9e4';
+        g.beginPath(); g.arc(now[2 * i], now[2 * i + 1], Math.max(0.9, lay.pitch * 0.4) * (bad ? 1.25 : 1), 0, 7); g.fill();
+      }
+      g.strokeStyle = '#4a7196'; g.lineWidth = 1; g.beginPath(); g.moveTo(0, base + 0.5); g.lineTo(size.w, base + 0.5); g.stroke();
+      g.font = '500 12.5px "Public Sans Variable", sans-serif'; g.fillStyle = '#a9bfd6'; g.textBaseline = 'middle';
+      const step = size.w < 560 ? 40 : 20;
+      for (let r = Math.ceil(lay.lo / step) * step; r <= lay.hi; r += step) { const x = X(r); g.textAlign = x < 20 ? 'left' : x > size.w - 20 ? 'right' : 'center'; g.fillText(pct(r, 0, true), x, base + 16); }
+      g.strokeStyle = '#e6bf66'; g.lineWidth = 2; g.beginPath(); g.moveTo(cx, 0); g.lineTo(cx, base); g.stroke();
+      g.fillStyle = '#e6bf66'; g.beginPath(); g.arc(cx, 12, 9, 0, 7); g.fill();
+      g.strokeStyle = '#00203f'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(cx - 2, 8); g.lineTo(cx - 2, 16); g.moveTo(cx + 2, 8); g.lineTo(cx + 2, 16); g.stroke();
+      if (u < 1) id = requestAnimationFrame(paint);
+    };
+    paint(t0);
+    return () => cancelAnimationFrame(id);
+  });
+
+  const value = (e: React.PointerEvent) => { const b = cv.current!.getBoundingClientRect(); return lay.lo + ((e.clientX - b.left) / b.width) * (lay.hi - lay.lo); };
+  const place = (r: number) => setCut(Math.round(Math.min(0, Math.max(-60, r))));
+  const count = (s: Shape) => years[s].filter((r) => r <= cut).length;
+  const n = count(shape), other = count(shape === 't5' ? 'normal' : 't5');
+  return (
+    <div>
+      <canvas ref={cv} className="block h-[300px] w-full cursor-ew-resize touch-pan-y sm:h-[340px]" role="img" aria-label={`${n} of 1,000 simulated years end at ${pct(cut, 0)} or worse`}
+        onPointerDown={(e) => { drag.current = true; e.currentTarget.setPointerCapture(e.pointerId); place(value(e)); }}
+        onPointerUp={() => { drag.current = false; }} onPointerCancel={() => { drag.current = false; }} onPointerLeave={() => setAt(null)}
+        onPointerMove={(e) => { const r = value(e); if (drag.current) place(r); const b = Math.floor(r / lay.bin); const from = b * lay.bin, to = from + lay.bin; const c = years[shape].filter((q) => q >= from && q < to).length; if (!at || at.from !== from || at.n !== c) setAt({ from, to, n: c }); }} />
+      <p className="mt-1 min-h-6 text-center text-[0.9rem] text-muted">{at ? `${pct(at.from, lay.bin % 1 ? 1 : 0)} to ${pct(at.to, lay.bin % 1 ? 1 : 0)}: ${at.n} ${at.n === 1 ? 'year' : 'years'}` : 'Each dot is one simulated year. Drag the gold line.'}</p>
+      <div className="mt-6 grid items-center gap-x-12 gap-y-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <p className="font-serif text-[1.5rem] leading-snug" aria-live="polite"><strong className="font-medium text-[#e6bf66]">{n} in 1,000</strong> years lose {pct(-cut, 0)} or more, at least {eurM((-cut * capital) / 100, 1)}. With {shape === 't5' ? 'a bell curve' : 'fat tails'} it would be {other}.</p>
+        <div>
+          <label className="block"><span className="mb-1 block text-[0.9rem] text-muted">A year this bad: {pct(cut, 0)}</span><input type="range" className="w-full" min={-60} max={0} value={cut} onChange={(e) => setCut(Number(e.target.value))} /></label>
+          <div className="mt-4 flex flex-wrap items-center gap-3"><Seg label="Shape of the distribution" value={shape} onChange={setShape} options={[{ id: 't5', label: 'Fat tails' }, { id: 'normal', label: 'Bell curve' }]} /><button type="button" className="btn" onClick={() => setSeed((s) => s + 1)}>Draw again</button><KindTag kind="simulated" /></div>
+        </div>
+      </div>
+    </div>
+  );
+}

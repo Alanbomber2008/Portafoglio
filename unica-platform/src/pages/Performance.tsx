@@ -71,16 +71,16 @@ function Imported({ p, ret }: { p: Portfolio; ret: number[] }) {
   return (
     <>
       <p className="text-muted">{t.name}: {t.dates.length} dates, {day(t.dates[0])} to {day(t.dates[t.dates.length - 1])}. Weights are reset every period, before costs. Risk-free rate {pct(PUBLISHED.riskFree)}. {t.benchmark ? 'Benchmark: the “benchmark” column of your file.' : 'The file has no benchmark column, so no comparison is shown.'} The platform cannot confirm where the prices come from.</p>
-      <Panel title="Cumulative return" kind="historical"><Lines label="Cumulative return" data={t.dates.map((d, i) => ({ x: d, p: pc[i], b: bc ? bc[i] : null }))} series={series} fmt={(n) => frac(n, 0)} xFmt={x} height={310} /></Panel>
+      <Panel title="Cumulative return" kind="historical"><Lines zoom label="Cumulative return" data={t.dates.map((d, i) => ({ x: d, p: pc[i], b: bc ? bc[i] : null }))} series={series} fmt={(n) => frac(n, 0)} xFmt={x} height={310} /></Panel>
       <div className="grid gap-5 lg:grid-cols-2">
         <Panel title="Measures" kind="historical"><table className="tbl"><thead><tr><th>Measure</th><th className="num">Portfolio</th>{b && <th className="num">Benchmark</th>}</tr></thead><tbody>{rows.map(([l, a, c, f]) => <tr key={l}><td>{l}</td><td className="num font-medium">{f(a)}</td>{b && <td className="num">{f(c!)}</td>}</tr>)}</tbody></table>
           {v && <table className="tbl mt-4"><tbody>{([['Beta', num(v.beta)], ['Correlation', num(v.correlation)], ['Tracking error', frac(v.trackingError)], ['Information ratio', num(v.information)]]).map(([l, n]) => <tr key={l}><td>{l}</td><td className="num">{n}</td></tr>)}</tbody></table>}</Panel>
-        <Panel title="Drawdown" kind="historical"><Lines area label="Drawdown from previous peak" data={t.dates.map((d, i) => ({ x: d, p: dp[i], b: db ? db[i] : null }))} series={series} fmt={(n) => frac(n, 0)} xFmt={x} /></Panel>
+        <Panel title="Drawdown" kind="historical"><Lines zoom area label="Drawdown from previous peak" data={t.dates.map((d, i) => ({ x: d, p: dp[i], b: db ? db[i] : null }))} series={series} fmt={(n) => frac(n, 0)} xFmt={x} /></Panel>
       </div>
       <Panel title="Rolling volatility and return" kind="historical" right={<NumField className="w-[170px]" label="Window" suffix="periods" value={win} min={3} max={ret.length} step={1} integer onChange={setWin} />}>
         <div className="grid gap-6 lg:grid-cols-2">
-          <div><h3 className="mb-2 text-[1.05rem]">Volatility, annualised</h3><Lines label="Rolling volatility" data={roll.map((r) => ({ x: r.date, v: r.vol }))} series={[{ key: 'v', name: 'Volatility', color: INK.navy }]} fmt={(n) => frac(n)} xFmt={x} height={230} /></div>
-          <div><h3 className="mb-2 text-[1.05rem]">Return, annualised</h3><Lines label="Rolling return" data={roll.map((r) => ({ x: r.date, v: r.ret }))} series={[{ key: 'v', name: 'Return', color: INK.navy }]} fmt={(n) => frac(n, 0)} xFmt={x} height={230} /></div>
+          <div><h3 className="mb-2 text-[1.05rem]">Volatility, annualised</h3><Lines zoom label="Rolling volatility" data={roll.map((r) => ({ x: r.date, v: r.vol }))} series={[{ key: 'v', name: 'Volatility', color: INK.navy }]} fmt={(n) => frac(n)} xFmt={x} height={230} /></div>
+          <div><h3 className="mb-2 text-[1.05rem]">Return, annualised</h3><Lines zoom label="Rolling return" data={roll.map((r) => ({ x: r.date, v: r.ret }))} series={[{ key: 'v', name: 'Return', color: INK.navy }]} fmt={(n) => frac(n, 0)} xFmt={x} height={230} /></div>
         </div>
       </Panel>
       {months ? <Panel title="Monthly returns" kind="historical" note="The first and last months may be partial."><Scroll><table className="tbl"><thead><tr><th>Year</th>{['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].map((m) => <th key={m} className="num">{m}</th>)}</tr></thead>

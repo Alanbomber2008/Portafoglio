@@ -49,6 +49,7 @@ function Hypothetical() {
               <div><div className="text-muted">In euro</div><div className="font-serif text-[1.6rem] leading-none">{eur(r.total * p.capital)}</div></div>
               {p.modified && <div><div className="text-muted">Original portfolio</div><div className="font-serif text-[1.6rem] leading-none">{frac(o.total, 1, true)}</div></div>}
             </div>
+            <a className="btn mt-4" href="#/black-swan">Follow this loss on the Black Swan page</a>
             {ref && <p className="mt-3 text-[0.92rem] text-muted">The report’s own factor model gave {pct(ref.impact, 1, true)} for a related scenario with different shocks, “{ref.name}”.</p>}
             <div className="mt-5"><Bars label="Contribution by pillar" vertical labelWidth={150} data={byPillar.map(({ x, c }) => ({ name: x.name, v: c * 100, c: x.color }))} series={[{ key: 'v', name: 'Contribution', color: INK.navy }]} fmt={(v) => pct(v)} colorOf={(q) => String(q.c)} /></div>
           </Panel>
@@ -63,7 +64,8 @@ function Hypothetical() {
           <tfoot><tr><td>Total</td><td className="num">100.00%</td><td /><td className="num">{frac(r.total, 2, true)}</td><td className="num">{eur(r.total * p.capital)}</td><td className="num">100.00%</td></tr></tfoot></table></Scroll>
       </Panel>
       <Panel title="All starting scenarios" kind="hypothetical">
-        <Bars label="Result of every preset scenario" vertical labelWidth={190} data={all.map(({ s, v, o: b }) => ({ name: s.name, v: v * 100, o: b * 100 }))} series={p.modified ? [{ key: 'o', name: 'Original', color: INK.grey }, { key: 'v', name: 'Current', color: INK.navy }] : [{ key: 'v', name: 'Original portfolio', color: INK.navy }]} fmt={(v) => pct(v, 0)} />
+        <Bars label="Result of every preset scenario" vertical labelWidth={190} data={all.map(({ s, v, o: b }) => ({ name: s.name, v: v * 100, o: b * 100 }))} series={p.modified ? [{ key: 'o', name: 'Original', color: INK.grey }, { key: 'v', name: 'Current', color: INK.navy }] : [{ key: 'v', name: 'Original portfolio', color: INK.navy }]} fmt={(v) => pct(v, 0)} onPick={(q) => { const s = SCENARIOS.find((x) => x.name === q.name)!; setState({ shock: s.shock, shockName: s.name }); window.scrollTo({ top: 0, behavior: 'smooth' }); }} />
+        <p className="mt-2 text-[0.9rem] text-muted">Select a bar to load that scenario.</p>
       </Panel>
     </>
   );

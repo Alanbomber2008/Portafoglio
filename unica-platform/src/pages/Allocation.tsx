@@ -56,7 +56,7 @@ export function Allocation() {
               </fieldset>);
           })}
         </Panel>
-        <div className="grid gap-5 xl:sticky xl:top-4">
+        <div className="grid gap-5 xl:sticky xl:top-28">
           <Panel title="Original and modified" kind={p.modified ? 'hypothetical' : 'estimated'} note="Return uses the implied returns in use; risk uses the covariance in use. Both are estimates.">
             {p.modelError ? <Notice tone="error">{p.modelError} <a href="#/data">Review the assumptions</a>.</Notice> : a && o ? <CompareTable a={o} b={a} bn={p.modified ? 'Modified' : 'Current'} /> : <p className="text-muted">Bring the total to 100% to compare.</p>}
           </Panel>

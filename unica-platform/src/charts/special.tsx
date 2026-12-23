@@ -1,43 +1,6 @@
 import { useState } from 'react';
-import { PILLARS } from '../data/portfolio';
-import { Scroll, Swatch } from '../components/ui';
-import { num, pct } from '../utils/format';
+import { num } from '../utils/format';
 
-/** Capital above, risk below, joined pillar by pillar: a widening ribbon takes more risk than capital. */
-export function CapitalRiskRibbon({ capital, risk }: { capital: number[]; risk: number[] }) {
-  const [on, setOn] = useState<number | null>(null);
-  const W = 1000, top = 0, bar = 30, mid = 118;
-  const norm = (v: number[]) => { const t = v.reduce((a, b) => a + b, 0) || 1; let x = 0; return v.map((y) => { const s = x; x += (y / t) * W; return [s, x]; }); };
-  const c = norm(capital), r = norm(risk);
-  const y2 = top + bar + mid;
-  return (
-    <div>
-      <svg viewBox={`0 0 ${W} ${y2 + bar}`} preserveAspectRatio="none" className="block h-[190px] w-full" role="img" aria-label={PILLARS.map((p, i) => `${p.name}: ${pct(capital[i])} of capital, ${pct(risk[i])} of risk`).join('; ')}>
-        {PILLARS.map((p, i) => {
-          const [a, b] = c[i], [d, e] = r[i];
-          const ya = top + bar, yc = ya + mid / 2;
-          const dim = on !== null && on !== i;
-          return (
-            <g key={p.id} onMouseEnter={() => setOn(i)} onMouseLeave={() => setOn(null)} onClick={() => { window.location.hash = `/pillars/${p.id}`; }} className="cursor-pointer" opacity={dim ? 0.3 : 1} style={{ transition: 'opacity .15s' }}>
-              <path d={`M${a},${ya} C${a},${yc} ${d},${yc} ${d},${y2} L${e},${y2} C${e},${yc} ${b},${yc} ${b},${ya} Z`} fill={p.color} opacity={0.2} />
-              <rect x={a} y={top} width={Math.max(0, b - a - 2)} height={bar} fill={p.color} />
-              <rect x={d} y={y2} width={Math.max(0, e - d - 2)} height={bar} fill={p.color} />
-            </g>
-          );
-        })}
-      </svg>
-      <Scroll className="mt-3"><table className="tbl">
-        <thead><tr><th>Pillar</th><th className="num">Capital (top)</th><th className="num">Risk (bottom)</th><th className="num">Difference</th></tr></thead>
-        <tbody>{PILLARS.map((p, i) => (
-          <tr key={p.id} onMouseEnter={() => setOn(i)} onMouseLeave={() => setOn(null)}>
-            <td><a href={`#/pillars/${p.id}`} className="no-underline hover:underline"><Swatch color={p.color} />{p.name}</a></td>
-            <td className="num">{pct(capital[i])}</td><td className="num">{pct(risk[i])}</td>
-            <td className={`num ${risk[i] > capital[i] ? 'font-medium' : 'text-muted'}`}>{num(risk[i] - capital[i], 1).replace(/^(\d)/, '+$1')} pp</td>
-          </tr>))}</tbody>
-      </table></Scroll>
-    </div>
-  );
-}
 
 const mix = (a: number[], b: number[], t: number) => `rgb(${a.map((x, i) => Math.round(x + (b[i] - x) * t)).join(',')})`;
 /** Grey at zero, navy for positive, brick for negative. */

@@ -1,0 +1,96 @@
+import { useEffect, useRef, useState } from 'react';
+import { HOLDINGS, PILLARS } from '../data/portfolio';
+import { recovery, readSwan, scaleShock, shortName, swanName } from '../engine/swan';
+import type { Analysis } from '../engine/portfolio';
+import { tailProbability } from '../engine/risk';
+import { runStress, SCENARIOS } from '../engine/stress';
+import { every, ON_DARK } from '../pages/shared';
+import { eur, frac, pct } from '../utils/format';
+import { setState, type Portfolio } from '../utils/store';
+
+const setSwan = (id: string, k = 1) => { const s = SCENARIOS.find((x) => x.id === id)!; setState({ shock: k === 1 ? s.shock : scaleShock(s.shock, k), shockName: swanName(s.name, k) }); };
+export const pickSwan = setSwan;
+
+/** One event, followed through the pillars to each holding. Ribbon width is money lost or gained. */
+export function SwanFlow({ p, a }: { p: Portfolio; a: Analysis }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [W, setW] = useState(1000);
+  const [on, setOn] = useState<string | null>(null);
+  useEffect(() => { const ro = new ResizeObserver(([e]) => setW(Math.max(280, e.contentRect.width))); ro.observe(box.current!); return () => ro.disconnect(); }, []);
+  const { preset, size } = readSwan(p.shockName);
+  const r = runStress(p.weights, p.shock);
+  const rows = PILLARS.flatMap((x) => r.rows.map((q, i) => ({ ...q, h: HOLDINGS[i] })).filter((q) => q.h.pillar === x.id && q.before > 0).sort((u, v) => u.contribution - v.contribution));
+  const sums = PILLARS.map((x) => ({ x, v: rows.filter((q) => q.h.pillar === x.id).reduce((s, q) => s + q.contribution, 0) }));
+  const gross = rows.reduce((s, q) => s + Math.abs(q.contribution), 0);
+  const top = Math.max(...rows.map((q) => Math.abs(q.contribution)), 1e-9);
+
+  const small = W < 620, RH = 23, gap = 13, pad = 6;
+  const k = Math.min(17 / top, 320 / (gross || 1));
+  const x1 = small ? 78 : W * 0.34, x2 = small ? W - 178 : W * 0.7;
+  let y = pad;
+  const right = rows.map((q, i) => { if (i && q.h.pillar !== rows[i - 1].h.pillar) y += gap; const c = y + RH / 2; y += RH; return c; });
+  const H = y + pad;
+  let ey = H / 2 - (gross * k) / 2;
+  const flows = PILLARS.map((x) => {
+    const idx = rows.map((q, i) => ({ q, i })).filter(({ q }) => q.h.pillar === x.id);
+    const t = idx.reduce((s, { q }) => s + Math.abs(q.contribution), 0) * k;
+    const mid = idx.length ? (right[idx[0].i] + right[idx[idx.length - 1].i]) / 2 : 0;
+    const e0 = ey; ey += t;
+    let py = mid - t / 2;
+    return { x, t, e0, p0: mid - t / 2, links: idx.map(({ q, i }) => { const h = Math.abs(q.contribution) * k; const s = py; py += h; return { q, c: right[i], h, s }; }) };
+  });
+  const rib = (xa: number, ya: number, xb: number, yb: number, h: number) => { const m = (xa + xb) / 2, t = Math.max(h, 0.6); return `M${xa},${ya} C${m},${ya} ${m},${yb} ${xb},${yb} L${xb},${yb + t} C${m},${yb + t} ${m},${ya + t} ${xa},${ya + t} Z`; };
+  const lit = (pillar: string, id?: string) => on === null || on === pillar || (id ? on === id : HOLDINGS.some((h) => h.id === on && h.pillar === pillar));
+  const month = 1 / 12, z = (r.total - a.ret * month) / (a.risk.vol * Math.sqrt(month));
+
+  return (
+    <div>
+      <div role="group" aria-label="Choose an event" className="flex flex-wrap justify-center gap-2">
+        {SCENARIOS.map((s) => <button key={s.id} type="button" aria-pressed={preset?.id === s.id} className="chip" onClick={() => setSwan(s.id, size)}>{s.name}</button>)}
+      </div>
+      <div className="mx-auto mt-10 grid max-w-[980px] items-end gap-x-14 gap-y-6 md:grid-cols-[auto_minmax(0,1fr)]">
+        <div aria-live="polite"><div className="text-muted">{p.shockName}</div><div className="font-serif text-[4rem] leading-none sm:text-[5.2rem]">{frac(r.total, 1, true)}</div><div className="mt-2 text-[1.1rem]">{eur(r.total * p.capital)}</div></div>
+        <div>
+          {preset ? <label className="block"><span className="mb-1 block text-muted">Size of the event: {size}×</span><input type="range" className="w-full" min={0.5} max={2.5} step={0.25} value={size} onChange={(e) => setSwan(preset.id, Number(e.target.value))} /></label>
+            : <p className="text-muted">You edited this shock in <a href="#/stress">Stress tests</a>. Choose an event above to change its size here.</p>}
+          <p className="mt-4 max-w-[62ch]">{r.total < -0.005 ? <>The portfolio would need {frac(recovery(-r.total), 0, true)} to get back. If it all happened in one month, a bell curve would expect it once in {every(month / tailProbability(z, 'normal'))}; a fat-tailed curve, once in {every(month / tailProbability(z, 't5'))}.</> : 'This event leaves the portfolio close to where it started, or above.'}</p>
+        </div>
+      </div>
+      <div ref={box} className="mt-8">
+        <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="block" role="group" aria-label={`${p.shockName}: how the result splits across pillars and holdings`} onMouseLeave={() => setOn(null)}>
+          {gross > 0 && flows.map((f) => f.t > 0 && (
+            <g key={f.x.id}>
+              <path d={rib(10, f.e0, x1, f.p0, f.t)} fill={ON_DARK[f.x.id]} opacity={lit(f.x.id) ? 0.5 : 0.1} className="flow" />
+              {f.links.map(({ q, c, h, s }) => <path key={q.id} d={rib(x1 + 8, s, x2, c - h / 2, h)} fill={ON_DARK[f.x.id]} opacity={lit(f.x.id, q.id) ? (q.contribution > 0 ? 0.25 : 0.6) : 0.08} className="flow" />)}
+              <rect x={x1} y={f.p0} width={8} height={Math.max(1.5, f.t)} fill={ON_DARK[f.x.id]} />
+              {!small && <a href={`#/pillars/${f.x.id}`} onMouseEnter={() => setOn(f.x.id)} onFocus={() => setOn(f.x.id)} onBlur={() => setOn(null)} style={{ color: 'inherit' }}><text x={x1 - 10} y={f.p0 + f.t / 2} textAnchor="end" dominantBaseline="middle" className="flow-label" fontWeight={600}>{f.x.name}</text></a>}
+            </g>))}
+          {gross > 0 && <rect x={0} y={H / 2 - (gross * k) / 2} width={10} height={gross * k} fill="#e6bf66" />}
+          {rows.map((q, i) => (
+            <a key={q.id} href={`#/holdings/${q.id}`} onMouseEnter={() => setOn(q.id)} onFocus={() => setOn(q.id)} onBlur={() => setOn(null)} aria-label={`${q.h.name}: price ${frac(q.move, 0, true)}, effect on the portfolio ${frac(q.contribution, 2, true)}`} style={{ opacity: lit(q.h.pillar, q.id) ? 1 : 0.35, color: 'inherit' }}>
+              <rect x={x2} y={right[i] - RH / 2} width={W - x2} height={RH} fill="transparent" />
+              <text x={x2 + 8} y={right[i]} dominantBaseline="central" className="flow-label">{shortName(q.id)}</text>
+              <text x={W} y={right[i]} textAnchor="end" dominantBaseline="central" className="flow-label" fontWeight={600} style={q.contribution > 0 ? { fill: '#6fd3a8' } : undefined}>{frac(q.contribution, 2, true)}</text>
+            </a>))}
+        </svg>
+      </div>
+      <ul className="mt-6 flex flex-wrap justify-center gap-2">
+        {sums.map(({ x, v }) => <li key={x.id}><button type="button" className="chip" aria-pressed={on === x.id} onClick={() => setOn(on === x.id ? null : x.id)}><span aria-hidden className="mr-2 inline-block size-2.5 rounded-full" style={{ background: ON_DARK[x.id] }} />{x.name} {frac(v, 1, true)}</button></li>)}
+      </ul>
+    </div>
+  );
+}
+
+/** The ten events as bars. Each one can be picked. */
+export function SwanBars({ values, active, onPick, href, unit }: { values: number[]; active?: string; onPick?: (id: string) => void; href?: (id: string) => string; unit: string }) {
+  const max = Math.max(...values.map(Math.abs), 1e-9);
+  const pos = values.some((v) => v > 0.0005);
+  return (
+    <ul className="grid gap-0.5" aria-label={unit}>{SCENARIOS.map((s, i) => {
+      const v = values[i], w = (Math.abs(v) / max) * (pos ? 78 : 100);
+      const body = <><span className="truncate">{s.name}</span><span className="relative block h-2.5"><span className="absolute inset-y-0 rounded-[3px] bg-[currentColor]" style={{ width: `max(2px, ${w}%)`, [v > 0 ? 'left' : 'right']: v > 0 ? '78%' : pos ? '22%' : 0, maxWidth: v > 0 ? '22%' : undefined, color: active === s.id ? '#e6bf66' : v > 0 ? '#6fd3a8' : '#6da9e4' }} /></span><span className="text-right font-medium">{pct(v * 100, Math.abs(v) < 0.1 ? 1 : 0, true)}</span></>;
+      const cls = `grid w-full grid-cols-[minmax(0,200px)_minmax(60px,1fr)_54px] items-center gap-3 rounded-[8px] px-2 py-1.5 text-left text-[0.95rem] text-ink no-underline hover:bg-white/8 ${active === s.id ? 'bg-white/10' : ''}`;
+      return <li key={s.id}>{href ? <a href={href(s.id)} className={cls}>{body}</a> : <button type="button" aria-pressed={active === s.id} className={cls} onClick={() => onPick?.(s.id)}>{body}</button>}</li>;
+    })}</ul>
+  );
+}

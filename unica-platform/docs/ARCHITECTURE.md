@@ -16,6 +16,16 @@ React 19, TypeScript, Vite, Tailwind CSS and Recharts. PDF reports use jsPDF. Th
 
 Data flows one way: `data` → `engine` → `pages`. State holds only what a visitor can change (weights, capital, assumption overrides, shock, saved scenarios, price file). Everything else is recalculated from it, so two pages cannot disagree.
 
+## How the site is organised
+
+The overview is one long page that tells the story: 1,000 simulated years, key figures, capital against risk, Black Swans, track record, your own mix. The tools sit behind it in six menu groups. The second bar links the parts of a long page, or the pages of a group.
+
+The Black Swan page is joined to everything else in both directions:
+
+- The event chosen anywhere (overview, Black Swan, stress tests) is one shared value, so the stress tests, scenario lab and PDF report follow it.
+- `#/black-swan/recession` opens an event, and `#/black-swan/tails` opens a part of the page. Every analysis page ends with a band that links to the part that matters for it.
+- `src/engine/swan.ts` holds the calculations: event size, recovery needed, pillar rebalancing, and a Black–Scholes put for the protection panel.
+
 ## Rules for numbers
 
 1. Every major figure carries a kind: actual, historical, estimated, assumed, simulated, hypothetical or not available. Selecting it shows the method and the source.

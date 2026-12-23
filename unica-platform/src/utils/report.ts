@@ -20,7 +20,7 @@ export interface ReportInput {
 }
 
 type RGB = [number, number, number];
-const NAVY: RGB = [23, 48, 90], INK: RGB = [21, 35, 59], MUTED: RGB = [86, 99, 122], LINE: RGB = [205, 211, 221], GOLD: RGB = [198, 163, 90];
+const NAVY: RGB = [0, 50, 95], INK: RGB = [21, 35, 59], MUTED: RGB = [86, 99, 122], LINE: RGB = [205, 211, 221], GOLD: RGB = [198, 163, 90];
 const hex = (h: string): RGB => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)) as RGB;
 /** The built-in PDF fonts lack a few characters the interface uses. */
 const t = (s: string) => s.replace(/−/g, '-').replace(/[₀-₉]/g, (c) => String('₀₁₂₃₄₅₆₇₈₉'.indexOf(c))).replace(/√/g, 'sqrt').replace(/Σ/g, 'sum').replace(/σ/g, 'vol').replace(/[μ]/g, 'mu').replace(/[δλτ]/g, (c) => ({ δ: 'delta', λ: 'lambda', τ: 'tau' })[c]!);
