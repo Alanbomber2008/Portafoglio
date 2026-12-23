@@ -2,6 +2,7 @@ import { useMemo, useSyncExternalStore } from 'react';
 import { covarianceFrom, type PriceTable } from '../analytics/series';
 import { CAPITAL, HOLDINGS, ORIGINAL_WEIGHTS } from '../data/portfolio';
 import { buildModel, IDS, type RiskModel } from '../engine/model';
+import { marketModel, type CovMethod } from '../engine/market';
 import { analyse, sameWeights, type Weights } from '../engine/portfolio';
 import { SCENARIOS, type Shock } from '../engine/stress';
 
@@ -16,10 +17,18 @@ export interface State {
   scenarios: SavedScenario[];
   table: PriceTable | null;
   useImported: boolean;
+  /** Which covariance drives the risk engine: measured on real prices, or calibrated on the report. */
+  basis: 'market' | 'report';
+  cov: CovMethod;
+  /** Cost of each trade, basis points per side, and yearly running cost in percent. Assumptions, not source data. */
+  slippage: number;
+  fee: number;
 }
 
-const KEY = 'unica-platform.v1';
-const initial = (): State => ({ weights: { ...ORIGINAL_WEIGHTS }, capital: CAPITAL, volOverrides: {}, muOverrides: {}, shock: SCENARIOS[0].shock, shockName: SCENARIOS[0].name, scenarios: [], table: null, useImported: false });
+/** The single-file version keeps its own storage and starts on real prices. */
+const single = typeof document !== 'undefined' && document.documentElement.dataset.app === 'giuria';
+const KEY = single ? 'unica-giuria.v2' : 'unica-platform.v1';
+const initial = (): State => ({ weights: { ...ORIGINAL_WEIGHTS }, capital: CAPITAL, volOverrides: {}, muOverrides: {}, shock: SCENARIOS[0].shock, shockName: SCENARIOS[0].name, scenarios: [], table: null, useImported: false, basis: single ? 'market' : 'report', cov: 'mix', slippage: 10, fee: 0 });
 
 const isNum = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
 const weightsOk = (w: unknown): w is Weights => !!w && typeof w === 'object' && IDS.every((id) => isNum((w as Weights)[id]) && (w as Weights)[id] >= 0);
@@ -47,6 +56,8 @@ function load(): State {
       scenarios: Array.isArray(s.scenarios) ? s.scenarios.filter((x) => weightsOk(x?.weights) && isNum(x.capital) && shockOk(x.shock) && typeof x.name === 'string').map((x) => ({ ...x, shockName: shockLabel(String(x.shockName)) })) : [],
       table: s.table && Array.isArray(s.table.dates) && s.table.prices ? s.table : null,
       useImported: !!s.useImported && !!s.table,
+      basis: s.basis === 'report' || s.basis === 'market' ? s.basis : base.basis, cov: s.cov === 'lw' || s.cov === 'sample' || s.cov === 'mix' ? s.cov : base.cov,
+      slippage: isNum(s.slippage) && s.slippage >= 0 && s.slippage <= 500 ? s.slippage : base.slippage, fee: isNum(s.fee) && s.fee >= 0 && s.fee <= 10 ? s.fee : base.fee,
     };
   } catch { return base; }
 }
@@ -72,7 +83,7 @@ export const openScenario = (x: SavedScenario) => setState({ weights: x.weights,
 /** The model, the current portfolio and the original one, recalculated whenever an input changes. */
 export function usePortfolio() {
   const s = useStore();
-  const imported = useMemo(() => (s.useImported && s.table ? covarianceFrom(s.table) : null), [s.useImported, s.table]);
+  const imported = useMemo(() => (s.useImported && s.table ? covarianceFrom(s.table) : s.basis === 'market' ? marketModel(s.cov) : null), [s.useImported, s.table, s.basis, s.cov]);
   const built = useMemo(() => buildModel({ volOverrides: s.volOverrides, muOverrides: s.muOverrides, imported }), [s.volOverrides, s.muOverrides, imported]);
   const model: RiskModel | null = built.model;
   const current = useMemo(() => (model ? analyse(s.weights, model) : null), [s.weights, model]);

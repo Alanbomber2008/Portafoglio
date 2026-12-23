@@ -12,11 +12,14 @@ const single = (): Plugin => ({
     const css = files.filter((f) => f.type === 'asset' && f.fileName.endsWith('.css')).map((f) => String((f as { source: string | Uint8Array }).source)).join('\n');
     const icon = `data:image/svg+xml;base64,${readFileSync('public/favicon.svg').toString('base64')}`;
     const html = readFileSync('giuria.html', 'utf8').replace(/ *<script type="module"[^]*?<\/script>\n/, '').replace('</title>', () => `</title>\n    <link rel="icon" href="${icon}" />\n    <style>${css}</style>`).replace('  </body>', () => `    <script type="module">${js}</script>\n  </body>`);
-    writeFileSync('UNICA.html', html);
+    // A build with test prices can never replace the real page.
+    const out = process.env.MARKET_FILE ? process.env.OUT_FILE : 'UNICA.html';
+    if (!out) throw new Error('Con MARKET_FILE serve anche OUT_FILE.');
+    writeFileSync(out, html);
   },
 });
 
 export default defineConfig(mergeConfig(base as never, {
   plugins: [single()],
-  build: { outDir: 'node_modules/.giuria', copyPublicDir: false, assetsInlineLimit: 1e8, cssCodeSplit: false, modulePreload: false, rolldownOptions: { input: 'giuria.html', output: { codeSplitting: false } } },
+  build: { outDir: process.env.MARKET_FILE ? 'node_modules/.giuria-prova' : 'node_modules/.giuria', copyPublicDir: false, assetsInlineLimit: 1e8, cssCodeSplit: false, modulePreload: false, rolldownOptions: { input: 'giuria.html', output: { codeSplitting: false } } },
 }));

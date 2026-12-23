@@ -109,7 +109,9 @@ export function Lines({ data, series: all, fmt, xFmt, height = 280, label, numer
 }
 
 const yearTicks = (y: number) => { const step = y <= 1 ? 0.25 : y <= 6 ? 1 : y <= 12 ? 2 : 5; return Array.from({ length: Math.floor(y / step + 1e-9) + 1 }, (_, i) => i * step); };
-export function Fan({ r, height = 340 }: { r: McResult; height?: number }) {
+/** What the two simulation charts read, whichever engine produced it. */
+export type McShown = Pick<McResult, 'bands' | 'finals' | 'paths' | 'histogram' | 'invested'> & { input: Pick<McResult['input'], 'capital' | 'years' | 'sims'> };
+export function Fan({ r, height = 340 }: { r: McShown; height?: number }) {
   const data = r.bands.map((b, k) => ({ t: b.t, outer: [b.q[0], b.q[6]], inner: [b.q[2], b.q[4]], med: b.q[3], q: b.q, ...Object.fromEntries(r.paths.slice(0, 14).map((p, i) => ['p' + i, p[k]])) }));
   return (
     <div className="min-w-0">
@@ -131,7 +133,7 @@ export function Fan({ r, height = 340 }: { r: McResult; height?: number }) {
   );
 }
 
-export function Histogram({ r, height = 250 }: { r: McResult; height?: number }) {
+export function Histogram({ r, height = 250 }: { r: McShown; height?: number }) {
   const data = r.histogram.map((b) => ({ name: eurM((b.from + b.to) / 2, 1), share: b.count / r.input.sims, loss: b.to <= r.invested, from: b.from, to: b.to }));
   return (
     <div className="min-w-0">

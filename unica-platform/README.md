@@ -14,13 +14,23 @@ npm test           # engine tests
 npm run build      # type check and production build, into dist/
 npm run preview    # serve the production build locally
 npm run build:giuria   # rebuild UNICA.html, the single-file jury version
+npm run data           # refresh the real prices (needs network)
 ```
 
 ## Jury version
 
-`UNICA.html` is the compact edition: one file, five modules (structure, Black-Litterman, Monte Carlo, stress tests, Black Swan), no server needed. Its source is `src/jury/`; engine, data and charts are shared with the full site. Do not edit `UNICA.html` by hand.
+`UNICA.html` is the compact edition: one file, seven slides, no server or network needed. Its source is `src/jury/`; engine and charts are shared with the full site. Do not edit `UNICA.html` by hand. What changed and why is in [docs/AUDIT.md](docs/AUDIT.md).
 
-The team's Black-Litterman prior is not published. `src/engine/bl.ts` reconstructs the one from which the published views lead back to the published 8.3% and the original weights. Results for a single holding are indicative.
+Keys: `←` `→` or `K` `J` change slide, `P` presents, `M` opens method and data.
+
+## Real prices
+
+```bash
+npm run data           # download, check and write src/data/market.json
+npm run build:giuria   # put them in UNICA.html
+```
+
+Weekly closes adjusted for dividends and splits come from Yahoo Finance; exchange rates from the European Central Bank. Everything is converted to euro. Each run records its as-of date, the ticker used, proxies and any gaps in the file's log. Nothing is filled in: if a series is missing, the command stops and the old file stays. Without `market.json` data the page says so and uses the risk model calibrated on the report. The full site always uses that model.
 
 ## Publish it
 

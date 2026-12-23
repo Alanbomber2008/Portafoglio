@@ -39,3 +39,22 @@ export function cholSolve(l: Mat, b: Vec): Vec {
 
 export const covFrom = (corr: Mat, vols: Vec): Mat => corr.map((r, i) => r.map((c, j) => c * vols[i] * vols[j]));
 export const corrFrom = (cov: Mat): Mat => cov.map((r, i) => r.map((c, j) => c / Math.sqrt(cov[i][i] * cov[j][j])));
+
+/** Eigenvalues of a symmetric matrix, ascending, by cyclic Jacobi rotations. */
+export function eigenvalues(m: Mat): Vec {
+  const a = m.map((r) => r.slice()), n = a.length;
+  const scale = Math.max(...a.map((r, i) => Math.abs(r[i])), 1e-300);
+  for (let sweep = 0; sweep < 60; sweep++) {
+    let off = 0;
+    for (let p = 0; p < n; p++) for (let q = p + 1; q < n; q++) {
+      off = Math.max(off, Math.abs(a[p][q]));
+      if (Math.abs(a[p][q]) < 1e-15 * scale) continue;
+      const th = (a[q][q] - a[p][p]) / (2 * a[p][q]);
+      const t = (th < 0 ? -1 : 1) / (Math.abs(th) + Math.sqrt(th * th + 1)), c = 1 / Math.sqrt(t * t + 1), s = t * c;
+      for (let k = 0; k < n; k++) { const x = a[k][p], y = a[k][q]; a[k][p] = c * x - s * y; a[k][q] = s * x + c * y; }
+      for (let k = 0; k < n; k++) { const x = a[p][k], y = a[q][k]; a[p][k] = c * x - s * y; a[q][k] = s * x + c * y; }
+    }
+    if (off < 1e-13 * scale) break;
+  }
+  return a.map((r, i) => r[i]).sort((x, y) => x - y);
+}

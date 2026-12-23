@@ -33,23 +33,25 @@ export const VIEW_ROWS: Record<string, Vec> = {
 };
 
 /**
- * Gain K and the active rows. Ω is diagonal with ω = (1 − c) ÷ c · pΣpᵀ, so confidence c moves a single view
- * by exactly c of the way from prior to view. τ multiplies both terms and cancels out.
+ * Gain K and the active rows. Ω is diagonal with ω = (1 − c) ÷ c · τ₀pΣpᵀ, where τ₀ is the published 0.05. At
+ * τ = τ₀ confidence c moves a single view exactly c of the way from prior to view; a larger τ trusts the prior
+ * less. Everything is divided by τ₀, so `k` is τ ÷ τ₀.
  */
-function gain(cov: Mat, views: ViewSet) {
+function gain(cov: Mat, views: ViewSet, k = 1) {
   const ids = Object.keys(VIEW_ROWS).filter((id) => views[id]?.on && views[id].confidence > 0);
   const P = ids.map((id) => VIEW_ROWS[id]);
   const SP = P.map((p) => matVec(cov, p));
-  const M = P.map((p, i) => SP.map((s, j) => { const v = dot(p, s); const c = Math.min(views[ids[i]].confidence, 99.9) / 100; return i === j ? v / c : v; }));
+  const M = P.map((p, i) => SP.map((s, j) => { const v = dot(p, s); const c = Math.min(views[ids[i]].confidence, 99.9) / 100; return k * v + (i === j ? (v * (1 - c)) / c : 0); }));
   const L = ids.length ? cholesky(M) : null;
   return { ids, P, SP, L };
 }
 /** Prior + K · (q − P · prior). */
-export function posterior(cov: Mat, prior: Vec, views: ViewSet): Vec {
-  const { ids, P, SP, L } = gain(cov, views);
+export function posterior(cov: Mat, prior: Vec, views: ViewSet, tau: number = PUBLISHED.tau): Vec {
+  const k = tau / PUBLISHED.tau;
+  const { ids, P, SP, L } = gain(cov, views, k);
   if (!L) return prior;
   const x = cholSolve(L, ids.map((id, i) => views[id].q / 100 - dot(P[i], prior)));
-  return prior.map((m, a) => m + SP.reduce((s, r, i) => s + r[a] * x[i], 0));
+  return prior.map((m, a) => m + k * SP.reduce((s, r, i) => s + r[a] * x[i], 0));
 }
 
 /**
@@ -71,3 +73,12 @@ export function impliedAversion(m: RiskModel): number {
   const variance = dot(ORIGINAL_VEC, matVec(m.cov, ORIGINAL_VEC));
   return (PUBLISHED.expectedReturn / 100 - PUBLISHED.riskFree / 100) / variance;
 }
+
+/** Diagonal of Ω for the active views, annual variance: what the confidence sliders mean. */
+export const omega = (cov: Mat, views: ViewSet): Record<string, number> => Object.fromEntries(Object.keys(VIEW_ROWS).filter((id) => views[id]?.on && views[id].confidence > 0).map((id) => { const c = Math.min(views[id].confidence, 99.9) / 100, p = VIEW_ROWS[id]; return [id, ((1 - c) / c) * PUBLISHED.tau * dot(p, matVec(cov, p))]; }));
+
+/** Equilibrium returns Π = rf + δΣw for a reference portfolio. */
+export const equilibrium = (cov: Mat, w: Vec, delta: number): Vec => matVec(cov, w).map((x) => PUBLISHED.riskFree / 100 + delta * x);
+
+/** Annual volatility of the difference between two portfolios. */
+export const trackingError = (cov: Mat, a: Vec, b: Vec) => { const d = minus(a, b); return Math.sqrt(Math.max(0, dot(d, matVec(cov, d)))); };

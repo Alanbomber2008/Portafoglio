@@ -43,3 +43,16 @@ The source publishes portfolio results, not the data behind them. The platform r
 - **Stress shocks** are illustrative assumptions made for this platform. Only the dollar scenario can be checked against the report, and it matches (−3.2%).
 
 Any of these can be replaced by the visitor, or by a price file: covariance is then half Ledoit–Wolf and half EWMA (λ 0.97), as in the deck. Past average returns are never used as expected returns.
+
+## Real-price engine (jury version)
+
+| File | Job |
+|---|---|
+| `scripts/instruments.mjs` | Tickers, expected names and declared proxies |
+| `scripts/ingest.mjs`, `ingest-lib.mjs` | Download, checks, conversion to euro, log |
+| `src/engine/market.ts` | Returns, covariance (sample, Ledoit-Wolf, half Ledoit-Wolf and half EWMA), positive-definite check, historical runs, crises |
+| `src/engine/bl.ts` | Prior, views, Ω, posterior, tracking error |
+| `src/simulations/multivariate.ts` | Monte Carlo on all 24 instruments: Cholesky with normal or Student-t, or block bootstrap |
+
+Expected returns never come from past prices: they are the ones implied by the report's 8.3%. Prices only drive risk, history, crises and the bootstrap.
+To try the page with test prices, set `MARKET_FILE` and `OUT_FILE`; such a build cannot write `UNICA.html`.

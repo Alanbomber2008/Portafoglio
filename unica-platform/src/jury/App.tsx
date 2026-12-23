@@ -1,81 +1,99 @@
-import { Activity, Component, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Activity, Component, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { DenseMode, Notice } from '../components/ui';
-import { HOLDINGS } from '../data/portfolio';
+import { MARKET } from '../data/market';
 import { isReconciled, normalise, totalWeight } from '../engine/portfolio';
-import { runStress } from '../engine/stress';
-import { eurM, frac, num } from '../utils/format';
-import { useRoute } from '../utils/router';
-import { resetPortfolio, setState, storageFailed, usePortfolio, type Portfolio } from '../utils/store';
+import { day, num } from '../utils/format';
+import { resetPortfolio, setState, storageFailed, usePortfolio } from '../utils/store';
 import { BlackLitterman } from './BlackLitterman';
 import { BlackSwan } from './BlackSwan';
-import { Kpi, Kpis, signed, Tabs } from './kit';
+import { Presenting } from './kit';
+import { Matrice } from './Matrice';
+import { Method } from './Method';
 import { MonteCarlo } from './MonteCarlo';
-import { MODULES, parse, type ModuleId } from './routes';
+import { Rischio } from './Rischio';
+import { href, parse, SLIDES, step, usePlace, type SlideId } from './routes';
 import { Stress } from './Stress';
 import { Struttura } from './Struttura';
 
-export interface ModuleProps { tab: string; arg?: string }
-const VIEW: Record<ModuleId, (p: ModuleProps) => ReactNode> = { struttura: Struttura, 'black-litterman': BlackLitterman, 'monte-carlo': MonteCarlo, stress: Stress, 'black-swan': BlackSwan };
+const VIEW: Record<SlideId, (p: { sub: string }) => ReactNode> = { struttura: Struttura, rischio: Rischio, matrice: Matrice, bl: BlackLitterman, mc: MonteCarlo, stress: Stress, swan: BlackSwan };
 
 class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() { return { failed: true }; }
-  render() { return this.state.failed ? <Notice tone="error">Questo modulo si è bloccato. <button type="button" className="btn ml-2" onClick={() => location.reload()}>Ricarica</button></Notice> : this.props.children; }
-}
-
-/** The portfolio in one line, on every module, always against the original. */
-function Strip({ p }: { p: Portfolio }) {
-  const a = p.current, o = p.original;
-  const d = (x: number, y: number, up: boolean, f = (n: number) => `${num(n * 100, 1)} p.p.`) => {
-    const zero = !/[1-9]/.test(f(x - y));
-    return <span className={zero ? 'text-muted' : x > y === up ? 'text-gain' : 'text-loss'}>{zero ? 'come l’originale' : signed(x - y, f(x - y))}</span>;
-  };
-  const hit = runStress(p.weights, p.shock).total, hit0 = o ? runStress(Object.fromEntries(HOLDINGS.map((h) => [h.id, h.weight])), p.shock).total : hit;
-  return (
-    <Kpis>
-      <Kpi label="Capitale" value={eurM(p.capital, 1)} sub={<span className="text-muted">{HOLDINGS.filter((h) => p.weights[h.id] > 0).length} strumenti</span>} />
-      <Kpi label="Rendimento atteso" value={a ? frac(a.ret) : '–'} sub={a && o && d(a.ret, o.ret, true)} hint="Stimato, a 12 mesi" />
-      <Kpi label="Volatilità" value={a ? frac(a.risk.vol) : '–'} sub={a && o && d(a.risk.vol, o.risk.vol, false)} hint="Stimata, annualizzata" />
-      <Kpi label="Indice di Sharpe" value={a ? num(a.sharpe) : '–'} sub={a && o && d(a.sharpe, o.sharpe, true, (n) => num(n))} hint="Atteso, tasso privo di rischio 2,5%" />
-      <Kpi label="VaR 95%, 1 anno" value={a ? frac(-a.var95) : '–'} sub={a && o && d(-a.var95, -o.var95, true)} hint="Student-t, 5 gdl" />
-      <Kpi label="CVaR 95%, 1 anno" value={a ? frac(-a.cvar95) : '–'} sub={a && o && d(-a.cvar95, -o.cvar95, true)} hint="Perdita media oltre il VaR" />
-      <Kpi label={p.shockName} value={frac(hit, 1, true)} tone={hit < 0 ? 'text-loss' : ''} sub={d(hit, hit0, true)} hint="Risultato dello scenario di stress scelto" />
-    </Kpis>
-  );
+  render() { return this.state.failed ? <Notice tone="error">Questa slide si è bloccata. <button type="button" className="btn ml-2" onClick={() => location.reload()}>Ricarica</button></Notice> : this.props.children; }
 }
 
 export function App() {
-  const { mod, tab, arg } = parse(useRoute());
+  const at = usePlace();
   const p = usePortfolio();
-  const [seen, setSeen] = useState<Record<string, ModuleProps>>({});
-  const now = { ...seen, [mod.id]: { tab, arg } };
-  useEffect(() => { setSeen((s) => (s[mod.id]?.tab === tab && s[mod.id]?.arg === arg ? s : { ...s, [mod.id]: { tab, arg } })); }, [mod.id, tab, arg]);
-  useEffect(() => { document.title = `${mod.title} – UNICA`; window.scrollTo(0, 0); }, [mod.id, mod.title, tab]);
+  const [method, setMethod] = useState(false);
+  const [subs, setSubs] = useState<Partial<Record<SlideId, string>>>({ [at.id]: at.sub });
+  if (subs[at.id] !== at.sub) setSubs({ ...subs, [at.id]: at.sub });
+  const n = SLIDES.findIndex((s) => s.id === at.id);
+  const go = useCallback((id: SlideId, show: boolean) => { location.hash = href(id, show); }, []);
+  const first = useRef(true);
+
+  useEffect(() => {
+    document.title = `${SLIDES[n].title} – UNICA`;
+    window.scrollTo(0, 0);
+    // Tells screen readers which slide opened, without stealing focus on the first load.
+    if (first.current) first.current = false; else document.getElementById(`t-${at.id}`)?.focus({ preventScroll: true });
+  }, [at.id, n]);
+  useEffect(() => { document.documentElement.classList.toggle('presenting', at.show); }, [at.show]);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      if (e.ctrlKey || e.metaKey || e.altKey || method || t.closest('input:not([type=range]):not([type=checkbox]):not([type=radio]), select, textarea')) return;
+      const k = e.key.toLowerCase();
+      // Read from the address, not from the last render: fast presses must all count.
+      const { id, show } = parse(location.hash);
+      // Arrows still move a focused slider or chart; J and K always change slide.
+      const arrows = !t.closest('input, [role=application]');
+      if (k === 'j' || (arrows && k === 'arrowright')) go(step(id, 1), show);
+      else if (k === 'k' || (arrows && k === 'arrowleft')) go(step(id, -1), show);
+      else if (k === 'p') go(id, !show);
+      else if (k === 'm') setMethod(true);
+      else if (k === 'escape' && show) go(id, false);
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [go, method]);
+
   const total = totalWeight(p.weights);
-  const nav = useRef<HTMLElement>(null);
-  useEffect(() => { const n = nav.current, a = n?.querySelector<HTMLElement>('[aria-current]'); if (n && a) n.scrollLeft = a.offsetLeft - (n.clientWidth - a.offsetWidth) / 2; }, [mod.id]);
+  const real = p.basis === 'market' && !!MARKET && !!p.imported;
   return (
-    <DenseMode>
+    <DenseMode><Presenting value={at.show}>
       <header className="bar">
-        <div className="wrap flex flex-wrap items-center gap-x-4">
-          <strong className="font-serif text-[1.15rem] font-medium">UNICA</strong>
-          <nav ref={nav} aria-label="Moduli" className="mods noscroll">{MODULES.map((m) => <a key={m.id} href={`#/${m.id}`} aria-current={m.id === mod.id ? 'page' : undefined}>{m.short}</a>)}</nav>
-          <div className="state"><span role="status">{p.asPublished ? 'Portafoglio originale' : 'Portafoglio modificato'}</span><button type="button" className="btn" disabled={p.asPublished} onClick={() => { resetPortfolio(); setState({ useImported: false }); }}>Torna all’originale</button></div>
+        <div className="wrap bar-row">
+          <strong className="brand">UNICA</strong>
+          <nav aria-label="Slide" className="mods">{SLIDES.map((s) => <a key={s.id} href={href(s.id, at.show)} aria-current={s.id === at.id ? 'page' : undefined}>{s.short}</a>)}</nav>
+          <div className="jump">
+            <button type="button" className="btn step" aria-label="Slide precedente" disabled={n === 0} onClick={() => go(step(at.id, -1), at.show)}>‹</button>
+            <select className="pick-slide" aria-label="Vai alla slide" value={at.id} onChange={(e) => go(e.target.value as SlideId, at.show)}>{SLIDES.map((s, i) => <option key={s.id} value={s.id}>{i + 1}/{SLIDES.length} {s.short}</option>)}</select>
+            <span className="count">{n + 1}/{SLIDES.length}</span>
+            <button type="button" className="btn step" aria-label="Slide successiva" disabled={n === SLIDES.length - 1} onClick={() => go(step(at.id, 1), at.show)}>›</button>
+          </div>
+          <div className="tools">
+            {(p.modified || p.edited) && <button type="button" className="btn" onClick={resetPortfolio}>Torna all’originale</button>}
+            <button type="button" className="btn data" onClick={() => setMethod(true)}>{real ? <>Dati <span>al {day(MARKET!.asOf)}</span></> : <>Dati <span>del report</span></>}</button>
+            <button type="button" className="btn mode" aria-pressed={at.show} title="Tasto P" onClick={() => go(at.id, !at.show)}>{at.show ? 'Esplora' : 'Presenta'}</button>
+          </div>
         </div>
+        <div className="progress" role="progressbar" aria-label="Avanzamento" aria-valuemin={1} aria-valuemax={SLIDES.length} aria-valuenow={n + 1}><i style={{ transform: `scaleX(${(n + 1) / SLIDES.length})` }} /></div>
       </header>
       <main className="wrap">
-        <h1 className="sr-only">{mod.title}</h1>
-        <Strip p={p} />
-        {!isReconciled(p.weights) && <div className="mb-2"><Notice tone="error">I pesi sommano a {num(total)}%: rendimento e rischio tornano visibili a 100%. <button type="button" className="btn ml-2" disabled={!(total > 0)} onClick={() => { const n = normalise(p.weights); if (n) setState({ weights: n }); }}>Riporta tutto a 100%</button></Notice></div>}
+        {!isReconciled(p.weights) && <div className="mb-2"><Notice tone="error">I pesi sommano a {num(total)}%: i calcoli tornano a 100%. <button type="button" className="btn ml-2" disabled={!(total > 0)} onClick={() => { const w = normalise(p.weights); if (w) setState({ weights: w }); }}>Riporta a 100%</button></Notice></div>}
         {p.modelError && <div className="mb-2"><Notice tone="error">{p.modelError}</Notice></div>}
         {storageFailed() && <div className="mb-2"><Notice tone="warn">Questo browser non salva i dati: le modifiche si perdono alla chiusura.</Notice></div>}
-        {MODULES.filter((m) => now[m.id]).map((m) => {
-          const V = VIEW[m.id], s = now[m.id];
-          // Hidden modules keep their controls as you left them, without recalculating.
-          return <Activity key={m.id} mode={m.id === mod.id ? 'visible' : 'hidden'}><Boundary>{m.tabs.length > 0 && <Tabs base={m.id} at={s.tab} items={m.tabs} />}<V {...s} /></Boundary></Activity>;
+        {SLIDES.filter((s) => s.id in subs).map((s) => {
+          const V = VIEW[s.id];
+          // Visited slides keep their controls as you left them, without recalculating.
+          return <Activity key={s.id} mode={s.id === at.id ? 'visible' : 'hidden'}><Boundary><V sub={subs[s.id] ?? ''} /></Boundary></Activity>;
         })}
       </main>
-      <footer className="wrap pt-2 pb-5 text-muted">Progetto didattico, non consulenza finanziaria. Stime e ipotesi sono indicate su ogni riquadro.</footer>
-    </DenseMode>
+      <Method open={method} close={() => setMethod(false)} p={p} />
+    </Presenting></DenseMode>
   );
 }

@@ -70,7 +70,7 @@ export function impliedReturns(cov: Mat): Vec {
 export interface ModelInputs {
   volOverrides: Record<string, number>;
   muOverrides: Record<string, number>;
-  imported?: { cov: Mat; corr: Mat; vols: Vec } | null;
+  imported?: { cov: Mat; corr: Mat; vols: Vec; label?: string } | null;
 }
 
 /** Builds the model in use, or returns the reason it cannot be used. */
@@ -94,7 +94,7 @@ export function buildModel(inp: ModelInputs): { model: RiskModel; error: null } 
       vols, corr, cov, mu, userVol, userMu,
       basis: inp.imported ? 'imported' : 'calibrated',
       kind: edited ? 'assumed' : 'estimated',
-      label: (inp.imported ? 'Il tuo file di prezzi' : 'Calibrato sul report') + (edited ? ', con le tue modifiche' : ''),
+      label: (inp.imported ? inp.imported.label ?? 'Il tuo file di prezzi' : 'Calibrato sul report') + (edited ? ', con le tue modifiche' : ''),
     },
   };
 }

@@ -1,0 +1,164 @@
+import { ewma, ledoitWolf, mean, stdev, toReturns } from '../analytics/series';
+import { MARKET, type Market } from '../data/market';
+import { quantile } from '../simulations/montecarlo';
+import { cholesky, corrFrom, eigenvalues, type Mat, type Vec } from './linalg';
+import { IDS } from './model';
+
+export const WEEKS = 52;
+export type CovMethod = 'mix' | 'lw' | 'sample';
+export const COV_NAME: Record<CovMethod, string> = { mix: '½ Ledoit-Wolf + ½ EWMA (0,97)', lw: 'Ledoit-Wolf', sample: 'Campionaria' };
+
+export const logReturns = (p: Vec): Vec => p.slice(1).map((x, i) => Math.log(x / p[i]));
+
+/** Weeks in which every listed series has a price, from the first such week on. Weeks with a gap are left out. */
+export function completeWeeks(m: Market, ids: string[]): number[] {
+  if (ids.some((id) => !m.series[id])) return [];
+  return m.dates.flatMap((_, k) => (ids.every((id) => m.series[id][k] !== null) ? [k] : []));
+}
+
+export interface Panel { dates: string[]; /** One row per holding, simple weekly returns. */ rets: Mat; bench: Vec | null }
+/** Aligned returns of the 24 holdings (and the benchmark when it is there). */
+export function panel(m: Market | null): Panel | null {
+  if (!m) return null;
+  const withBench = !!m.series.benchmark;
+  const ks = completeWeeks(m, withBench ? [...IDS, 'benchmark'] : IDS);
+  if (ks.length < 60) return null;
+  const pick = (id: string) => toReturns(ks.map((k) => m.series[id][k] as number));
+  return { dates: ks.map((k) => m.dates[k]), rets: IDS.map(pick), bench: withBench ? pick('benchmark') : null };
+}
+export const PANEL = panel(MARKET);
+
+export function sampleCov(rets: Mat): Mat {
+  const x = rets.map((r) => { const m = mean(r); return r.map((v) => v - m); }), n = x[0].length - 1;
+  return x.map((a) => x.map((b) => a.reduce((s, v, k) => s + v * b[k], 0) / n));
+}
+
+/** Adds the smallest ridge that makes the matrix positive definite. Zero when it already is. */
+export function ensurePD(cov: Mat): { cov: Mat; ridge: number } {
+  if (cholesky(cov)) return { cov, ridge: 0 };
+  const scale = cov.reduce((s, r, i) => s + r[i], 0) / cov.length;
+  for (let e = 1e-10; e < 1; e *= 10) { const c = cov.map((r, i) => r.map((v, j) => v + (i === j ? e * scale : 0))); if (cholesky(c)) return { cov: c, ridge: e * scale }; }
+  throw new Error('La covarianza non si può regolarizzare.');
+}
+
+/** Annualised covariance of weekly returns. */
+/**
+ * Ledoit-Wolf on standardised returns: it corrects the correlations and keeps each observed volatility.
+ * On raw returns the target is the average variance, which would make a 1-3 year bond look two to three times as volatile as it is.
+ */
+export function shrinkCorrelation(rets: Mat): { cov: Mat; shrinkage: number } {
+  const s = sampleCov(rets).map((r, i) => Math.sqrt(r[i]));
+  const { cov, shrinkage } = ledoitWolf(rets.map((r, i) => r.map((x) => x / s[i])));
+  const d = cov.map((r, i) => Math.sqrt(r[i]));
+  return { shrinkage, cov: cov.map((r, i) => r.map((v, j) => (v / (d[i] * d[j])) * s[i] * s[j])) };
+}
+
+export function estimate(rets: Mat, method: CovMethod) {
+  const lw = method === 'sample' ? null : shrinkCorrelation(rets);
+  const e = method === 'mix' ? ewma(rets) : null;
+  const weekly = !lw ? sampleCov(rets) : !e ? lw.cov : lw.cov.map((r, i) => r.map((v, j) => (v + e[i][j]) / 2));
+  const { cov, ridge } = ensurePD(weekly.map((r, i) => r.map((_, j) => ((weekly[i][j] + weekly[j][i]) / 2) * WEEKS)));
+  // Conditioning is judged on the correlations: on the covariance it mostly reflects that bonds move less than shares.
+  const corr = corrFrom(cov), ev = eigenvalues(corr);
+  return { cov, corr, vols: cov.map((r, i) => Math.sqrt(r[i])), ridge, shrinkage: lw?.shrinkage ?? 0, minEigen: ev[0], condition: ev[ev.length - 1] / ev[0] };
+}
+const cache = new Map<CovMethod, ReturnType<typeof estimate> & { label: string }>();
+/** The measured risk model, or null when real prices are missing: callers then use the report's calibration. */
+export function marketModel(method: CovMethod) {
+  if (!PANEL) return null;
+  if (!cache.has(method)) cache.set(method, { ...estimate(PANEL.rets, method), label: `Prezzi reali, ${COV_NAME[method]}` });
+  return cache.get(method)!;
+}
+
+export type Rebalance = 'weekly' | 'quarterly' | 'never';
+/** Value of 1 invested at `w`, week by week, net of trading cost (fraction of each euro traded). */
+export function backtest(rets: Mat, w: Vec, rebalance: Rebalance, cost = 0): Vec {
+  const n = rets[0]?.length ?? 0, h = w.slice(), path = [1];
+  let v = 1;
+  for (let k = 0; k < n; k++) {
+    v = 0;
+    for (let i = 0; i < h.length; i++) { h[i] *= 1 + rets[i][k]; v += h[i]; }
+    if (rebalance === 'weekly' || (rebalance === 'quarterly' && (k + 1) % 13 === 0)) {
+      const traded = h.reduce((s, x, i) => s + Math.abs(x - w[i] * v), 0);
+      v -= traded * cost;
+      for (let i = 0; i < h.length; i++) h[i] = w[i] * v;
+    }
+    path.push(v);
+  }
+  return path;
+}
+
+/** Shape of observed returns against a bell curve. */
+export function shape(x: Vec) {
+  const m = mean(x), s = stdev(x), n = x.length;
+  const at = (k: number) => x.reduce((t, v) => t + ((v - m) / s) ** k, 0) / n;
+  const skew = at(3), excess = at(4) - 3;
+  /** Degrees of freedom of the Student-t with this kurtosis, kept between 3 and 30. */
+  return { mean: m, sd: s, skew, excess, nu: excess > 0 ? Math.min(30, Math.max(3, Math.round(4 + 6 / excess))) : 30, worst: Math.min(...x), beyond: (z: number) => x.filter((v) => (v - m) / s <= -z).length };
+}
+
+/** Real crises. Only the search window is chosen by hand: start and end are the benchmark's own peak and trough. */
+export const CRISES = [
+  { id: 'covid', name: 'Crollo COVID', from: '2020-01-31', to: '2020-05-29' },
+  { id: 'rates', name: 'Inflazione e tassi', from: '2021-12-31', to: '2022-12-30' },
+  { id: 'banks', name: 'Crisi delle banche', from: '2023-01-27', to: '2023-05-26' },
+  { id: 'tariffs', name: 'Dazi USA', from: '2025-01-31', to: '2025-06-27' },
+  { id: 'aicorr', name: 'Correzione dell’AI', from: '2026-10-02', to: '2026-12-18' },
+] as const;
+
+export interface Replay {
+  start: string; end: string; until: string; weeksAfter: number;
+  /** Holdings not listed yet, and the weight they carried. */
+  absent: string[]; absentWeight: number;
+  /** Price change per holding from peak to trough; null when not listed. */
+  moves: (number | null)[];
+  bench: number;
+  loss: number;
+  /** Result from the peak to the end of the follow-up, leaving the mix alone or rebalancing at the trough. */
+  hold: number; rebalanced: number;
+  traded: number;
+  path: { date: string; hold: number; rebalanced: number; bench: number }[];
+}
+/** Runs today's weights through a real episode, then follows `after` weeks with and without rebalancing at the low. */
+export function replay(m: Market, range: { from: string; to: string }, w: Vec, cost = 0, after = 26): Replay | null {
+  const b = m.series.benchmark;
+  if (!b) return null;
+  const ks = m.dates.flatMap((d, k) => (d >= range.from && d <= range.to && b[k] !== null ? [k] : []));
+  if (ks.length < 3) return null;
+  let peak = ks[0], a = ks[0], z = ks[0], worst = 0;
+  for (const k of ks) { if (b[k]! > b[peak]!) peak = k; const d = b[k]! / b[peak]! - 1; if (d < worst) { worst = d; a = peak; z = k; } }
+  if (!(worst < 0)) return null;
+  const stop = Math.min(m.dates.length - 1, z + after);
+  const ok = IDS.map((id) => !!m.series[id] && m.series[id][a] !== null && m.series[id][z] !== null);
+  const kept = w.reduce((s, x, i) => s + (ok[i] ? x : 0), 0);
+  if (!(kept > 0)) return null;
+  // Missing instruments are left out and the rest scaled up: their return is unknown, not zero.
+  const v0 = w.map((x, i) => (ok[i] ? x / kept : 0));
+  // A week with no trade keeps the last observed value of that holding.
+  const last = IDS.map((id, i) => (ok[i] ? m.series[id][a]! : 1)), base = last.slice();
+  const path: Replay['path'] = [];
+  let units: Vec | null = null, traded = 0, hold = 1, reb = 1;
+  for (let k = a; k <= stop; k++) {
+    IDS.forEach((id, i) => { const p = m.series[id]?.[k]; if (ok[i] && p) last[i] = p; });
+    const val = v0.map((x, i) => (x * last[i]) / base[i]);
+    hold = val.reduce((s, x) => s + x, 0);
+    reb = units ? units.reduce((s, u, i) => s + u * last[i], 0) : hold;
+    path.push({ date: m.dates[k], hold, rebalanced: reb, bench: (b[k] ?? b[a]!) / b[a]! });
+    if (k === z) { traded = val.reduce((s, x, i) => s + Math.abs(x - v0[i] * hold), 0) / hold; const net = hold * (1 - traded * cost); units = v0.map((x, i) => (x * net) / last[i]); }
+  }
+  return { start: m.dates[a], end: m.dates[z], until: m.dates[stop], weeksAfter: stop - z, absent: IDS.filter((_, i) => !ok[i] && w[i] > 0), absentWeight: 1 - kept / w.reduce((s, x) => s + x, 0), moves: IDS.map((id, i) => (ok[i] ? m.series[id][z]! / m.series[id][a]! - 1 : null)), bench: worst, loss: path[z - a].hold - 1, hold: hold - 1, rebalanced: reb - 1, traded, path };
+}
+
+/** The same before/after comparison for an invented shock: prices fall by `moves`, then regain `back` of the loss. */
+export function rebound(w: Vec, moves: Vec, back: number, cost = 0) {
+  const after = w.map((x, i) => x * (1 + moves[i])), v = after.reduce((s, x) => s + x, 0);
+  const traded = v > 0 ? after.reduce((s, x, i) => s + Math.abs(x - w[i] * v), 0) / v : 0;
+  const up = moves.map((m) => (m > -1 ? (1 + m * (1 - back)) / (1 + m) : 1));
+  return { loss: v - 1, traded, drift: after.map((x) => (v > 0 ? x / v : 0)), hold: after.reduce((s, x, i) => s + x * up[i], 0) - 1, rebalanced: v * (1 - traded * cost) * w.reduce((s, x, i) => s + x * up[i], 0) - 1 };
+}
+
+/** Correlation over a trailing window. */
+export function rollingCorrelation(a: Vec, b: Vec, n = WEEKS): Vec {
+  return a.slice(n - 1).map((_, k) => { const x = a.slice(k, k + n), y = b.slice(k, k + n), mx = mean(x), my = mean(y); return x.reduce((s, v, i) => s + (v - mx) * (y[i] - my), 0) / ((n - 1) * stdev(x) * stdev(y)); });
+}
+export const tailLoss = (x: Vec, q: number) => { const s = [...x].sort((a, b) => a - b), v = quantile(s, q); const t = s.filter((r) => r <= v); return { var: -v, cvar: -mean(t) }; };
