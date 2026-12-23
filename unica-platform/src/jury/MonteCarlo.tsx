@@ -20,15 +20,15 @@ export function MonteCarlo() {
   const set = (k: keyof typeof f) => (x: number) => setF((s) => ({ ...s, [k]: x }));
   const input = useMemo<MvInput | null>(() => a && m && { capital: p.capital, w: a.w, mu: m.mu, cov: m.cov, rets: method === 'bootstrap' ? PANEL?.rets ?? null : null, method, ...f, recentre, rebalance: reb, cost: p.slippage / 1e4, fee: p.fee / 100 }, [a, m, p.capital, p.slippage, p.fee, method, f, recentre, reb]);
   const problem = input ? validateMv(input) : 'I pesi devono sommare a 100%.';
-  const { busy, result, error, run } = useTask<MvResult>();
-  // Which input the shown result belongs to. Compared by reference: any change makes a new input.
-  const [ran, setRan] = useState<MvInput | null>(null);
+  const { result, error, done, run } = useTask<MvResult>();
+  // Compared by reference: any change makes a new input.
+  const fresh = done?.kind === 'mv' && done.input === input;
   useEffect(() => {
-    if (!input || problem || ran === input) return;
-    const t = setTimeout(() => { setRan(input); run({ kind: 'mv', input }); }, 180);
+    if (!input || problem || fresh) return;
+    const t = setTimeout(() => run({ kind: 'mv', input }), 180);
     return () => clearTimeout(t);
-  }, [input, problem, ran, run]);
-  const fresh = ran === input && !busy, r = result;
+  }, [input, problem, fresh, run]);
+  const r = result;
   const rel = (x: number) => frac((x - r!.invested) / r!.paidIn, 1, true), note = (s: string) => <span className="text-muted">{s}</span>;
   const save = () => r && download(`unica-monte-carlo-${stamp()}.csv`, csv([['anni', ...PCTS.map((q) => `p${q}`)], ...r.bands.map((b) => [+b.t.toFixed(3), ...b.q.map((x) => Math.round(x))])]), 'text/csv');
   return (

@@ -1,22 +1,42 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Task } from '../simulations/tasks.worker';
+import { perform, type Reply, type Task } from '../simulations/perform';
 import TaskWorker from '../simulations/tasks.worker?worker&inline';
 
-/** Runs one long calculation off the main thread. Starting another cancels the one in progress. */
+/** Some previews and in-app browsers forbid workers. Found out once, then remembered. */
+let background = true;
+const PATIENCE = 1500;
+
+/**
+ * Runs one long calculation, in the background where the browser allows it and in the page where it does not.
+ * Starting another cancels the one in progress. `done` is the task that the result or error belongs to.
+ */
 export function useTask<R>() {
-  const worker = useRef<Worker | null>(null);
-  const [st, set] = useState<{ busy: boolean; result: R | null; error: string | null }>({ busy: false, result: null, error: null });
-  const stop = useCallback(() => { worker.current?.terminate(); worker.current = null; }, []);
+  const cancel = useRef<() => void>(() => {});
+  const [st, set] = useState<{ busy: boolean; result: R | null; error: string | null; done: Task | null }>({ busy: false, result: null, error: null, done: null });
+  // Also runs when a slide is hidden: the interrupted task must not stay "in progress".
+  const stop = useCallback(() => { cancel.current(); cancel.current = () => {}; set((s) => (s.busy ? { ...s, busy: false } : s)); }, []);
   useEffect(() => stop, [stop]);
   const run = useCallback((task: Task) => {
     stop();
     set((s) => ({ ...s, busy: true, error: null }));
-    const w = new TaskWorker();
-    worker.current = w;
-    w.onmessage = (e) => { set(e.data.ok ? { busy: false, result: e.data.result, error: null } : { busy: false, result: null, error: e.data.error }); stop(); };
-    w.onerror = () => { set({ busy: false, result: null, error: 'Il calcolo non si è avviato in questo browser.' }); stop(); };
-    w.postMessage(task);
+    const finish = (r: Reply) => { stop(); set({ busy: false, result: r.ok ? (r.result as R) : null, error: r.ok ? null : r.error, done: task }); };
+    const here = () => {
+      cancel.current();
+      // A short pause lets the page show that it is working.
+      const t = setTimeout(() => finish(perform(task)), 30);
+      cancel.current = () => clearTimeout(t);
+    };
+    if (!background) return here();
+    const give = () => { background = false; here(); };
+    try {
+      const w = new TaskWorker();
+      const t = setTimeout(give, PATIENCE);
+      cancel.current = () => { clearTimeout(t); w.onmessage = w.onerror = null; w.terminate(); };
+      w.onmessage = (e: MessageEvent<'ready' | Reply>) => { clearTimeout(t); if (e.data !== 'ready') finish(e.data); };
+      w.onerror = (e) => { e.preventDefault?.(); give(); };
+      w.postMessage(task);
+    } catch { give(); }
   }, [stop]);
-  const clear = useCallback(() => { stop(); set({ busy: false, result: null, error: null }); }, [stop]);
+  const clear = useCallback(() => { stop(); set({ busy: false, result: null, error: null, done: null }); }, [stop]);
   return { ...st, run, clear };
 }

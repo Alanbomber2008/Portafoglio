@@ -39,6 +39,17 @@ export function App() {
     // Tells screen readers which slide opened, without stealing focus on the first load.
     if (first.current) first.current = false; else document.getElementById(`t-${at.id}`)?.focus({ preventScroll: true });
   }, [at.id, n]);
+  // Inside an embedded preview a plain "#slide" link can leave the page, so links only change the address here.
+  useEffect(() => {
+    const click = (e: MouseEvent) => {
+      const a = (e.target as Element).closest?.('a[href^="#"]');
+      if (!a || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      location.hash = a.getAttribute('href')!;
+    };
+    document.addEventListener('click', click);
+    return () => document.removeEventListener('click', click);
+  }, []);
   useEffect(() => { document.documentElement.classList.toggle('presenting', at.show); }, [at.show]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
