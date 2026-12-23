@@ -1,24 +1,24 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo } from 'react';
 import { Fan, Histogram } from '../charts/charts';
 import { Notice, NumField, Scroll, Seg } from '../components/ui';
 import { PUBLISHED_MC } from '../data/portfolio';
-import { PANEL } from '../engine/market';
 import { PCTS } from '../simulations/montecarlo';
-import { validateMv, type McMethod, type MvInput, type MvResult } from '../simulations/multivariate';
+import { validateMv, type McMethod, type MvResult } from '../simulations/multivariate';
 import { csv, download, eurM, frac, it, num, pct, stamp } from '../utils/format';
 import { usePortfolio } from '../utils/store';
 import { useTask } from '../utils/useTask';
-import { Card, Frame, Kpi, Kpis, Slide, useHeight } from './kit';
+import { Card, Keep, Frame, Kpi, Kpis, Slide, useHeight } from './kit';
+import { mcInput, useControl } from './shared';
 
 const METHODS: { id: McMethod; label: string }[] = [{ id: 't', label: 'Student-t' }, { id: 'normal', label: 'Normale' }, { id: 'bootstrap', label: 'Bootstrap' }];
 export function MonteCarlo() {
   const p = usePortfolio(), a = p.current, m = p.model, tall = useHeight(400);
-  const [method, setMethod] = useState<McMethod>('t');
-  const [f, setF] = useState({ years: 3, sims: 5000, monthly: 0, df: 5, block: 8, seed: 42 });
-  const [recentre, setRecentre] = useState(true);
-  const [reb, setReb] = useState<'quarterly' | 'never'>('quarterly');
+  const [method, setMethod] = useControl('mcMethod');
+  const [f, setF] = useControl('mc');
+  const [recentre, setRecentre] = useControl('recentre');
+  const [reb, setReb] = useControl('mcReb');
   const set = (k: keyof typeof f) => (x: number) => setF((s) => ({ ...s, [k]: x }));
-  const input = useMemo<MvInput | null>(() => a && m && { capital: p.capital, w: a.w, mu: m.mu, cov: m.cov, rets: method === 'bootstrap' ? PANEL?.rets ?? null : null, method, ...f, recentre, rebalance: reb, cost: p.slippage / 1e4, fee: p.fee / 100 }, [a, m, p.capital, p.slippage, p.fee, method, f, recentre, reb]);
+  const input = useMemo(() => mcInput(p, { mc: f, mcMethod: method, recentre, mcReb: reb }), [a, m, p.capital, p.slippage, p.fee, method, f, recentre, reb]);
   const problem = input ? validateMv(input) : 'I pesi devono sommare a 100%.';
   const { result, error, done, run } = useTask<MvResult>();
   // Compared by reference: any change makes a new input.
@@ -52,14 +52,14 @@ export function MonteCarlo() {
         <p role="status" className={problem || error ? 'text-loss' : 'text-muted'}>{problem ?? error ?? (fresh && r ? `${it(r.input.sims)} percorsi, 24 strumenti.` : 'Calcolo in corso…')}</p>
       </>}
       details={<>
-        <p className="formula">rₜ = μ ÷ 52 + L z √((ν − 2) ÷ χ²ᵥ), LLᵀ = Σ ÷ 52, z ~ N(0, I)</p>
+        <p className="formula">rₜ = m + L z √((ν − 2) ÷ χ²ᵥ), LLᵀ = Σ ÷ 52, m = (1 + μ)^(1/52) − 1</p>
         <p>Un solo χ² per settimana: gli strumenti condividono le settimane cattive. Il bootstrap ripesca blocchi di settimane vere e non presume alcuna distribuzione. Costi: {num(p.slippage, 0)} pb per scambio, {pct(p.fee, 2)} l’anno. Stesso seme, stesso risultato.</p>
         {r && <Scroll><table className="tbl"><thead><tr><th>Percentile</th>{PCTS.map((q) => <th key={q} className="num">P{q}</th>)}</tr></thead><tbody><tr><td>Valore</td>{r.finals.map((x, i) => <td key={i} className="num">{eurM(x)}</td>)}</tr><tr><td>Rendimento</td>{r.finals.map((x, i) => <td key={i} className="num">{rel(x)}</td>)}</tr></tbody></table></Scroll>}
         <Scroll><table className="tbl"><thead><tr><th>Pubblicato nel report</th><th className="num">Anni</th><th className="num">P5</th><th className="num">Mediana</th><th className="num">P95</th><th className="num">CVaR 95%</th></tr></thead><tbody>{PUBLISHED_MC.map((x) => <tr key={x.model + x.years}><td>{x.model}</td><td className="num">{x.years}</td><td className="num">{pct(x.p5, 1, true)}</td><td className="num">{pct(x.median, 1, true)}</td><td className="num">{pct(x.p95, 1, true)}</td><td className="num">{pct(x.cvar, 1, true)}</td></tr>)}</tbody></table></Scroll>
         <button type="button" className="btn" disabled={!r} onClick={save}>Percentili in CSV</button>
       </>}>
       {problem && <Notice tone="warn">{problem}</Notice>}
-      {r && <div className={`split wide ${fresh ? '' : 'stale'}`}><Card title="Valore nel tempo"><Fan r={r} height={tall} /></Card><Card title="Valore finale"><Histogram r={r} height={tall} /></Card></div>}
+      {r && <div className={`split wide ${fresh ? '' : 'stale'}`}><Keep on={[r, tall]}><Card title="Valore nel tempo"><Fan r={r} height={tall} /></Card><Card title="Valore finale"><Histogram r={r} height={tall} /><p className="hint">Fuori dal grafico: lo 0,2% peggiore e l’1% migliore. Percorso peggiore: {eurM(r.worst)}.</p></Card></Keep></div>}
     </Frame>
   );
 }

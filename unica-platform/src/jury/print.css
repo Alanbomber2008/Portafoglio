@@ -1,0 +1,98 @@
+/* The dossier: fixed A4 landscape sheets (1123 × 794 px at 96 dpi), so what is on screen is what is on paper. */
+.dossier-tools { display: flex; flex-wrap: wrap; align-items: end; gap: 0.6rem 0.8rem; margin-bottom: 1rem; }
+.dossier-tools h1 { font: 500 1.4rem/1.2 var(--font-serif); }
+.dossier-tools > div { flex: 1 1 260px; }
+.dossier-tools label { flex: 1 1 130px; font-size: 0.82rem; color: var(--color-muted); }
+.dossier-tools .field { display: block; min-height: 2.1rem; }
+.dossier-tools > .hint { flex-basis: 100%; margin: 0; }
+.sheets { width: 1123px; margin-inline: auto; transform-origin: 0 0; }
+.sheets-fit { overflow: hidden; }
+.sheet { position: relative; display: flex; flex-direction: column; width: 1123px; height: 794px; margin-bottom: 16px; padding: 22px 38px 18px; background: #fff; overflow: hidden; font-size: 13px; line-height: 1.4; break-inside: avoid; }
+.sheet-top, .sheet-foot { display: flex; justify-content: space-between; color: var(--color-muted); font-size: 11.5px; }
+.sheet-top { border-bottom: 1px solid var(--color-line); padding-bottom: 6px; }
+.sheet-foot { border-top: 1px solid var(--color-line); padding-top: 6px; }
+.sheet-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 10px 0; }
+.sheet-body > * { min-width: 0; flex-shrink: 0; }
+.sheet h2 { font: 500 23px/1.2 var(--font-serif); }
+.sheet h3 { font: 600 13.5px/1.3 var(--font-sans); margin-bottom: 5px; }
+.sheet-title p { color: var(--color-muted); font-size: 13.5px; }
+.sheet .panel, .sheet .params { padding: 9px 12px 10px; border-radius: 8px; border: 1px solid var(--color-line); }
+.sheet .panel.on-dark { border: 0; }
+.sheet .params { background: var(--color-ivory); border-color: transparent; }
+.sheet .params h3 span { font-weight: 400; color: var(--color-muted); margin-left: 6px; }
+.sheet .params dl { display: flex; flex-wrap: wrap; gap: 2px 22px; }
+.sheet .params dl div { display: flex; gap: 6px; }
+.sheet .params dt { color: var(--color-muted); }
+.sheet .params dd { font-weight: 600; }
+.sheet .kpis { margin: 0; border: 1px solid var(--color-line); }
+.sheet .kpi { padding: 6px 11px 7px; flex-basis: 120px; }
+.sheet .kpi dt, .sheet .kpi .kpi-sub { font-size: 12px; }
+.sheet .kpi .kpi-sub { color: var(--color-muted); }
+.sheet .kpi dd:not(.kpi-sub) { font-size: 20px; }
+.sheet .tbl { font-size: 12.5px; }
+.sheet .tbl th { font-size: 12px; padding: 3px 7px; }
+.sheet .tbl td { padding: 4px 7px; }
+.sheet .tbl.dense td { padding-block: 1.9px; line-height: 1.34; }
+.sheet .tbl.wrap td { vertical-align: top; padding-block: 6px; }
+.sheet .tbl.answers td { font-size: 14px; padding-block: 8px; }
+.sheet .tbl.answers td:last-child { white-space: nowrap; }
+.sheet .tbl tbody tr:hover { background: none; }
+.sheet .legend { font-size: 12.5px; }
+.sheet .hint { font-size: 11.8px; margin-top: 5px; }
+.sheet .note { background: var(--color-goldwash); border-radius: 8px; padding: 8px 12px; font-size: 12.5px; }
+.sheet .formula { font-size: 15px; margin-top: 6px; text-align: center; }
+.sheet .points { display: grid; gap: 5px; padding-left: 16px; list-style: disc; font-size: 13px; }
+.sheet ol.points { list-style: decimal; gap: 8px; padding-left: 24px; }
+.sheet .points.small { font-size: 12px; }
+.sheet .biblio { display: grid; gap: 7px; padding-left: 25px; list-style: decimal; }
+.sheet .defs { display: grid; grid-template-columns: 112px 1fr; gap: 4px 12px; }
+.sheet .defs dt { color: var(--color-muted); }
+.sheet .stack { display: grid; gap: 10px; align-content: start; }
+.sheet .stack > *, [class*='g-'] > * { min-width: 0; }
+.g-2, .g-wide, .g-side, .g-heat, .g-3 { display: grid; gap: 10px; align-items: start; }
+.g-2 { grid-template-columns: 1.25fr 1fr; }
+.g-2.even { grid-template-columns: 1fr 1fr; }
+.g-wide { grid-template-columns: 1.55fr 1fr; }
+.g-side { grid-template-columns: 270px 1fr; }
+.g-side.wide { grid-template-columns: 1fr 1fr; }
+.g-heat { grid-template-columns: 1.4fr 1fr; }
+.g-3 { grid-template-columns: repeat(3, 1fr); }
+/* Nothing on paper can scroll, be tapped or be picked. */
+.sheet .overflow-x-auto { overflow: visible; }
+.sheet .heat p, .sheet .on-dark input, .sheet .on-dark .seg, .sheet .on-dark .btn, .sheet .on-dark label, .sheet .flusso [role='group']:not(svg) { display: none; }
+.sheet .heat .grid button { min-height: 18px; }
+.sheet .flow-head { margin-top: 0; display: flex; gap: 40px; align-items: center; }
+.sheet .flow-head > div + div { display: block; }
+.sheet .flow-box { margin-top: 0; }
+.sheet .flusso > div > ul { margin-top: 4px; }
+.sheet .flusso .chip { border: 0; min-height: 0; }
+.sheet .flusso { padding-block: 5px; }
+.sheet .anni canvas { height: 385px; }
+.sheet .years-read { display: block; margin-top: 8px; }
+.sheet .years-read p { font-size: 17px; }
+
+.cover { flex: 1; display: grid; grid-template-columns: 1.15fr 1fr; gap: 50px; align-items: center; }
+.sheet.is-cover { background: #00203f; color: #fff; }
+.is-cover .sheet-top, .is-cover .sheet-foot { color: #a9bfd6; border-color: #21486e; }
+.cover h2 { font-size: 58px; line-height: 1.05; }
+.cover-sub { margin-top: 16px; font-size: 19px; line-height: 1.4; color: #d3e0ec; }
+.cover-names { margin-top: 38px; display: grid; gap: 7px; font-size: 14.5px; }
+.cover-names div { display: grid; grid-template-columns: 100px 1fr; }
+.cover-names dt { color: #a9bfd6; }
+.cover nav ol { font-size: 13.5px; }
+.cover nav li { display: flex; justify-content: space-between; gap: 20px; border-bottom: 1px solid #21486e; padding: 4.5px 0; }
+
+@page { size: A4 landscape; margin: 0; }
+@media print {
+  html, body { background: #fff; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .dossier .bar, .drawer, .dossier-tools { display: none; }
+  .dossier .wrap { max-width: none; margin: 0; padding: 0; }
+  .dossier .sheets-fit { height: auto !important; overflow: visible; }
+  .dossier .sheets { transform: none !important; margin: 0; }
+  .sheet { margin: 0; break-after: page; }
+  .sheet:last-child { break-after: auto; }
+  /* The browser menu cannot be intercepted: say where the printable version is, rather than print empty charts. */
+  html:not(.dossier-ready) body > * { display: none; }
+  html:not(.dossier-ready) body::before { content: 'Per stampare o salvare in PDF premi il pulsante PDF in alto nella pagina: prepara il dossier completo.\A Progetto didattico, non consulenza finanziaria.'; white-space: pre-line; display: block; padding: 25mm; font: 500 18px/1.6 var(--font-sans); }
+}

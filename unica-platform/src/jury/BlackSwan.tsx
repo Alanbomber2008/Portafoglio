@@ -13,6 +13,7 @@ import { protectedReturn, putPrice } from '../engine/swan';
 import { eurM, frac, it, num, pct } from '../utils/format';
 import { usePortfolio } from '../utils/store';
 import { Card, Frame, Kpi, Kpis, NoMarket, Slide, useHeight, usePresenting } from './kit';
+import { useControl } from './shared';
 import { href } from './routes';
 
 const VIEWS = [{ id: 'code', label: 'Code reali' }, { id: 'anni', label: '1.000 anni' }, { id: 'flusso', label: 'Flusso' }, { id: 'protezione', label: 'Protezione' }] as const;
@@ -20,11 +21,11 @@ type View = (typeof VIEWS)[number]['id'];
 export function BlackSwan({ sub }: { sub: string }) {
   const p = usePortfolio(), show = usePresenting(), tall = useHeight(400);
   const view: View = VIEWS.find((v) => v.id === sub)?.id ?? 'code';
-  const [z, setZ] = useState(3);
+  const [z, setZ] = useControl('z');
   const [skip, setSkip] = useState(0);
-  const [cover, setCover] = useState(100);
-  const [strike, setStrike] = useState(80);
-  const [iv, setIv] = useState(22);
+  const [cover, setCover] = useControl('cover');
+  const [strike, setStrike] = useControl('strike');
+  const [iv, setIv] = useControl('iv');
   const pick = <Seg label="Vista" value={view} onChange={(v) => { location.hash = href('swan', show, v); }} options={[...VIEWS]} />;
   const note = (s: string) => <span className="text-muted">{s}</span>;
   const w = p.current?.w;

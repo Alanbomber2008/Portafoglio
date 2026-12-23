@@ -1,4 +1,4 @@
-import { createContext, useContext, useSyncExternalStore, type ReactNode } from 'react';
+import { memo, createContext, useContext, useSyncExternalStore, type ReactNode } from 'react';
 import { NumField, Swatch } from '../components/ui';
 import { SLIDES, type SlideId } from './routes';
 
@@ -19,12 +19,12 @@ export function useHeight(base: number, taken = 0) {
  * Every slide has the same four parts: thesis, figures, chart with its controls, and the method on request.
  * `pick` is the one choice that also belongs in a presentation; `controls` are for exploring only.
  */
-export function Frame({ id, kpis, pick, controls, children, details }: { id: SlideId; kpis: ReactNode; pick?: ReactNode; controls?: ReactNode; children: ReactNode; details?: ReactNode }) {
+export function Frame({ id, thesis, kpis, pick, controls, children, details }: { id: SlideId; /** Only when the usual sentence would not hold. */ thesis?: string; kpis: ReactNode; pick?: ReactNode; controls?: ReactNode; children: ReactNode; details?: ReactNode }) {
   const show = usePresenting();
   const s = SLIDES.find((x) => x.id === id)!;
   return (
     <section className="topic" aria-labelledby={`t-${id}`}>
-      <header className="topic-head"><div><h1 id={`t-${id}`} tabIndex={-1}>{s.title}</h1><p>{s.thesis}</p></div>{pick}</header>
+      <header className="topic-head"><div><h1 id={`t-${id}`} tabIndex={-1}>{s.title}</h1><p>{thesis ?? s.thesis}</p></div>{pick}</header>
       {kpis}
       <div className={`stage ${controls && !show ? 'with-controls' : ''}`}>
         {controls && !show && <div className="controls" role="group" aria-label="Controlli">{controls}</div>}
@@ -63,3 +63,6 @@ export function Delta({ now, then, better, fmt }: { now: number; then: number; b
 }
 /** Shown where real prices are needed and the pipeline has not run. */
 export const NoMarket = ({ what }: { what: string }) => <div className="empty"><strong>Prezzi reali non presenti in questo file.</strong><span>{what} compare dopo <code>npm run data</code>. Nessun valore viene sostituito.</span></div>;
+
+/** Redraws its content only when something in `on` changes: charts are the costly part of every slide. */
+export const Keep = memo(({ children }: { on: unknown[]; children: ReactNode }) => <>{children}</>, (a, b) => a.on.length === b.on.length && a.on.every((x, i) => Object.is(x, b.on[i])));

@@ -25,7 +25,7 @@ export function Rischio() {
     const cut = PANEL.rets.map((r) => r.slice(from)), cost = p.slippage / 1e4;
     const now = backtest(cut, p.current.w, reb, cost), was = backtest(cut, toVec(ORIGINAL_WEIGHTS), reb, cost);
     const b = PANEL.bench?.slice(from) ?? null, world = b && b.reduce((s, r) => [...s, s[s.length - 1] * (1 + r)], [1]);
-    const dates = PANEL.dates.slice(from), r = toReturns(now), rf = PUBLISHED.riskFree / 100;
+    const dates = PANEL.dates.slice(from), r = toReturns(now), rf = PUBLISHED.riskFreeHistorical / 100;
     const dd = [now, was, world].map((v) => v && drawdowns(toReturns(v)).path);
     return { s: summary(r, WEEKS, rf), sb: b && summary(b, WEEKS, rf), vs: b && versus(r, b, WEEKS), dates, value: dates.map((x, i) => ({ x, n: now[i] * 100, o: was[i] * 100, w: world ? world[i] * 100 : null })), dd: dates.map((x, i) => ({ x, n: dd[0]![i] * 100, o: dd[1]![i] * 100, w: dd[2] ? dd[2][i] * 100 : null })) };
   }, [p.current, p.slippage, reb, span]);
@@ -45,7 +45,7 @@ export function Rischio() {
           details={<>
             <p><b>Quota di rischio</b> = wᵢ(Σw)ᵢ ÷ wᵀΣw. <b>Drawdown</b> = V ÷ massimo precedente − 1. Pesi attuali applicati al passato, costi di scambio di {num(p.slippage, 0)} pb inclusi: gli strumenti sono stati scelti conoscendo già i risultati.</p>
             <label className="check">Ribilanciamento nella simulazione storica <Seg label="Ribilanciamento" value={reb} onChange={setReb} options={[{ id: 'quarterly', label: 'Trimestrale' }, { id: 'weekly', label: 'Settimanale' }, { id: 'never', label: 'Mai' }]} /></label>
-            {h?.vs && <p>Rispetto a MSCI World: beta {num(h.vs.beta)}, correlazione {num(h.vs.correlation)}, tracking error {frac(h.vs.trackingError)}, information ratio {num(h.vs.information)}. Sharpe storico {num(h.s.sharpe)}, Sortino {num(h.s.sortino)}.</p>}
+            {h?.vs && <p>Rispetto a MSCI World: beta {num(h.vs.beta)}, correlazione {num(h.vs.correlation)}, tracking error {frac(h.vs.trackingError)}, information ratio {num(h.vs.information)}. Sharpe storico (tasso {num(PUBLISHED.riskFreeHistorical, 1)}%) {num(h.s.sharpe)}, Sortino {num(h.s.sortino)}.</p>}
             <Scroll className="tall"><table className="tbl stick"><thead><tr><th>Strumento</th><th className="num">Peso</th><th className="num">Volatilità</th><th className="num">Marginale</th><th className="num">Quota di rischio</th><th className="num">Originale</th></tr></thead><tbody>{HOLDINGS.map((x, i) => ({ x, i })).sort((u, v) => a.risk.share[v.i] - a.risk.share[u.i]).map(({ x, i }) => <tr key={x.id}><td><Swatch color={PILLAR[x.pillar].color} />{x.name}</td><td className="num">{frac(a.w[i])}</td><td className="num">{frac(m.vols[i])}</td><td className="num">{num(a.risk.marginal[i], 3)}</td><td className="num">{frac(a.risk.share[i])}</td><td className="num text-muted">{frac(o.risk.share[i])}</td></tr>)}</tbody></table></Scroll>
           </>}>
           <div className="split wide">

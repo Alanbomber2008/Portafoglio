@@ -1,10 +1,14 @@
-import { useState, type ReactNode } from 'react';
+import { roundTicks } from './ticks';
+import { createContext, useContext, useMemo, useState, type Key, type ReactNode } from 'react';
 import { Area, Bar, BarChart, Brush, CartesianGrid, Cell, ComposedChart, Line, Pie, PieChart, ReferenceLine, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis, ZAxis } from 'recharts';
 import { PCTS, type McResult } from '../simulations/montecarlo';
 import { eurM, frac, num, pct } from '../utils/format';
 
 const AX = { fontSize: 13.2, fill: '#56637a' };
 const MOVE = { isAnimationActive: !window.matchMedia('(prefers-reduced-motion: reduce)').matches, animationDuration: 450 };
+/** On paper charts neither move nor offer switches: series become a plain legend. */
+export const Still = createContext(false);
+const useMove = () => (useContext(Still) ? { isAnimationActive: false } : MOVE);
 const GRID = '#e6e9ee';
 export const INK = { navy: '#1f66ad', gold: '#b98412', grey: '#8b96a8', loss: '#a5382f', gain: '#1f6b4a' };
 
@@ -20,7 +24,7 @@ function useSeries<T extends { key: string }>(all: T[]) {
   const shown = all.filter((s) => !off.includes(s.key));
   return { shown: shown.length ? shown : all, off, toggle: (k: string) => setOff((o) => (o.includes(k) ? o.filter((x) => x !== k) : shown.length > 1 ? [...o, k] : o)) };
 }
-const Switches = ({ series, off, toggle }: { series: { key: string; name: string; color: string }[]; off: string[]; toggle: (k: string) => void }) => (
+const Switches = ({ series, off, toggle }: { series: { key: string; name: string; color: string }[]; off: string[]; toggle: (k: string) => void }) => useContext(Still) ? <Legend items={series.map((s) => [s.name, s.color])} /> : (
   <ul className="mb-3 flex flex-wrap gap-1.5 text-[0.88rem]" aria-label="Mostra o nascondi">{series.map((s) => <li key={s.key}><button type="button" aria-pressed={!off.includes(s.key)} title="Mostra o nascondi questa serie" onClick={() => toggle(s.key)} className={`rounded-full border border-line px-2.5 py-0.5 hover:border-[#8fa0b3] ${off.includes(s.key) ? 'text-muted line-through' : ''}`}><span aria-hidden className="mr-1.5 inline-block size-2.5 rounded-full" style={{ background: off.includes(s.key) ? '#cbd3dc' : s.color }} />{s.name}</button></li>)}</ul>
 );
 export const Legend = ({ items }: { items: [string, string][] }) => (
@@ -32,13 +36,14 @@ const Box = ({ h, label, children }: { h: number; label: string; children: React
 
 export interface Slice { id: string; name: string; value: number; color: string }
 export function Donut({ data, center, onPick }: { data: Slice[]; center: ReactNode; onPick?: (id: string) => void }) {
+  const move = useMove();
   const [at, setAt] = useState<number | null>(null);
   const cur = at === null ? null : data[at];
   return (
     <div className="relative mx-auto w-full max-w-[230px]" onMouseLeave={() => setAt(null)}>
       <Box h={220} label={data.map((d) => `${d.name} ${pct(d.value)}`).join(', ')}>
         <PieChart>
-          <Pie data={data} dataKey="value" nameKey="name" innerRadius="66%" outerRadius="97%" stroke="#fff" strokeWidth={2} startAngle={90} endAngle={-270} {...MOVE} onMouseEnter={(_, i) => setAt(i)}
+          <Pie data={data} dataKey="value" nameKey="name" innerRadius="66%" outerRadius="97%" stroke="#fff" strokeWidth={2} startAngle={90} endAngle={-270} {...move} onMouseEnter={(_, i) => setAt(i)}
             onClick={(_, i) => onPick?.(data[i].id)} className={onPick ? 'cursor-pointer' : ''}>
             {data.map((d, i) => <Cell key={d.id} fill={d.color} fillOpacity={at === null || at === i ? 1 : 0.3} />)}
           </Pie>
@@ -61,6 +66,7 @@ export function zeroTicks(v: number[]): number[] {
 
 export interface BarRow { name: string; [k: string]: string | number }
 export function Bars({ data, series: all, fmt, height, vertical, label, colorOf, labelWidth = 130, onPick }: { data: BarRow[]; series: { key: string; name: string; color: string }[]; fmt: (n: number) => string; height?: number; vertical?: boolean; label: string; colorOf?: (r: BarRow) => string; labelWidth?: number; onPick?: (r: BarRow) => void }) {
+  const move = useMove();
   const { shown: series, off, toggle } = useSeries(all);
   const ticks = zeroTicks(data.flatMap((r) => series.map((s) => Number(r[s.key]))));
   const dom = [ticks[0], ticks[ticks.length - 1]];
@@ -76,7 +82,7 @@ export function Bars({ data, series: all, fmt, height, vertical, label, colorOf,
           <ReferenceLine {...(vertical ? { x: 0 } : { y: 0 })} stroke="#7c889b" />
           <Tooltip cursor={{ fill: '#0b4a82', fillOpacity: 0.06 }} content={({ active, payload, label: l }) => (active && payload?.length ? <Tip title={String(l)} rows={payload.map((p) => [String(p.name), fmt(Number(p.value)), colorOf ? colorOf(p.payload as BarRow) : String(p.color)])} /> : null)} />
           {series.map((s) => (
-            <Bar key={s.key} dataKey={s.key} name={s.name} fill={s.color} maxBarSize={vertical ? 14 : 46} radius={4} {...MOVE} onClick={(d) => onPick?.((d as unknown as { payload: BarRow }).payload)} className={onPick ? 'cursor-pointer' : ''}>
+            <Bar key={s.key} dataKey={s.key} name={s.name} fill={s.color} maxBarSize={vertical ? 14 : 46} radius={4} {...move} onClick={(d) => onPick?.((d as unknown as { payload: BarRow }).payload)} className={onPick ? 'cursor-pointer' : ''}>
               {colorOf && data.map((r) => <Cell key={r.name} fill={colorOf(r)} />)}
             </Bar>
           ))}
@@ -88,7 +94,9 @@ export function Bars({ data, series: all, fmt, height, vertical, label, colorOf,
 
 export interface XY { x: number | string; [k: string]: number | string | null }
 export function Lines({ data, series: all, fmt, xFmt, height = 280, label, numericX, area, yWidth = 58, zoom }: { data: XY[]; series: { key: string; name: string; color: string; dash?: boolean }[]; fmt: (n: number) => string; xFmt?: (x: number | string) => string; height?: number; label: string; numericX?: boolean; area?: boolean; yWidth?: number; zoom?: boolean }) {
+  const move = useMove();
   const { shown: series, off, toggle } = useSeries(all);
+  const ticks = useMemo(() => roundTicks(series.flatMap((s) => data.map((d) => d[s.key] as number | null))), [data, series.map((s) => s.key).join()]);
   return (
     <div className="min-w-0">
       {all.length > 1 && <Switches series={all} off={off} toggle={toggle} />}
@@ -96,11 +104,11 @@ export function Lines({ data, series: all, fmt, xFmt, height = 280, label, numer
         <ComposedChart data={data} margin={{ top: 8, right: 14, bottom: 0, left: 0 }}>
           <CartesianGrid stroke={GRID} vertical={false} />
           <XAxis dataKey="x" type={numericX ? 'number' : 'category'} domain={numericX ? ['dataMin', 'dataMax'] : undefined} tick={AX} tickFormatter={xFmt} axisLine={{ stroke: '#aab3c2' }} tickLine={false} minTickGap={38} />
-          <YAxis tick={AX} tickFormatter={fmt} axisLine={false} tickLine={false} width={yWidth} domain={['auto', 'auto']} />
+          <YAxis tick={AX} tickFormatter={fmt} axisLine={false} tickLine={false} width={yWidth} domain={[ticks[0], ticks[ticks.length - 1]]} ticks={ticks} interval={0} />
           <Tooltip content={({ active, payload, label: l }) => (active && payload?.length ? <Tip title={xFmt ? xFmt(l as string) : String(l)} rows={payload.map((p) => [String(p.name), fmt(Number(p.value)), String(p.color)])} /> : null)} />
           {series.map((s) => area
-            ? <Area key={s.key} dataKey={s.key} name={s.name} stroke={s.color} fill={s.color} fillOpacity={0.14} strokeWidth={1.6} dot={false} {...MOVE} />
-            : <Line key={s.key} dataKey={s.key} name={s.name} stroke={s.color} strokeWidth={2} strokeDasharray={s.dash ? '5 4' : undefined} dot={data.length < 14 ? { r: 3 } : false} {...MOVE} connectNulls={false} />)}
+            ? <Area key={s.key} dataKey={s.key} name={s.name} stroke={s.color} fill={s.color} fillOpacity={0.14} strokeWidth={1.6} dot={false} {...move} />
+            : <Line key={s.key} dataKey={s.key} name={s.name} stroke={s.color} strokeWidth={2} strokeDasharray={s.dash ? '5 4' : undefined} dot={data.length < 14 ? (d: { key?: Key | null; cx?: number; cy?: number }) => <circle key={d.key} cx={d.cx} cy={d.cy} r={d.cy == null ? 0 : 3} fill="#fff" stroke={s.color} strokeWidth={2} /> : false} {...move} connectNulls={false} />)}
           {zoom && data.length > 24 && <Brush dataKey="x" height={26} travellerWidth={12} stroke="#8fa9c4" fill="#f2f5f8" tickFormatter={() => ''} />}
         </ComposedChart>
       </Box>
@@ -113,6 +121,7 @@ const yearTicks = (y: number) => { const step = y <= 1 ? 0.25 : y <= 6 ? 1 : y <
 export type McShown = Pick<McResult, 'bands' | 'finals' | 'paths' | 'histogram' | 'invested'> & { input: Pick<McResult['input'], 'capital' | 'years' | 'sims'> };
 export function Fan({ r, height = 340 }: { r: McShown; height?: number }) {
   const data = r.bands.map((b, k) => ({ t: b.t, outer: [b.q[0], b.q[6]], inner: [b.q[2], b.q[4]], med: b.q[3], q: b.q, ...Object.fromEntries(r.paths.slice(0, 14).map((p, i) => ['p' + i, p[k]])) }));
+  const ticks = roundTicks([...r.bands.flatMap((b) => [b.q[0], b.q[6]]), ...r.paths.slice(0, 14).flat()]);
   return (
     <div className="min-w-0">
       <Legend items={[['Da P5 a P95', '#d5e0ef'], ['Da P25 a P75', '#a9c1e1'], ['Mediana', INK.navy], ['Singoli percorsi', '#b4bcc8']]} />
@@ -120,7 +129,7 @@ export function Fan({ r, height = 340 }: { r: McShown; height?: number }) {
         <ComposedChart data={data} margin={{ top: 8, right: 16, bottom: 0, left: 4 }}>
           <CartesianGrid stroke={GRID} vertical={false} />
           <XAxis dataKey="t" type="number" domain={[0, 'dataMax']} ticks={yearTicks(r.input.years)} tick={AX} tickFormatter={(t) => `${String(+Number(t).toFixed(2)).replace('.', ',')} a`} axisLine={{ stroke: '#aab3c2' }} tickLine={false} />
-          <YAxis tick={AX} tickFormatter={(v) => eurM(v, 1)} axisLine={false} tickLine={false} width={78} domain={['auto', 'auto']} />
+          <YAxis tick={AX} tickFormatter={(v) => eurM(v, 1)} axisLine={false} tickLine={false} width={78} domain={[ticks[0], ticks[ticks.length - 1]]} ticks={ticks} interval={0} />
           <Tooltip content={({ active, payload }) => { if (!active || !payload?.length) return null; const d = payload[0].payload as (typeof data)[number]; return <Tip title={`Anno ${num(d.t, 1)}`} rows={[...PCTS].map((p, i) => [`P${p}`, eurM(d.q[i])] as [string, string]).reverse()} />; }} />
           <Area dataKey="outer" stroke="none" fill="#d5e0ef" isAnimationActive={false} activeDot={false} />
           <Area dataKey="inner" stroke="none" fill="#a9c1e1" isAnimationActive={false} activeDot={false} />

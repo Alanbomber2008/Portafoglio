@@ -14,15 +14,18 @@ export type SlideId = (typeof SLIDES)[number]['id'];
 
 /** Older addresses, and those used by charts shared with the full site. */
 const ALIAS: Record<string, SlideId> = { 'black-litterman': 'bl', 'monte-carlo': 'mc', 'black-swan': 'swan', holdings: 'struttura', pillars: 'struttura', allocation: 'struttura', risk: 'rischio', correlation: 'matrice', performance: 'rischio', data: 'struttura' };
-export interface Place { id: SlideId; sub: string; show: boolean }
+export interface Place { id: SlideId; sub: string; show: boolean; /** The printable dossier, in place of the slides. */ doc: boolean }
 /** `#bl`, `#swan/flusso`, `#mc?presenta` */
 export function parse(hash: string): Place {
   const [path, query = ''] = hash.replace(/^#\/?/, '').split('?');
-  const [head, sub = ''] = path.split('/');
+  const [first, second = ''] = path.split('/');
+  const doc = first === 'dossier', [head, sub] = doc ? [second, ''] : [first, second];
   const id = SLIDES.find((s) => s.id === head)?.id ?? ALIAS[head] ?? 'struttura';
-  return { id, sub, show: query === 'presenta' };
+  return { id, sub, show: query === 'presenta', doc };
 }
 export const href = (id: SlideId, show: boolean, sub = '') => `#${id}${sub ? '/' + sub : ''}${show ? '?presenta' : ''}`;
+/** Remembers the slide it was opened from; with `print` it prints itself once ready. */
+export const dossier = (from: SlideId, print = false) => `#dossier/${from}${print ? '?stampa' : ''}`;
 export const step = (id: SlideId, by: number): SlideId => SLIDES[Math.min(SLIDES.length - 1, Math.max(0, SLIDES.findIndex((s) => s.id === id) + by))].id;
 
 const read = () => window.location.hash;

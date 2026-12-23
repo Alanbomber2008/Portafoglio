@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useDeferredValue, useMemo, useState } from 'react';
 import { INK, Lines } from '../charts/charts';
 import { Heatmap } from '../charts/special';
 import { Gate } from '../components/Gate';
@@ -10,15 +10,17 @@ import { decompose, groupCorrelation, meanCorrelation, stressCorrelation } from 
 import { shortName } from '../engine/swan';
 import { frac, num } from '../utils/format';
 import { usePortfolio } from '../utils/store';
-import { Card, Frame, Kpi, Kpis, NoMarket, Slide, useHeight } from './kit';
+import { Card, Keep, Frame, Kpi, Kpis, NoMarket, Slide, useHeight } from './kit';
+import { useControl } from './shared';
 import { month } from './Rischio';
 
 const EQ = HOLDINGS.flatMap((h, i) => (h.assetClass === 'Equity' ? [i] : [])), OTHER = HOLDINGS.flatMap((h, i) => (h.assetClass === 'Equity' ? [] : [i]));
 export function Matrice() {
   const p = usePortfolio(), tall = useHeight(330);
   const [by, setBy] = useState<'holding' | 'pillar'>('holding');
-  const [pair, setPair] = useState<[number, number]>([0, 1]);
-  const [k, setK] = useState(0);
+  const [pair, setPair] = useControl('pair');
+  const [k, setK] = useControl('shock');
+  const late = useDeferredValue(k);
   const [i, j] = pair;
   const roll = useMemo(() => (PANEL ? rollingCorrelation(PANEL.rets[i], PANEL.rets[j]).map((v, t) => ({ x: PANEL!.dates[t + 52], v })) : null), [i, j]);
   const choose = (n: 0 | 1) => (e: { target: { value: string } }) => { const v = Number(e.target.value); setPair(n ? [i, v] : [v, j]); };
@@ -47,8 +49,8 @@ export function Matrice() {
           </>}
           details={<p><b>Correlazione</b> ρᵢⱼ = Σᵢⱼ ÷ (σᵢσⱼ), dalla covarianza in uso. <b>Shock</b>: ρ′ = ρ + k(1 − ρ), che resta semidefinita positiva. <b>Mobile</b>: Pearson sulle ultime 52 settimane, senza shrinkage.</p>}>
           <div className="split matrix">
-            <Card title="Matrice" className="heat"><Heatmap labels={labels} matrix={matrix} digits={by === 'pillar'} selected={by === 'holding' ? pair : null} onPick={by === 'holding' ? (x, y) => x !== y && setPair([x, y]) : undefined} /></Card>
-            <Card title={`${shortName(HOLDINGS[i].id)} e ${shortName(HOLDINGS[j].id)}, ultime 52 settimane`}>{i === j ? <div className="empty">Scegli due strumenti diversi.</div> : roll ? <Lines label="Correlazione mobile" data={roll} series={[{ key: 'v', name: 'Correlazione', color: INK.navy }]} fmt={(v) => num(v)} xFmt={(x) => month(String(x))} height={tall} /> : <NoMarket what="La correlazione mobile" />}</Card>
+            <Keep on={[late, by, pair, m]}><Card title="Matrice" className="heat"><Heatmap labels={labels} matrix={matrix} digits={by === 'pillar'} selected={by === 'holding' ? pair : null} onPick={by === 'holding' ? (x, y) => x !== y && setPair([x, y]) : undefined} /></Card></Keep>
+            <Keep on={[roll, tall]}><Card title={`${shortName(HOLDINGS[i].id)} e ${shortName(HOLDINGS[j].id)}, ultime 52 settimane`}>{i === j ? <div className="empty">Scegli due strumenti diversi.</div> : roll ? <Lines label="Correlazione mobile" data={roll} series={[{ key: 'v', name: 'Correlazione', color: INK.navy }]} fmt={(v) => num(v)} xFmt={(x) => month(String(x))} height={tall} /> : <NoMarket what="La correlazione mobile" />}</Card></Keep>
           </div>
         </Frame>);
     }}</Gate>

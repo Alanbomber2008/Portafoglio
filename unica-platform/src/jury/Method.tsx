@@ -7,7 +7,7 @@ import { HOLDINGS, ORIGINAL_WEIGHTS, PILLAR, PUBLISHED } from '../data/portfolio
 import { backtest, COV_NAME, marketModel, PANEL, WEEKS, type CovMethod } from '../engine/market';
 import { ORIGINAL_VEC } from '../engine/model';
 import { decompose, meanCorrelation } from '../engine/risk';
-import { csv, day, download, frac, it, num, pct, stamp } from '../utils/format';
+import { itText, csv, day, download, frac, it, num, pct, stamp } from '../utils/format';
 import { deleteScenario, openScenario, saveScenario, setState, type Portfolio } from '../utils/store';
 
 /** The published figures next to what real prices give. The gaps are shown, not hidden. */
@@ -49,7 +49,7 @@ export function Method({ open, close, p }: { open: boolean; close: () => void; p
           {p.scenarios.length > 0 && <ul>{p.scenarios.map((s) => <li key={s.id} className="line"><span>{s.name}</span><span className="flex gap-1.5"><button type="button" className="btn" onClick={() => openScenario(s)}>Carica</button><button type="button" className="btn" aria-label={`Elimina ${s.name}`} onClick={() => deleteScenario(s.id)}>Elimina</button></span></li>)}</ul>}
         </section>
         {m && <section><h3>Strumenti e serie</h3><Scroll className="short"><table className="tbl stick"><thead><tr><th>Strumento</th><th>Ticker</th><th>Valuta</th><th className="num">Dal</th></tr></thead><tbody>{[...HOLDINGS.map((h) => [h.id, h.name]), ['benchmark', 'MSCI World (confronto)']].map(([id, n]) => { const x = m.meta[id]; return <tr key={id}><td>{n}{x?.proxy && <span className="block text-muted">{x.proxy}</span>}</td><td title={x?.name}>{x?.ticker ?? 'assente'}</td><td>{x?.currency ?? '–'}</td><td className="num">{x ? x.first.slice(0, 7) : '–'}</td></tr>; })}</tbody></table></Scroll>
-          <details><summary>Registro di ingestione ({m.log.length})</summary><ul className="log">{m.log.map((l, i) => <li key={i}><b>{l.level}</b> {l.id}: {l.msg}</li>)}</ul></details></section>}
+          <details><summary>Registro di ingestione ({m.log.length})</summary><ul className="log">{m.log.map((l, i) => <li key={i}><b>{l.level}</b> {l.id}: {itText(l.msg)}</li>)}</ul></details></section>}
         <section><h3>Tastiera</h3><p><kbd>←</kbd> <kbd>→</kbd> o <kbd>K</kbd> <kbd>J</kbd> cambiano slide, <kbd>P</kbd> presenta, <kbd>M</kbd> apre questo pannello, <kbd>Esc</kbd> esce.</p></section>
         <p className="text-muted">Progetto didattico, non consulenza finanziaria. Il passato non prevede il futuro.</p>
       </div>}

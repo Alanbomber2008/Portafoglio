@@ -34,7 +34,7 @@ export function Struttura({ sub }: { sub: string }) {
   const pp = (n: number) => `${num(n * 100, 1)} p.p.`;
   const Th = ({ k, children }: { k: Key; children: string }) => <th className="num" aria-sort={sort === k ? 'descending' : 'none'}><button type="button" onClick={() => setSort(k)}>{children}{sort === k ? ' ↓' : ''}</button></th>;
   return (
-    <Frame id="struttura"
+    <Frame id="struttura" thesis={checks.find((c) => c.id === 'stock')!.ok ? undefined : 'Con questi pesi una singola azione supera il limite del 6%.'}
       kpis={<Kpis>
         <Kpi label="Capitale" value={eurM(p.capital, 1)} sub={<span className="text-muted">{HOLDINGS.filter((h) => p.weights[h.id] > 0).length} strumenti</span>} />
         <Kpi label="Rendimento atteso" value={a ? frac(a.ret) : '–'} sub={a && o && <Delta now={a.ret} then={o.ret} better="up" fmt={pp} />} hint="12 mesi, stima Black-Litterman del report" />

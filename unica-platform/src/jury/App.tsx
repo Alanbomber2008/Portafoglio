@@ -7,11 +7,12 @@ import { resetPortfolio, setState, storageFailed, usePortfolio } from '../utils/
 import { BlackLitterman } from './BlackLitterman';
 import { BlackSwan } from './BlackSwan';
 import { Presenting } from './kit';
+import { Dossier } from './Dossier';
 import { Matrice } from './Matrice';
 import { Method } from './Method';
 import { MonteCarlo } from './MonteCarlo';
 import { Rischio } from './Rischio';
-import { href, parse, SLIDES, step, usePlace, type SlideId } from './routes';
+import { dossier, href, parse, SLIDES, step, usePlace, type SlideId } from './routes';
 import { Stress } from './Stress';
 import { Struttura } from './Struttura';
 
@@ -34,11 +35,11 @@ export function App() {
   const first = useRef(true);
 
   useEffect(() => {
-    document.title = `${SLIDES[n].title} – UNICA`;
+    document.title = at.doc ? 'UNICA – Dossier quantitativo' : `${SLIDES[n].title} – UNICA`;
     window.scrollTo(0, 0);
     // Tells screen readers which slide opened, without stealing focus on the first load.
     if (first.current) first.current = false; else document.getElementById(`t-${at.id}`)?.focus({ preventScroll: true });
-  }, [at.id, n]);
+  }, [at.id, at.doc, n]);
   // Inside an embedded preview a plain "#slide" link can leave the page, so links only change the address here.
   useEffect(() => {
     const click = (e: MouseEvent) => {
@@ -50,6 +51,17 @@ export function App() {
     document.addEventListener('click', click);
     return () => document.removeEventListener('click', click);
   }, []);
+  // Printing a slide would cut its charts and lose what sits behind the controls: print the dossier instead.
+  useEffect(() => {
+    const print = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== 'p') return;
+      if (document.documentElement.classList.contains('dossier-ready')) return;
+      e.preventDefault();
+      location.hash = dossier(parse(location.hash).id, true);
+    };
+    window.addEventListener('keydown', print);
+    return () => window.removeEventListener('keydown', print);
+  }, []);
   useEffect(() => { document.documentElement.classList.toggle('presenting', at.show); }, [at.show]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -57,7 +69,8 @@ export function App() {
       if (e.ctrlKey || e.metaKey || e.altKey || method || t.closest('input:not([type=range]):not([type=checkbox]):not([type=radio]), select, textarea')) return;
       const k = e.key.toLowerCase();
       // Read from the address, not from the last render: fast presses must all count.
-      const { id, show } = parse(location.hash);
+      const { id, show, doc } = parse(location.hash);
+      if (doc) { if (k === 'escape') { e.preventDefault(); go(id, false); } return; }
       // Arrows still move a focused slider or chart; J and K always change slide.
       const arrows = !t.closest('input, [role=application]');
       if (k === 'j' || (arrows && k === 'arrowright')) go(step(id, 1), show);
@@ -79,7 +92,7 @@ export function App() {
       <header className="bar">
         <div className="wrap bar-row">
           <strong className="brand">UNICA</strong>
-          <nav aria-label="Slide" className="mods">{SLIDES.map((s) => <a key={s.id} href={href(s.id, at.show)} aria-current={s.id === at.id ? 'page' : undefined}>{s.short}</a>)}</nav>
+          <nav aria-label="Slide" className="mods">{SLIDES.map((s) => <a key={s.id} href={href(s.id, at.show)} aria-current={s.id === at.id && !at.doc ? 'page' : undefined}>{s.short}</a>)}</nav>
           <div className="jump">
             <button type="button" className="btn step" aria-label="Slide precedente" disabled={n === 0} onClick={() => go(step(at.id, -1), at.show)}>‹</button>
             <select className="pick-slide" aria-label="Vai alla slide" value={at.id} onChange={(e) => go(e.target.value as SlideId, at.show)}>{SLIDES.map((s, i) => <option key={s.id} value={s.id}>{i + 1}/{SLIDES.length} {s.short}</option>)}</select>
@@ -89,6 +102,7 @@ export function App() {
           <div className="tools">
             {(p.modified || p.edited) && <button type="button" className="btn" onClick={resetPortfolio}>Torna all’originale</button>}
             <button type="button" className="btn data" onClick={() => setMethod(true)}>{real ? <>Dati <span>al {day(MARKET!.asOf)}</span></> : <>Dati <span>del report</span></>}</button>
+            <button type="button" className="btn" aria-pressed={at.doc} title="Dossier da stampare o salvare in PDF" onClick={() => { location.hash = at.doc ? href(at.id, false) : dossier(at.id); }}>PDF</button>
             <button type="button" className="btn mode" aria-pressed={at.show} title="Tasto P" onClick={() => go(at.id, !at.show)}>{at.show ? 'Esplora' : 'Presenta'}</button>
           </div>
         </div>
@@ -101,8 +115,9 @@ export function App() {
         {SLIDES.filter((s) => s.id in subs).map((s) => {
           const V = VIEW[s.id];
           // Visited slides keep their controls as you left them, without recalculating.
-          return <Activity key={s.id} mode={s.id === at.id ? 'visible' : 'hidden'}><Boundary><V sub={subs[s.id] ?? ''} /></Boundary></Activity>;
+          return <Activity key={s.id} mode={s.id === at.id && !at.doc ? 'visible' : 'hidden'}><Boundary><V sub={subs[s.id] ?? ''} /></Boundary></Activity>;
         })}
+        {at.doc && <Boundary><Dossier p={p} /></Boundary>}
       </main>
       <Method open={method} close={() => setMethod(false)} p={p} />
     </Presenting></DenseMode>

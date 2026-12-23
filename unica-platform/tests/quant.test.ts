@@ -105,7 +105,7 @@ describe('multivariate Monte Carlo', () => {
   it('zero risk is plain compounding; costs and fees only subtract', () => {
     const flat = { cov: model.cov.map((r, i) => r.map((_, j) => (i === j ? 1e-13 : 0))), mu: IDS.map(() => 0.052), method: 'normal' as const, sims: 100 };
     const r = simulateMany(mv(flat));
-    expect(r.finals[3] / 1e7).toBeCloseTo(1.001 ** 52, 5);
+    expect(r.finals[3] / 1e7).toBeCloseTo(1.052, 6); // the annual return exactly, not (1 + μ ÷ 52)^52
     expect(simulateMany(mv({ ...flat, fee: 0.01 })).finals[3] / r.finals[3]).toBeCloseTo(0.99, 6);
     expect(simulateMany(mv({ cost: 0.01 })).finals[3]).toBeLessThan(simulateMany(mv()).finals[3]);
   });

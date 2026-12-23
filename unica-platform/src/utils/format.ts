@@ -18,6 +18,8 @@ export const frac = (x: number | null | undefined, d = 1, signed = false) => pct
 export const num = (x: number | null | undefined, d = 2) => (x === null || x === undefined || !Number.isFinite(x) ? '–' : comma(minus(x.toFixed(d))));
 export const eur = (x: number) => it(Math.round(x) || 0) + '\u00a0€';
 export const eurM = (x: number, d = 2) => (Math.abs(x) >= 1e9 ? num(x / 1e9, d) + '\u00a0mld\u00a0€' : num(x / 1e6, d) + '\u00a0mln\u00a0€');
+/** Ingestion messages carry ISO dates and decimal points; readers get Italian ones. */
+export const itText = (s: string) => s.replace(/(\d)\.(\d)/g, '$1,$2').replace(/\b\d{4}-\d\d-\d\d\b/g, (d) => day(d)).replace(/(^|\s)-(?=\d)/g, '$1−');
 export const day = (iso: string) => new Date(iso).toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: 'numeric' });
 
 type Host = { use(name: string): Promise<{ save(f: { filename: string; data: Blob }): Promise<unknown> } | null> };

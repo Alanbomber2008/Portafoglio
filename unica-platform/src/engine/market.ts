@@ -94,7 +94,10 @@ export function shape(x: Vec) {
   const at = (k: number) => x.reduce((t, v) => t + ((v - m) / s) ** k, 0) / n;
   const skew = at(3), excess = at(4) - 3;
   /** Degrees of freedom of the Student-t with this kurtosis, kept between 3 and 30. */
-  return { mean: m, sd: s, skew, excess, nu: excess > 0 ? Math.min(30, Math.max(3, Math.round(4 + 6 / excess))) : 30, worst: Math.min(...x), beyond: (z: number) => x.filter((v) => (v - m) / s <= -z).length };
+  return { mean: m, sd: s, skew, excess, nu: excess > 0 ? Math.min(30, Math.max(3, Math.round(4 + 6 / excess))) : 30, worst: Math.min(...x),
+    /** Share of the fourth moment that comes from one single observation: near 0 for a bell curve, large with fat tails. */
+    dominance: Math.max(...x.map((v) => (v - m) ** 4)) / x.reduce((t, v) => t + (v - m) ** 4, 0),
+    beyond: (z: number) => x.filter((v) => (v - m) / s <= -z).length };
 }
 
 /** Real crises. Only the search window is chosen by hand: start and end are the benchmark's own peak and trough. */

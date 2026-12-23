@@ -52,6 +52,10 @@ Any of these can be replaced by the visitor, or by a price file: covariance is t
 | `scripts/ingest.mjs`, `ingest-lib.mjs` | Download, checks, conversion to euro, log |
 | `src/engine/market.ts` | Returns, covariance (sample, Ledoit-Wolf, half Ledoit-Wolf and half EWMA), positive-definite check, historical runs, crises |
 | `src/engine/bl.ts` | Prior, views, Ω, posterior, tracking error |
+| `src/engine/blRun.ts` | One Black-Litterman run, shared by the slide and the dossier |
+| `src/jury/shared.ts` | Slide settings that the dossier must reproduce |
+| `src/jury/Dossier.tsx`, `print.css` | Printable A4 sheets |
+| `scripts/pdf.mjs` | Dossier to PDF, with layout checks |
 | `src/simulations/multivariate.ts` | Monte Carlo on all 24 instruments: Cholesky with normal or Student-t, or block bootstrap |
 
 Expected returns never come from past prices: they are the ones implied by the report's 8.3%. Prices only drive risk, history, crises and the bootstrap.

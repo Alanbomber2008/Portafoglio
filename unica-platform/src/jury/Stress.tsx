@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { Bars, INK, Lines } from '../charts/charts';
 import { Gate } from '../components/Gate';
 import { Notice, Scroll, Seg, signTone, Swatch } from '../components/ui';
@@ -11,14 +11,15 @@ import { readSwan, recovery, scaleShock, swanName } from '../engine/swan';
 import { day, eur, eurM, frac, num, pct } from '../utils/format';
 import { setState, usePortfolio } from '../utils/store';
 import { Card, Frame, Kpi, Kpis, Slide, useHeight } from './kit';
+import { useControl } from './shared';
 import { month } from './Rischio';
 
 export function Stress() {
   const p = usePortfolio(), cost = p.slippage / 1e4, tall = useHeight(380, 3);
-  const [kind, setKind] = useState<'real' | 'what'>(MARKET ? 'real' : 'what');
-  const [crisis, setCrisis] = useState<string>('covid');
-  const [weeks, setWeeks] = useState(26);
-  const [back, setBack] = useState(50);
+  const [kind, setKind] = useControl('stressKind');
+  const [crisis, setCrisis] = useControl('crisis');
+  const [weeks, setWeeks] = useControl('weeks');
+  const [back, setBack] = useControl('back');
   const w = p.current?.w;
   const runs = useMemo(() => (MARKET && w ? CRISES.flatMap((c) => { const now = replay(MARKET!, c, w, cost, weeks), was = replay(MARKET!, c, toVec(ORIGINAL_WEIGHTS), cost, weeks); return now && was ? [{ c, now, was }] : []; }) : []), [w, cost, weeks]);
   const at = runs.find((r) => r.c.id === crisis) ?? runs[0];

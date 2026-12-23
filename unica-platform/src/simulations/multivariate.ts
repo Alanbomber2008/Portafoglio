@@ -44,6 +44,8 @@ export interface MvResult {
   dd95: number;
   probDD20: number;
   probRuin: number;
+  /** The single worst final value of all paths. */
+  worst: number;
 }
 
 export const MAX_WEEKS = 520;
@@ -52,6 +54,7 @@ export function validateMv(i: MvInput): string | null {
   if (!(i.capital > 0)) return 'Il capitale deve essere sopra zero.';
   if (Math.abs(i.w.reduce((a, b) => a + b, 0) - 1) > 1e-4 || i.w.some((x) => !(x >= 0))) return 'I pesi devono essere positivi e sommare a 100%.';
   if (i.mu.length !== n || i.cov.length !== n) return 'Rendimenti e covarianza non corrispondono agli strumenti.';
+  if (i.mu.some((x) => !(x > -1))) return 'Un rendimento atteso è pari o inferiore a −100%.';
   if (!(i.years >= 0.25 && i.years * 52 <= MAX_WEEKS)) return 'L’orizzonte deve essere tra 3 mesi e 10 anni.';
   if (!(Number.isInteger(i.sims) && i.sims >= 100 && i.sims <= 20000)) return 'Usa tra 100 e 20.000 percorsi.';
   if (!Number.isInteger(i.seed) || i.seed < 0) return 'Il seme deve essere un numero intero positivo.';
@@ -62,19 +65,22 @@ export function validateMv(i: MvInput): string | null {
   return null;
 }
 
+/** The weekly average that compounds to the annual return: dividing by 52 would turn 8.3% into 8.6%. */
+export const weeklyMean = (mu: number) => (1 + mu) ** (1 / 52) - 1;
+
 /** Fills `out` with one week of returns for every holding. */
 export function weekSampler(i: Pick<MvInput, 'mu' | 'cov' | 'rets' | 'method' | 'df' | 'block' | 'recentre' | 'seed'>): (out: Float64Array, first: boolean) => void {
   const n = i.mu.length, u = rng(i.seed);
   if (i.method === 'bootstrap') {
     const T = i.rets![0].length;
-    const shift = i.rets!.map((r, a) => (i.recentre ? i.mu[a] / 52 - r.reduce((s, x) => s + x, 0) / T : 0));
+    const shift = i.rets!.map((r, a) => (i.recentre ? weeklyMean(i.mu[a]) - r.reduce((s, x) => s + x, 0) / T : 0));
     let at = 0, left = 0;
     // Circular blocks: each starts at a random week and wraps round the end, so every week is equally likely.
     return (out, first) => { if (first || !left) { at = Math.floor(u() * T); left = i.block; } for (let a = 0; a < n; a++) out[a] = i.rets![a][at] + shift[a]; at = (at + 1) % T; left--; };
   }
   const L = cholesky(i.cov);
   if (!L) throw new Error('La covarianza non è definita positiva.');
-  const l = Float64Array.from({ length: n * n }, (_, k) => L[Math.floor(k / n)][k % n] / Math.sqrt(52)), m = i.mu.map((x) => x / 52), z = new Float64Array(n);
+  const l = Float64Array.from({ length: n * n }, (_, k) => L[Math.floor(k / n)][k % n] / Math.sqrt(52)), m = i.mu.map(weeklyMean), z = new Float64Array(n);
   let spare = NaN;
   const normal = () => { if (spare === spare) { const s = spare; spare = NaN; return s; } const r = Math.sqrt(-2 * Math.log(1 - u())), a = 2 * Math.PI * u(); spare = r * Math.sin(a); return r * Math.cos(a); };
   return (out) => {
@@ -147,6 +153,6 @@ export function simulateMany(i: MvInput): MvResult {
     bands: sorted.map((g, k) => ({ t: markAt[k] / 52, q: PCTS.map((q) => quantile(g, q / 100)) })), finals: PCTS.map((q) => quantile(fin, q / 100)),
     probLoss: fin.reduce((c, x) => c + (x < invested ? 1 : 0), 0) / i.sims,
     var95: (quantile(fin, 0.05) - invested) / paidIn, cvar95: (fin.subarray(0, tail).reduce((a, b) => a + b, 0) / tail - invested) / paidIn,
-    ddMedian: quantile(dds, 0.5), dd95: quantile(dds, 0.95), probDD20: dds.reduce((c, x) => c + (x > 0.2 ? 1 : 0), 0) / i.sims, probRuin: ruin / i.sims,
+    ddMedian: quantile(dds, 0.5), dd95: quantile(dds, 0.95), probDD20: dds.reduce((c, x) => c + (x > 0.2 ? 1 : 0), 0) / i.sims, probRuin: ruin / i.sims, worst: fin[0],
   };
 }

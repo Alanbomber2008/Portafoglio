@@ -14,12 +14,15 @@ npm test           # engine tests
 npm run build      # type check and production build, into dist/
 npm run preview    # serve the production build locally
 npm run build:giuria   # rebuild UNICA.html, the single-file jury version
+npm run pdf            # UNICA.html to UNICA-dossier.pdf, checked (needs Playwright)
 npm run data           # refresh the real prices (needs network)
 ```
 
 ## Jury version
 
 `UNICA.html` is the compact edition: one file, seven slides, no server or network needed. Its source is `src/jury/`; engine and charts are shared with the full site. Do not edit `UNICA.html` by hand. What changed and why is in [docs/AUDIT.md](docs/AUDIT.md).
+
+**PDF:** press “PDF” in the page, or run `npm run pdf`. The dossier has 20 fixed A4 sheets and prints the settings chosen in the slides; `Ctrl+P` opens it too. Names for the cover: `npm run pdf -- --autori "…" --corso "…"`. Audit and limits: [docs/AUDIT-PDF.md](docs/AUDIT-PDF.md).
 
 Keys: `←` `→` or `K` `J` change slide, `P` presents, `M` opens method and data.
 
