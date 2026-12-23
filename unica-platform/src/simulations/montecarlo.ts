@@ -1,0 +1,150 @@
+export interface McInput {
+  capital: number;
+  /** Annual, decimal. */
+  mu: number;
+  vol: number;
+  years: number;
+  sims: number;
+  /** Added each month; negative means a withdrawal. */
+  monthly: number;
+  dist: 'normal' | 't5';
+  seed: number;
+}
+
+export const PCTS = [5, 10, 25, 50, 75, 90, 95] as const;
+export interface McResult {
+  input: McInput;
+  /** One entry per checkpoint: time in years, and wealth at each percentile in PCTS. */
+  bands: { t: number; q: number[] }[];
+  finals: number[];
+  histogram: { from: number; to: number; count: number }[];
+  paths: number[][];
+  invested: number;
+  probLoss: number;
+  /** 95% sampling interval of probLoss. */
+  probLossCI: [number, number];
+  medianCI: [number, number];
+  p5CI: [number, number];
+  mean: number;
+  /** Tail measures as returns on the money put in. */
+  var95: number;
+  cvar95: number;
+  probDD20: number;
+  probRuin: number;
+}
+
+export function validateMc(i: McInput): string | null {
+  if (!(i.capital > 0)) return 'Starting capital must be above zero.';
+  if (!(i.vol >= 0 && i.vol <= 2)) return 'Volatility must be between 0% and 200%.';
+  if (!(Math.abs(i.mu) <= 1)) return 'Expected return must be between −100% and 100%.';
+  if (!(i.years >= 0.25 && i.years <= 20)) return 'The horizon must be between 3 months and 20 years.';
+  if (!(Number.isInteger(i.sims) && i.sims >= 100 && i.sims <= 50000)) return 'Use between 100 and 50,000 simulations.';
+  if (!Number.isInteger(i.seed)) return 'The seed must be a whole number.';
+  if (!Number.isFinite(i.monthly)) return 'Enter a monthly amount, or 0.';
+  if (i.monthly < 0 && i.capital + i.monthly * i.years * 12 <= 0) return 'Withdrawals would exceed the starting capital over this horizon.';
+  return null;
+}
+
+/** mulberry32: small, fast, and the same sequence for the same seed. */
+export function rng(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export function sampler(seed: number, dist: 'normal' | 't5') {
+  const u = rng(seed);
+  let spare: number | null = null;
+  const normal = () => {
+    if (spare !== null) { const s = spare; spare = null; return s; }
+    const r = Math.sqrt(-2 * Math.log(1 - u()));
+    const a = 2 * Math.PI * u();
+    spare = r * Math.sin(a);
+    return r * Math.cos(a);
+  };
+  if (dist === 'normal') return normal;
+  // Student-t with 5 degrees of freedom, rescaled to unit variance. χ²₅ = χ²₄ + z².
+  return () => {
+    const z = normal();
+    const c = normal();
+    const chi = -2 * Math.log((1 - u()) * (1 - u())) + c * c;
+    return (z / Math.sqrt(chi / 5)) * Math.sqrt(0.6);
+  };
+}
+
+/** Linear-interpolated quantile of an ascending array. */
+export function quantile(s: ArrayLike<number>, p: number) {
+  const k = (s.length - 1) * p;
+  const f = Math.floor(k);
+  return s[f] + (s[Math.min(f + 1, s.length - 1)] - s[f]) * (k - f);
+}
+
+const STEPS_PER_YEAR = 52;
+
+export function simulate(i: McInput): McResult {
+  const err = validateMc(i);
+  if (err) throw new Error(err);
+  const steps = Math.round(i.years * STEPS_PER_YEAR);
+  const marks = Math.min(60, steps);
+  const markAt = Array.from({ length: marks + 1 }, (_, k) => Math.round((k * steps) / marks));
+  const grid = markAt.map(() => new Float64Array(i.sims));
+  const draw = sampler(i.seed, i.dist);
+  const m = i.mu / STEPS_PER_YEAR;
+  const s = i.vol / Math.sqrt(STEPS_PER_YEAR);
+  const flowAt = Array.from({ length: steps + 1 }, (_, k) => Math.floor((k * 12) / STEPS_PER_YEAR) - Math.floor(((k - 1) * 12) / STEPS_PER_YEAR));
+  const months = Math.floor((steps * 12) / STEPS_PER_YEAR);
+  let dd20 = 0;
+  let ruin = 0;
+  for (let p = 0; p < i.sims; p++) {
+    let v = i.capital;
+    let unit = 1;
+    let peak = 1;
+    let dd = 0;
+    let next = 1;
+    grid[0][p] = v;
+    for (let k = 1; k <= steps; k++) {
+      const g = Math.max(0, 1 + m + s * draw());
+      unit *= g;
+      if (unit > peak) peak = unit;
+      else if (1 - unit / peak > dd) dd = 1 - unit / peak;
+      if (v > 0) { v = v * g + flowAt[k] * i.monthly; if (v <= 0) v = 0; }
+      if (k === markAt[next]) grid[next++][p] = v;
+    }
+    if (dd > 0.2) dd20++;
+    if (v <= 0) ruin++;
+  }
+  const paths = Array.from({ length: Math.min(24, i.sims) }, (_, p) => grid.map((g) => g[p]));
+  const sorted = grid.map((g) => g.slice().sort());
+  const finals = sorted[marks];
+  const invested = i.capital + months * i.monthly;
+  const losses = finals.reduce((c, v) => c + (v < invested ? 1 : 0), 0);
+  const pl = losses / i.sims;
+  // Wilson interval for a proportion; order statistics for quantiles.
+  const z = 1.96;
+  const nn = i.sims;
+  const mid = (pl + (z * z) / (2 * nn)) / (1 + (z * z) / nn);
+  const half = (z * Math.sqrt((pl * (1 - pl)) / nn + (z * z) / (4 * nn * nn))) / (1 + (z * z) / nn);
+  const qCI = (q: number): [number, number] => { const e = z * Math.sqrt((q * (1 - q)) / nn); return [quantile(finals, Math.max(0, q - e)), quantile(finals, Math.min(1, q + e))]; };
+  const tailN = Math.max(1, Math.floor(nn * 0.05));
+  const lo = quantile(finals, 0.002);
+  const hi = quantile(finals, 0.99);
+  const bins = 40;
+  const width = (hi - lo) / bins || 1;
+  const histogram = Array.from({ length: bins }, (_, b) => ({ from: lo + b * width, to: lo + (b + 1) * width, count: 0 }));
+  for (const v of finals) if (v >= lo && v <= hi) histogram[Math.min(bins - 1, Math.floor((v - lo) / width))].count++;
+  return {
+    input: i, invested, histogram, paths,
+    bands: sorted.map((g, k) => ({ t: markAt[k] / STEPS_PER_YEAR, q: PCTS.map((q) => quantile(g, q / 100)) })),
+    finals: PCTS.map((q) => quantile(finals, q / 100)),
+    probLoss: pl, probLossCI: [Math.max(0, mid - half), Math.min(1, mid + half)],
+    medianCI: qCI(0.5), p5CI: qCI(0.05),
+    mean: finals.reduce((a, b) => a + b, 0) / nn,
+    var95: quantile(finals, 0.05) / invested - 1,
+    cvar95: finals.subarray(0, tailN).reduce((a, b) => a + b, 0) / tailN / invested - 1,
+    probDD20: dd20 / nn, probRuin: ruin / nn,
+  };
+}

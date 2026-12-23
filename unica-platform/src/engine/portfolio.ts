@@ -1,0 +1,88 @@
+import { HOLDINGS, LIMITS, PILLARS, PUBLISHED } from '../data/portfolio';
+import type { AssetClass, PillarId } from '../data/types';
+import { dot, sum, type Vec } from './linalg';
+import { toVec, type RiskModel } from './model';
+import { decompose, diversificationRatio, hhi, parametricVar, type RiskResult } from './risk';
+
+export type Weights = Record<string, number>;
+/** Weights are percent; this is the tolerance for “adds up to 100%”. */
+export const TOLERANCE = 0.005;
+
+export const totalWeight = (w: Weights) => sum(HOLDINGS.map((h) => w[h.id] ?? 0));
+export const isReconciled = (w: Weights) => Math.abs(totalWeight(w) - 100) <= TOLERANCE;
+export const pillarWeight = (w: Weights, p: PillarId) => sum(HOLDINGS.filter((h) => h.pillar === p).map((h) => w[h.id] ?? 0));
+export const classWeight = (w: Weights, c: AssetClass) => sum(HOLDINGS.filter((h) => h.assetClass === c).map((h) => w[h.id] ?? 0));
+export const sameWeights = (a: Weights, b: Weights) => HOLDINGS.every((h) => Math.abs((a[h.id] ?? 0) - (b[h.id] ?? 0)) < 1e-9);
+
+/** Scales every weight so the total is 100%. Null when there is nothing to scale. */
+export function normalise(w: Weights): Weights | null {
+  const t = totalWeight(w);
+  if (!(t > 0)) return null;
+  return Object.fromEntries(HOLDINGS.map((h) => [h.id, ((w[h.id] ?? 0) * 100) / t]));
+}
+
+/** Changes one pillar's total, scaling the holdings inside it in proportion. */
+export function scalePillar(w: Weights, p: PillarId, target: number): Weights {
+  const members = HOLDINGS.filter((h) => h.pillar === p);
+  const now = pillarWeight(w, p);
+  const base = PILLARS.find((x) => x.id === p)!.weight;
+  const next = { ...w };
+  for (const m of members) next[m.id] = now > 0 ? (w[m.id] * target) / now : (m.weight * target) / base;
+  return next;
+}
+
+export interface Analysis {
+  w: Vec;
+  total: number;
+  reconciled: boolean;
+  ret: number;
+  risk: RiskResult;
+  sharpe: number;
+  var95: number;
+  cvar95: number;
+  hhi: number;
+  effective: number;
+  top5: number;
+  largest: { id: string; weight: number };
+  diversification: number;
+}
+
+/** Everything that follows from weights plus a risk model. Null unless the weights add up to 100%. */
+export function analyse(weights: Weights, m: RiskModel): Analysis | null {
+  if (!isReconciled(weights) || HOLDINGS.some((h) => !((weights[h.id] ?? 0) >= 0))) return null;
+  const w = toVec(weights);
+  const risk = decompose(w, m.cov);
+  const ret = dot(w, m.mu);
+  const tail = parametricVar(ret, risk.vol, 1, 95, 't5');
+  const sorted = HOLDINGS.map((h) => ({ id: h.id, weight: weights[h.id] ?? 0 })).sort((a, b) => b.weight - a.weight);
+  const conc = hhi(w);
+  return {
+    w, risk, ret, total: totalWeight(weights), reconciled: true,
+    sharpe: (ret - PUBLISHED.riskFree / 100) / risk.vol,
+    var95: tail.var, cvar95: tail.cvar,
+    hhi: conc, effective: 1 / conc,
+    top5: sum(sorted.slice(0, 5).map((x) => x.weight)),
+    largest: sorted[0],
+    diversification: diversificationRatio(w, m.vols, risk.vol),
+  };
+}
+
+export interface Check { id: string; label: string; ok: boolean; detail: string }
+const f = (x: number, d = 1) => `${x.toFixed(d)}%`;
+
+/** The mandate limits, applied to any set of weights. */
+export function checkLimits(w: Weights, vol: number | null): Check[] {
+  const band = (c: AssetClass, label: string): Check => {
+    const x = classWeight(w, c);
+    const [lo, hi] = LIMITS[c];
+    return { id: c, label: `${label} ${lo}–${hi}%`, ok: x >= lo - TOLERANCE && x <= hi + TOLERANCE, detail: f(x) };
+  };
+  const stock = HOLDINGS.filter((h) => h.assetClass === 'Equity').reduce((a, h) => ((w[h.id] ?? 0) > (w[a.id] ?? 0) ? h : a));
+  const theme = Math.max(pillarWeight(w, 'ai'), pillarWeight(w, 'pqs'));
+  return [
+    { id: 'vol', label: `Volatility up to ${LIMITS.vol}%`, ok: vol !== null && vol * 100 <= LIMITS.vol + TOLERANCE, detail: vol === null ? 'Not calculable' : f(vol * 100) },
+    { id: 'stock', label: `Single stock up to ${LIMITS.stock}%`, ok: (w[stock.id] ?? 0) <= LIMITS.stock + TOLERANCE, detail: `${stock.name} ${f(w[stock.id] ?? 0)}` },
+    { id: 'theme', label: `Single theme up to ${LIMITS.theme}%`, ok: theme <= LIMITS.theme + TOLERANCE, detail: `Largest ${f(theme)}` },
+    band('Equity', 'Equities'), band('Bond', 'Bonds'), band('Commodity', 'Commodities'),
+  ];
+}
