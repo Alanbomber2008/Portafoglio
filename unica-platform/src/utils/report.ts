@@ -97,7 +97,7 @@ export function buildReport(r: ReportInput): jsPDF {
       const v = (['t5', 'normal'] as const).flatMap((d) => ([95, 99] as const).map((c) => { const q = parametricVar(a.ret, a.risk.vol, 1, c, d); return [d === 't5' ? 'Student-t, 5 df' : 'Normal', `${c}%`, frac(-q.var), eur(-q.var * s.capital), frac(-q.cvar), eur(-q.cvar * s.capital)]; }));
       h2('Value at risk, one year', 35);
       table(['Distribution', 'Confidence', 'VaR', 'VaR in euro', 'CVaR', 'CVaR in euro'], v, [1, 2, 3, 4, 5]);
-      h2('Ten largest contributions to risk', 60);
+      h2('Ten largest contributions to risk', 75);
       bars(HOLDINGS.map((h, i) => ({ name: h.name.replace(' (iShares)', ''), v: [a.risk.share[i] * 100], color: hex(PILLARS.find((p) => p.id === h.pillar)!.color) })).sort((x, z) => z.v[0] - x.v[0]).slice(0, 10), [NAVY], (q) => pct(q));
       table(['Concentration', 'Value'], [['Effective number of holdings', num(a.effective, 1)], ['Five largest holdings', pct(a.top5)], ['Diversification ratio', num(a.diversification)]], [1]);
       h2('Original portfolio in observed events', 40);
@@ -137,7 +137,7 @@ export function buildReport(r: ReportInput): jsPDF {
       table(['Pillar', 'Contribution', 'In euro'], PILLARS.map((p) => { const q = cur.rows.reduce((z, x, i) => z + (HOLDINGS[i].pillar === p.id ? x.contribution : 0), 0); return [p.name, frac(q, 2, true), eur(q * s.capital)]; }), [1, 2], ['Total', frac(cur.total, 2, true), eur(cur.total * s.capital)]);
     }
     if (id === 'compare') {
-      h1('Comparison', 60);
+      h1('Comparison', 100);
       const cols = [{ name: 'Original', a: o, weights: ORIGINAL_WEIGHTS as Record<string, number>, capital: CAPITAL }, ...(r.asPublished ? [] : [{ name: 'This portfolio', a, weights: s.weights, capital: s.capital }]), ...r.others].slice(0, 6);
       if (cols.length < 2) para('Only the original portfolio is available. Change the allocation or save a scenario to compare it.');
       else {
