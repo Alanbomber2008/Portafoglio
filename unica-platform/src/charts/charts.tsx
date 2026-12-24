@@ -105,6 +105,8 @@ export function Lines({ data, series: all, fmt, xFmt, height = 280, label, numer
   const [drag, setDrag] = useState<[string | number, string | number] | null>(null);
   const ticks = useMemo(() => roundTicks([...refs.flatMap((q) => (q.y === undefined ? [] : [q.y])), ...series.flatMap((s) => data.map((d) => d[s.key] as number | null))]), [data, series.map((s) => s.key).join(), refs.map((q) => q.y).join()]);
   const xs = numericX ? data.map((d) => Number(d.x)) : [], x0 = Math.min(...xs), x1 = Math.max(...xs);
+  // A vertical line carries its name on the side with more room.
+  const early = (x: number | string) => (numericX ? (Number(x) - x0) / (x1 - x0) : data.findIndex((d) => d.x === x) / data.length) < 0.5;
   const pull = onRange && {
     onMouseDown: (e: Mouse) => { if (e.activeLabel !== undefined) setDrag([e.activeLabel, e.activeLabel]); },
     onMouseMove: (e: Mouse) => { if (drag && e.activeLabel !== undefined && e.activeLabel !== drag[1]) setDrag([drag[0], e.activeLabel]); },
@@ -123,7 +125,7 @@ export function Lines({ data, series: all, fmt, xFmt, height = 280, label, numer
           {series.map((s) => area
             ? <Area key={s.key} dataKey={s.key} name={s.name} stroke={s.color} fill={s.color} fillOpacity={0.14} strokeWidth={1.6} dot={false} {...move} />
             : <Line key={s.key} dataKey={s.key} name={s.name} stroke={s.color} strokeWidth={2} strokeDasharray={s.dash ? '5 4' : undefined} dot={data.length < 14 ? (d: { key?: Key | null; cx?: number; cy?: number }) => <circle key={d.key} cx={d.cx} cy={d.cy} r={d.cy == null ? 0 : 3} fill="#fff" stroke={s.color} strokeWidth={2} /> : false} {...move} connectNulls={false} />)}
-          {refs.map((q) => <ReferenceLine key={q.name} x={q.x} y={q.y} stroke={q.color ?? '#56637a'} strokeDasharray="4 4" label={{ value: q.name, position: q.y === undefined ? 'insideTopRight' : 'insideBottomRight', fill: '#3d4a60', fontSize: 12.8 * z }} />)}
+          {refs.map((q) => <ReferenceLine key={q.name} x={q.x} y={q.y} stroke={q.color ?? '#56637a'} strokeDasharray="4 4" label={{ value: q.name, position: q.x === undefined ? 'insideBottomRight' : early(q.x) ? 'insideTopLeft' : 'insideTopRight', fill: '#3d4a60', fontSize: 12.8 * z }} />)}
           {drag && <ReferenceArea x1={drag[0]} x2={drag[1]} fill="#0b4a82" fillOpacity={0.1} />}
           {zoom && data.length > 24 && <Brush dataKey="x" height={26} travellerWidth={12} stroke="#8fa9c4" fill="#f2f5f8" tickFormatter={() => ''} />}
         </ComposedChart>

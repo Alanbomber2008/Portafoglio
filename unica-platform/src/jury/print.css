@@ -58,7 +58,6 @@
 .g-2.even { grid-template-columns: 1fr 1fr; }
 .g-wide { grid-template-columns: 1.55fr 1fr; }
 .g-side { grid-template-columns: 270px 1fr; }
-.g-side.wide { grid-template-columns: 1fr 1fr; }
 .g-heat { grid-template-columns: 1.4fr 1fr; }
 .g-3 { grid-template-columns: repeat(3, 1fr); }
 /* Nothing on paper can scroll, be tapped or be picked. */
@@ -69,8 +68,6 @@
 .sheet .flow-head { margin-top: 0; display: flex; gap: 40px; align-items: center; }
 .sheet .flow-head > div + div { display: block; }
 .sheet .flow-box { margin-top: 0; }
-.sheet .flusso > div > ul { margin-top: 4px; }
-.sheet .flusso .chip { border: 0; min-height: 0; }
 .sheet .flusso { padding-block: 12px 6px; }
 .sheet .anni canvas { height: 368px; }
 .sheet .years-read { display: block; margin-top: 8px; }

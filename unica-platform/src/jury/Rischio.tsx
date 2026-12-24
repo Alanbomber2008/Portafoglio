@@ -39,7 +39,7 @@ export function lossRows(p: Portfolio, r: Vec | null) {
 }
 export const LOSS_HEAD = ['Orizzonte e metodo', 'VaR 95%', 'CVaR 95%', 'VaR 99%', 'CVaR 99%'];
 /** Weeks from the peak to the low and back up; a plus means that the way up is not over. */
-export const spell = (e: Episode, n: number) => `${e.low - e.from} giù, ${e.to === null ? `${n - 1 - e.low}+` : e.to - e.low} su`;
+export const spell = (e: Episode, n: number) => `${e.low - e.from}\u00a0giù, ${e.to === null ? `${n - 1 - e.low}+` : e.to - e.low}\u00a0su`;
 
 export function Rischio() {
   const p = usePortfolio(), show = usePresenting();
