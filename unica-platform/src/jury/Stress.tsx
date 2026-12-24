@@ -1,38 +1,32 @@
 import { useMemo, useState } from 'react';
 import { Bars, INK, Lines } from '../charts/charts';
-import { Waterfall, type Step } from '../charts/Waterfall';
+import { Waterfall } from '../charts/Waterfall';
 import { Gate } from '../components/Gate';
 import { Notice, Scroll, Seg, signTone, Swatch } from '../components/ui';
-import { EPISODES, HOLDINGS, PILLAR, PILLARS } from '../data/portfolio';
+import { EPISODES, HOLDINGS, PILLAR } from '../data/portfolio';
 import type { Bucket } from '../data/types';
+import { lossSteps } from '../engine/compare';
 import { betas, CRISES, rebound, replay } from '../engine/market';
 import { ORIGINAL_VEC } from '../engine/model';
 import { BUCKETS, bucketBetas, FACTORS, factorShock, FLAT_BETAS, instrumentMoves, NO_FACTORS, runStress, SCENARIOS, type Factors, type Shock } from '../engine/stress';
 import { readSwan, recovery, scaleShock, shortName, swanName } from '../engine/swan';
 import { day, eur, eurM, frac, num, pct, points } from '../utils/format';
 import { setShock, usePortfolio, type Portfolio } from '../utils/store';
-import { Card, Frame, Kpi, Kpis, signed, Slide, useHeight, usePresenting } from './kit';
+import { Card, Frame, Kpi, Kpis, signed, Slide, usePresenting } from './kit';
 import { benchName, source, useControl } from './shared';
 
-/** Loss by pillar, each with its holdings, deepest first. `moves` is null for a holding that did not trade yet. */
-export function lossSteps(w: number[], moves: (number | null)[]): Step[] {
-  const part = w.map((x, i) => x * (moves[i] ?? 0));
-  return PILLARS.map((x) => {
-    const items = HOLDINGS.flatMap((h, i) => (h.pillar === x.id && w[i] > 0 && moves[i] !== null ? [{ id: h.id, name: shortName(h.id), color: x.color, value: part[i], note: frac(moves[i], 0, true) }] : [])).sort((a, b) => a.value - b.value);
-    return { id: x.id as string, name: x.name, color: x.color, value: items.reduce((s, q) => s + q.value, 0), items };
-  }).sort((a, b) => a.value - b.value);
-}
 /** Every crisis the prices in use cover, for a set of weights. */
 export const crises = (p: Portfolio, w: number[], cost: number, weeks: number) => (p.market ? CRISES.flatMap((c) => { const r = replay(p.market!, c, w, cost, weeks); return r ? [{ c, r }] : []; }) : []);
 
 type Mode = 'real' | 'what' | 'custom';
 export function Stress() {
-  const p = usePortfolio(), show = usePresenting(), cost = p.slippage / 1e4, tall = useHeight(360, 4), bench = benchName(p);
+  const p = usePortfolio(), show = usePresenting(), cost = p.slippage / 1e4, bench = benchName(p);
   const [kind, setKind] = useControl('stressKind');
   const [crisis, setCrisis] = useControl('crisis');
   const [weeks, setWeeks] = useControl('weeks');
   const [back, setBack] = useControl('back');
-  const [open, setOpen] = useState<string | null>(null);
+  /** Until a pillar is chosen, the one that loses most is open. */
+  const [open, setOpen] = useState<string | null | undefined>(undefined);
   const w = p.current?.w;
   const runs = useMemo(() => (w ? crises(p, w, cost, weeks) : []), [p.market, w, cost, weeks]), before = useMemo(() => crises(p, ORIGINAL_VEC, cost, weeks), [p.market, cost, weeks]);
   const at = runs.find((x) => x.c.id === crisis) ?? runs[0], mode: Mode = kind === 'real' ? 'real' : p.factors ? 'custom' : 'what';
@@ -58,10 +52,10 @@ export function Stress() {
         {BUCKETS.map((b) => <Slide key={b.id} label={b.label} unit="(%)" value={p.shock.buckets[b.id]} min={-60} max={40} lo={-100} hi={300} onChange={(v) => edit({ buckets: { ...p.shock.buckets, [b.id]: v } as Record<Bucket, number> })} />)}{mode === 'what' && <Slide label="EUR/USD" unit="(%)" value={p.shock.eurusd} min={-30} max={30} lo={-60} hi={200} onChange={(eurusd) => edit({ eurusd })} />}</div></details>;
       return (
         <Frame id="stress" pick={<Seg label="Tipo di stress" value={mode} onChange={go} options={[{ id: 'real', label: 'Crisi reali' }, { id: 'what', label: 'Scenari' }, { id: 'custom', label: 'Su misura' }]} />}
-          basis={mode === 'real' ? [source.prices(p), ['historical', 'Pesi di oggi portati dentro crisi avvenute: date di inizio e minimo decise dal mercato, non da noi.']] : [['hypothetical', 'Variazioni illustrative in cifre tonde, scelte per questo sito: non sono previsioni, stime o dati del report.'], ...(mode === 'custom' ? [p.panel?.bench ? ['estimated', 'Le azioni seguono i beta misurati sui prezzi in uso.'] : ['assumed', 'Senza prezzi, ogni azione segue il mercato uno a uno.']] as ['estimated' | 'assumed', string][] : [])]}
-          cautions={[...(real?.absent.length ? [`${real.absent.map(shortName).join(', ')} non era quotata: esclusa (${frac(real.absentWeight)}), gli altri pesi salgono in proporzione.`] : []), ...(mode === 'real' ? ['Ribilanciare esattamente al minimo è possibile solo a posteriori.'] : mode === 'custom' && p.factors && Object.values(p.factors).filter(Boolean).length > 1 ? ['I fattori si sovrappongono: una crisi del credito contiene già azioni in calo, quindi sommarne diversi conta due volte parte del danno.'] : [])]}
+          basis={mode === 'real' ? [source.crises(p), ['historical', 'Pesi di oggi portati dentro crisi avvenute: date di inizio e minimo decise dal mercato, non da noi.']] : [['hypothetical', 'Variazioni illustrative in cifre tonde, scelte per questo sito: non sono previsioni, stime o dati del report.'], ...(mode === 'custom' ? [p.panel?.bench ? ['estimated', 'Le azioni seguono i beta misurati sui prezzi in uso.'] : ['assumed', 'Senza prezzi, ogni azione segue il mercato uno a uno.']] as ['estimated' | 'assumed', string][] : [])]}
+          cautions={[...(real?.absent.length ? [`${real.absent.map(shortName).join(', ')} non era quotata: esclusa (${frac(real.absentWeight)}), gli altri pesi salgono in proporzione.`] : []), ...(mode === 'real' ? ['Ribilanciare esattamente al minimo è possibile solo a posteriori.'] : ['Qui ribilanciare conviene per costruzione, perché ogni prezzo recupera la stessa quota. Se chi è sceso di più non risale, il risultato si rovescia.']), ...(mode === 'custom' && p.factors && Object.values(p.factors).filter(Boolean).length > 1 ? ['I fattori si sovrappongono: una crisi del credito contiene già azioni in calo, quindi sommarne diversi conta due volte parte del danno.'] : [])]}
           kpis={<Kpis>
-            <Kpi label="Perdita al minimo" value={frac(r.loss, 1, true)} tone={signTone(r.loss)} sub={p.modified ? `originale ${frac(orig.loss, 1, true)}` : eurM(r.loss * p.capital)} />
+            <Kpi label="Perdita al minimo" value={frac(r.loss, 1, true)} tone={signTone(r.loss)} sub={p.reweighted ? `originale ${frac(orig.loss, 1, true)}` : eurM(r.loss * p.capital)} />
             {real && <Kpi label={bench} value={frac(real.bench, 1, true)} sub="stesso periodo" />}
             <Kpi label="Rialzo per recuperare" value={r.loss < 0 ? frac(recovery(-r.loss), 1, true) : '–'} sub={r.loss < 0 ? 'dal punto più basso' : 'nessuna perdita'} />
             <Kpi label="Senza ribilanciare" value={frac(r.hold, 1, true)} sub={later} />
@@ -88,9 +82,9 @@ export function Stress() {
           </>}>
           {mode === 'real' && !at ? <Notice tone="warn">{p.market ? 'I prezzi importati non coprono nessuna delle cinque crisi, o manca la serie di confronto.' : 'Prezzi reali non presenti in questo file.'} Restano gli scenari ipotetici: <button type="button" className="link" onClick={() => go('what')}>apri gli scenari</button>.</Notice>
             : <div className="split wide">
-              {real ? <Card title={`${at.c.name}, ${day(real.start)} – ${day(real.until)}`} kind="historical"><Lines label="Valore durante e dopo la crisi" height={tall} data={real.path.map((q) => ({ x: q.date, h: q.hold * 100, r: q.date >= real.end ? q.rebalanced * 100 : null, w: q.bench * 100 }))} series={[{ key: 'h', name: 'Senza ribilanciare', color: INK.grey }, { key: 'r', name: 'Ribilanciato al minimo', color: INK.navy }, { key: 'w', name: bench, color: INK.gold }]} xFmt={(x) => day(String(x))} fmt={(v) => num(v, 0)} refs={[{ x: real.end, name: 'Minimo' }]} /></Card>
-                : <Card title={p.shockName} kind="hypothetical"><Bars label="Risultato con e senza ribilanciamento, per quota recuperata" height={tall} data={[{ name: 'Al minimo', h: r.loss * 100, r: r.loss * 100 }, ...[25, 50, 75, 100].map((q) => { const z = rebound(a.w, flat, q / 100, cost); return { name: show ? `${q}%` : `Recupero ${q}%`, h: z.hold * 100, r: z.rebalanced * 100 }; })]} series={[{ key: 'h', name: 'Senza ribilanciare', color: INK.grey }, { key: 'r', name: 'Ribilanciato al minimo', color: INK.navy }]} fmt={(v) => pct(v, v % 1 ? 1 : 0)} /></Card>}
-              <Card title="Da dove viene la perdita" kind={real ? 'historical' : 'hypothetical'}><Waterfall steps={steps} total={r.loss} totalName="Portafoglio" fmt={(v) => frac(v, 1, true)} open={open} onOpen={setOpen} />{!show && <p className="hint">Scegli un pilastro per vedere i suoi strumenti, con la variazione del prezzo.</p>}</Card>
+              {real ? <Card title={`${at.c.name}, ${day(real.start)} – ${day(real.until)}`} kind="historical"><Lines label="Valore durante e dopo la crisi" height={360} data={real.path.map((q) => ({ x: q.date, h: q.hold * 100, r: q.date >= real.end ? q.rebalanced * 100 : null, w: q.bench * 100 }))} series={[{ key: 'h', name: 'Senza ribilanciare', color: INK.grey }, { key: 'r', name: 'Ribilanciato al minimo', color: INK.navy }, { key: 'w', name: bench, color: INK.gold }]} xFmt={(x) => day(String(x))} fmt={(v) => num(v, 0)} refs={[{ x: real.end, name: 'Minimo' }]} /></Card>
+                : <Card title={p.shockName} kind="hypothetical"><Bars label="Risultato con e senza ribilanciamento, per quota recuperata" height={360} data={[{ name: 'Al minimo', h: r.loss * 100, r: r.loss * 100 }, ...[25, 50, 75, 100].map((q) => { const z = rebound(a.w, flat, q / 100, cost); return { name: show ? `${q}%` : `Recupero ${q}%`, h: z.hold * 100, r: z.rebalanced * 100 }; })]} series={[{ key: 'h', name: 'Senza ribilanciare', color: INK.grey }, { key: 'r', name: 'Ribilanciato al minimo', color: INK.navy }]} fmt={(v) => pct(v, v % 1 ? 1 : 0)} /></Card>}
+              <Card title="Da dove viene la perdita" kind={real ? 'historical' : 'hypothetical'}><Waterfall steps={steps} total={r.loss} totalName="Portafoglio" fmt={(v) => frac(v, 1, true)} open={open === undefined && !show ? steps[0].id : open} onOpen={setOpen} />{!show && <p className="hint">Scegli un pilastro per vedere i suoi strumenti, con la variazione del prezzo.</p>}</Card>
             </div>}
         </Frame>);
     }}</Gate>

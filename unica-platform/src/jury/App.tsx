@@ -1,11 +1,12 @@
-import { Activity, Component, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Activity, Component, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Zoom } from '../charts/charts';
 import { DenseMode, Notice } from '../components/ui';
 import { isReconciled, normalise, totalWeight } from '../engine/portfolio';
 import { day, num } from '../utils/format';
 import { setState, storageFailed, usePortfolio } from '../utils/store';
 import { BlackLitterman } from './BlackLitterman';
 import { BlackSwan } from './BlackSwan';
-import { Presenting } from './kit';
+import { Presenting, useScale } from './kit';
 import { Dossier } from './Dossier';
 import { Matrice } from './Matrice';
 import { Method } from './Method';
@@ -66,7 +67,8 @@ export function App() {
     window.addEventListener('keydown', print);
     return () => window.removeEventListener('keydown', print);
   }, []);
-  useEffect(() => { document.documentElement.classList.toggle('presenting', at.show); }, [at.show]);
+  const scale = useScale(at.show);
+  useLayoutEffect(() => { const page = document.documentElement; page.classList.toggle('presenting', at.show); page.style.fontSize = scale === 1 ? '' : `${16 * scale}px`; }, [at.show, scale]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
@@ -93,7 +95,7 @@ export function App() {
   const total = totalWeight(p.weights);
   const real = p.basis === 'market' && !!p.market && !!p.imported;
   return (
-    <DenseMode><Presenting value={at.show}>
+    <DenseMode><Zoom value={scale}><Presenting value={at.show}>
       <header className="bar">
         <div className="wrap bar-row">
           <strong className="brand">UNICA</strong>
@@ -128,6 +130,6 @@ export function App() {
       </main>
       <Method open={drawer === 'dati'} close={shut} p={p} />
       <Scenari open={drawer === 'scenari'} close={shut} p={p} />
-    </Presenting></DenseMode>
+    </Presenting></Zoom></DenseMode>
   );
 }

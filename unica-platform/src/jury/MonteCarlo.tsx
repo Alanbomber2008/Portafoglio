@@ -8,7 +8,7 @@ import { reaching, samplingError, validateMv, type McMethod, type MvInput, type 
 import { csv, download, eur, eurM, frac, it, num, pct, stamp } from '../utils/format';
 import { setState, usePortfolio } from '../utils/store';
 import { inBackground, useTask } from '../utils/useTask';
-import { Card, Keep, Frame, Kpi, Kpis, Slide, Table, useHeight, usePresenting } from './kit';
+import { Card, Keep, Frame, Kpi, Kpis, Slide, Table, usePresenting, Working } from './kit';
 import { cautions, mcInput, source, useControl } from './shared';
 
 export const METHODS: { id: McMethod; label: string }[] = [{ id: 't', label: 'Student-t' }, { id: 'normal', label: 'Normale' }, { id: 'bootstrap', label: 'Bootstrap' }];
@@ -22,7 +22,7 @@ export const MODEL_ROWS: { label: string; of: (r: MvResult, target: number) => s
 ];
 
 export function MonteCarlo() {
-  const p = usePortfolio(), show = usePresenting(), a = p.current, m = p.model, tall = useHeight(330, 13);
+  const p = usePortfolio(), show = usePresenting(), a = p.current, m = p.model;
   const [method, setMethod] = useControl('mcMethod');
   const [f, setF] = useControl('mc');
   const [recentre, setRecentre] = useControl('recentre');
@@ -32,7 +32,7 @@ export function MonteCarlo() {
   const parts = [a, m, p.panel, p.capital, p.slippage, p.fee, f, recentre, reb];
   const input = useMemo(() => mcInput(p, { mc: f, mcMethod: method, recentre, mcReb: reb }), [...parts, method]);
   const problem = input ? validateMv(input) : 'I pesi devono sommare a 100%.';
-  const { result, error, done, run } = useTask<MvResult>();
+  const { result, error, done, progress, run } = useTask<MvResult>();
   // Compared by reference: any change makes a new input.
   const fresh = done?.kind === 'mv' && done.input === input;
   useEffect(() => {
@@ -45,24 +45,33 @@ export function MonteCarlo() {
   const side = useTask<MvResult[]>(), inputs = useMemo(() => others.map((x) => x.input), [others]), sideFresh = side.done?.kind === 'mvs' && side.done.inputs === inputs;
   const compare = () => side.run({ kind: 'mvs', inputs: inputs as MvInput[] });
   // Long runs, and browsers that would freeze meanwhile, wait for a click.
-  useEffect(() => { if (fresh && !sideFresh && !problem && inBackground() && f.sims * f.years <= 30000) compare(); }, [fresh, sideFresh, problem, inputs]);
+  useEffect(() => { if (fresh && !show && !sideFresh && !problem && inBackground() && f.sims * f.years <= 60000) compare(); }, [fresh, show, sideFresh, problem, inputs]);
   const r = result, want = r ? goal(r, target) : 0, hit = r ? reaching(r, want) : 0;
   const observed = useMemo(() => { const P = p.panel; return P && a ? shape(P.rets[0].map((_, k) => a.w.reduce((s, x, i) => s + x * P.rets[i][k], 0))) : null; }, [p.panel, a]);
   const rel = (x: number) => frac((x - r!.invested) / r!.paidIn, 1, true), give = (x: number) => `± ${num(samplingError(x, r!.input.sims) * 100, 1)} di errore campionario`;
   const model = (id: McMethod) => (id === method ? r : sideFresh ? side.result?.[others.findIndex((x) => x.id === id)] ?? null : null);
-  const save = () => r && download(`unica-monte-carlo-${stamp()}.csv`, csv([['modello', METHODS.find((x) => x.id === method)!.label], ['percorsi', r.input.sims], ['seme', f.seed], [], ['anni', ...PCTS.map((q) => `p${q}`)], ...r.bands.map((b) => [+b.t.toFixed(3), ...b.q.map((x) => Math.round(x))])]), 'text/csv');
+  // Everything needed to run it again, taken from the result and not from the sliders.
+  const save = () => {
+    if (!r) return;
+    const i = r.input, only = i.method === 't' ? [['gradi di libertà', i.df]] : i.method === 'bootstrap' ? [['blocco, settimane', i.block], ['rendimenti medi', i.recentre ? 'attesi' : 'passati']] : [];
+    download(`unica-monte-carlo-${stamp()}.csv`, csv([
+      ['modello', METHODS.find((x) => x.id === i.method)!.label], ...only, ['percorsi', i.sims], ['seme', i.seed], ['anni', i.years], ['capitale iniziale', i.capital], ['versamento mensile', i.monthly], ['ribilanciamento', i.rebalance === 'quarterly' ? 'trimestrale' : 'mai'],
+      ['base', (i.method === 'bootstrap' ? source.prices(p) : source.risk(p))[1]], ['valore atteso', Math.round(r.mean)], ['probabilità di perdita', +r.probLoss.toFixed(4)], ['VaR 95%', +r.var95.toFixed(4)], ['CVaR 95%', +r.cvar95.toFixed(4)],
+      [], ['anno', ...PCTS.map((q) => `p${q}`)], ...r.bands.map((b) => [+b.t.toFixed(3), ...b.q.map((x) => Math.round(x))]),
+    ]), 'text/csv');
+  };
   return (
     <Frame id="mc" pick={<Seg label="Modello" value={method} onChange={setMethod} options={METHODS} />}
       basis={[['simulated', `${it(f.sims)} percorsi settimanali, seme ${f.seed}: a parità di dati e seme il risultato è identico.`], method === 'bootstrap' ? source.prices(p) : source.risk(p), recentre || method !== 'bootstrap' ? source.expected(p) : ['historical', 'Rendimenti medi presi dal passato, che gode del senno di poi.'], ...(method === 't' ? [['assumed', `Code grasse con ${f.df} gradi di libertà${observed ? `; le settimane osservate ne suggeriscono circa ${observed.nu}` : ''}.`] as ['assumed', string]] : [])]}
       cautions={[...cautions(p), 'Sono stime condizionate alle ipotesi, non previsioni: l’errore campionario misura solo il numero di percorsi, non l’errore del modello.']}
-      kpis={r ? <Kpis>
+      kpis={r ? <Kpis stale={!fresh}>
         <Kpi label="Valore mediano" value={eurM(r.finals[3])} sub={`${rel(r.finals[3])} in ${years(r.input.years)}`} hint="Metà dei percorsi finisce sopra, metà sotto" />
         <Kpi label="Valore atteso" value={eurM(r.mean)} sub={`${rel(r.mean)}, la media dei percorsi`} hint="Supera la mediana perché pochi percorsi crescono molto" />
         <Kpi label="Da P5 a P95" value={`${eurM(r.finals[0], 1).replace(/\s.*/, '')} – ${eurM(r.finals[6], 1)}`} sub="nove percorsi su dieci" />
         <Kpi label="Probabilità di perdita" value={frac(r.probLoss)} sub={r.probRuin ? `capitale esaurito ${frac(r.probRuin)}` : give(r.probLoss)} hint="Finire sotto il capitale versato" />
         <Kpi label={`Obiettivo ${pct(target, 0, true)}`} value={frac(hit)} sub={give(hit)} hint={`Finire ad almeno ${eur(want)}`} />
         <Kpi label="VaR 95%" value={frac(r.var95, 1, true)} sub={`CVaR ${frac(r.cvar95, 1, true)}`} hint="Sull’intero orizzonte, sul capitale versato" />
-      </Kpis> : <Kpis><Kpi label="Simulazione" value="…" sub={problem ?? 'in corso'} /></Kpis>}
+      </Kpis> : <Kpis><Kpi label="Simulazione" value={problem ? '–' : pct(progress, 0)} sub={problem ?? 'in corso'} /></Kpis>}
       controls={<>
         <h2>Capitale e obiettivo</h2>
         <NumField label="Capitale iniziale (€)" value={p.capital} min={1000} max={1e11} step={100000} onChange={(capital) => setState({ capital })} />
@@ -75,26 +84,26 @@ export function MonteCarlo() {
         {method === 'bootstrap' && <><Slide label="Blocco" unit="(settimane)" value={f.block} min={1} max={26} integer onChange={set('block')} /><label className="check"><input type="checkbox" checked={recentre} onChange={(e) => setRecentre(e.target.checked)} />Usa i rendimenti attesi, non quelli passati</label></>}
         <label className="check"><input type="checkbox" checked={reb === 'quarterly'} onChange={(e) => setReb(e.target.checked ? 'quarterly' : 'never')} />Ribilancia ogni trimestre</label>
         <div className="seed"><NumField label="Seme" value={f.seed} min={0} max={4294967295} step={1} integer onChange={set('seed')} /><button type="button" className="btn" onClick={() => set('seed')(Math.floor(Math.random() * 1e6))}>Nuovo seme</button></div>
-        <p role="status" className={problem || error ? 'text-loss' : 'text-muted'}>{problem ?? error ?? (fresh && r ? 'Risultato aggiornato.' : 'Calcolo in corso…')}</p>
+        <p role="status" className={problem || error ? 'text-loss' : 'text-muted'}>{problem ?? error ?? (fresh && r ? 'Risultato aggiornato.' : <Working progress={progress} />)}</p>
       </>}
       details={<>
         <p className="formula">rₜ = m + L z √((ν − 2) ÷ χ²ᵥ), LLᵀ = Σ ÷ 52, m = (1 + μ)^(1/52) − 1</p>
         <p>I 24 strumenti sono estratti insieme. Un solo χ² per settimana: condividono le settimane cattive. Il rendimento annuo diventa settimanale componendo, non dividendo per 52. Il bootstrap ripesca blocchi di settimane vere e non presume alcuna distribuzione. Costi: {num(p.slippage, 0)} punti base per scambio, {pct(p.fee, 2)} l’anno. <b>Errore campionario</b>: metà intervallo di Wilson al 95%.</p>
         {r && <Scroll><table className="tbl"><thead><tr><th>Percentile</th>{PCTS.map((q) => <th key={q} className="num">P{q}</th>)}</tr></thead><tbody><tr><td>Valore</td>{r.finals.map((x, i) => <td key={i} className="num">{eurM(x)}</td>)}</tr><tr><td>Rendimento</td>{r.finals.map((x, i) => <td key={i} className="num">{rel(x)}</td>)}</tr></tbody></table></Scroll>}
         <Scroll><table className="tbl"><thead><tr><th>Pubblicato nel report</th><th className="num">Anni</th><th className="num">P5</th><th className="num">Mediana</th><th className="num">P95</th><th className="num">CVaR 95%</th></tr></thead><tbody>{PUBLISHED_MC.map((x) => <tr key={x.model + x.years}><td>{x.model}</td><td className="num">{x.years}</td><td className="num">{pct(x.p5, 1, true)}</td><td className="num">{pct(x.median, 1, true)}</td><td className="num">{pct(x.p95, 1, true)}</td><td className="num">{pct(x.cvar, 1, true)}</td></tr>)}</tbody></table></Scroll>
-        <button type="button" className="btn" disabled={!r} onClick={save}>Percentili in CSV</button>
+        <button type="button" className="btn" disabled={!fresh} onClick={save}>Percentili in CSV</button>
       </>}>
-      {problem && <Notice tone="warn">{problem}</Notice>}
+      {problem && <Notice tone="warn">{problem}{r && ' Le cifre qui sotto sono dell’ultimo calcolo riuscito.'}</Notice>}
       {error && <Notice tone="error">{error}</Notice>}
       {r && <div className={`view ${fresh ? '' : 'stale'}`}>
-        <Keep on={[r, tall, target, show]}><div className="split wide">
-          <Card title="Valore nel tempo" kind="simulated"><Fan r={r} height={show ? tall : tall + 80} bandsOnly target={want} /></Card>
-          <Card title="Valore finale" kind="simulated"><Histogram r={r} height={tall} marks={[{ at: r.finals[3], name: 'Mediana', color: '#10243a' }, { at: want, name: 'Obiettivo', color: INK.gold }]} />{!show && <p className="hint">Fuori dal grafico lo 0,2% peggiore e l’1% migliore. Percorso peggiore: {eurM(r.worst)}. Drawdown mediano lungo il percorso: {frac(-r.ddMedian)}; uno su venti oltre {frac(-r.dd95, 0)}.</p>}</Card>
+        <Keep on={[r, target, show]}><div className="split wide">
+          <Card title="Valore nel tempo" kind="simulated"><Fan r={r} height={410} bandsOnly target={want} /></Card>
+          <Card title="Valore finale" kind="simulated"><Histogram r={r} height={330} marks={[{ at: r.finals[3], name: 'Mediana', color: '#10243a' }, { at: want, name: 'Obiettivo', color: INK.gold }]} />{!show && <p className="hint">Fuori dal grafico lo 0,2% peggiore e l’1% migliore. Percorso peggiore: {eurM(r.worst)}. Drawdown mediano lungo il percorso: {frac(-r.ddMedian)}; uno su venti oltre {frac(-r.dd95, 0)}.</p>}</Card>
         </div></Keep>
-        <Card title="Lo stesso portafoglio con tre modelli" kind="simulated" right={!sideFresh && (side.busy ? <span className="text-muted">Calcolo in corso…</span> : <button type="button" className="btn" disabled={!fresh} onClick={compare}>Calcola gli altri modelli</button>)}>
+        {!show && <Card title="Lo stesso portafoglio con tre modelli" kind="simulated" right={!sideFresh && (side.busy ? <span className="text-muted"><Working progress={side.progress} /></span> : <button type="button" className="btn" disabled={!fresh} onClick={compare}>Calcola gli altri modelli</button>)}>
           <Scroll><Table caption="Confronto dei tre modelli a parità di orizzonte, percorsi e seme" head={['', ...METHODS.map((x) => x.label)]} rows={MODEL_ROWS.map((row) => ({ key: row.label, cells: [row.label, ...METHODS.map((x) => { const q = model(x.id); return q ? row.of(q, target) : x.id === 'bootstrap' && !p.panel ? 'servono i prezzi' : '…'; })] }))} /></Scroll>
           {side.error && <p className="hint text-loss">{side.error}</p>}
-        </Card>
+        </Card>}
       </div>}
     </Frame>
   );

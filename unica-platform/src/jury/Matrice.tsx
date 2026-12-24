@@ -4,14 +4,14 @@ import { Heatmap } from '../charts/special';
 import { Gate } from '../components/Gate';
 import { Seg, Swatch } from '../components/ui';
 import { HOLDINGS, LIMITS, PILLAR, PILLARS } from '../data/portfolio';
-import { covFrom, dot, type Mat, type Vec } from '../engine/linalg';
+import { covFrom, dot, type Mat } from '../engine/linalg';
 import { rollingCorrelation } from '../engine/market';
 import { pairs, regimes, similarityOrder, type Regime } from '../engine/regimes';
-import { decompose, groupCorrelation, meanCorrelation, stressCorrelation } from '../engine/risk';
+import { decompose, groupCorrelation, meanCorrelation, shockAt, stressCorrelation, volAt } from '../engine/risk';
 import { shortName } from '../engine/swan';
 import { frac, num, pct } from '../utils/format';
 import { usePortfolio } from '../utils/store';
-import { Card, Keep, Frame, Kpi, Kpis, NoMarket, Slide, useHeight, usePresenting } from './kit';
+import { Card, Keep, Frame, Kpi, Kpis, NoMarket, Slide, usePresenting } from './kit';
 import { cautions, source, useControl } from './shared';
 import { month } from './Rischio';
 
@@ -20,13 +20,8 @@ const GROUPS = PILLARS.map((x) => HOLDINGS.flatMap((h, q) => (h.pillar === x.id 
 const NAMES = HOLDINGS.map((h) => shortName(h.id)), BY_PILLAR = GROUPS.flat();
 export const REGIME_NAME: Record<'all' | Regime, string> = { all: 'Tutte', calm: 'Calme', turbulent: 'Turbolente' };
 
-/** Volatility when every correlation moves a share k of the way to 1: a closed form, so the whole curve costs nothing. */
-export const volAt = (w: Vec, vols: Vec, vol: number, k: number) => Math.sqrt((1 - k) * vol ** 2 + k * dot(w, vols) ** 2);
-/** The shock at which the portfolio reaches a volatility; null when it never does. */
-export function shockAt(w: Vec, vols: Vec, vol: number, limit: number): number | null { const all = dot(w, vols) ** 2 - vol ** 2, k = (limit ** 2 - vol ** 2) / all; return all > 0 && k <= 1 ? Math.max(0, k) : null; }
-
 export function Matrice() {
-  const p = usePortfolio(), show = usePresenting(), tall = useHeight(178, 12, 2);
+  const p = usePortfolio(), show = usePresenting();
   const [by, setBy] = useState<'holding' | 'pillar'>('holding');
   const [focus, setFocus] = useState<number | null>(null);
   const [pair, setPair] = useControl('pair');
@@ -84,12 +79,12 @@ export function Matrice() {
           <div className="split matrix">
             <Keep on={[grid, by, pair, focus, setFocus]}><Card title={by === 'pillar' ? 'Correlazioni tra pilastri' : 'Correlazioni tra strumenti'} kind={now ? 'historical' : 'estimated'} className="heat">{grid && <Heatmap labels={grid.labels} matrix={grid.matrix} digits={by === 'pillar'} splits={splits} selected={by === 'holding' ? at : null} onPick={by === 'holding' ? (x, y) => x !== y && setPair([seq[x], seq[y]]) : undefined} onLabel={by === 'holding' ? (x) => setFocus(focus === seq[x] ? null : seq[x]) : undefined} focus={focus === null ? null : seq.indexOf(focus)} />}</Card></Keep>
             <div className="view">
-              <Keep on={[a, base, k, tall, show]}><Card title="Volatilità se le correlazioni salgono" kind="hypothetical"><Lines numericX height={tall} label="Volatilità del portafoglio al crescere dello shock di correlazione" data={Array.from({ length: 21 }, (_, q) => ({ x: q * 5, v: volAt(a.w, m!.vols, vol0, q / 20) * 100 }))} series={[{ key: 'v', name: 'Volatilità', color: INK.navy }]} fmt={(v) => pct(v, v % 1 ? 1 : 0)} xFmt={(x) => pct(Number(x), 0)} refs={[{ y: LIMITS.vol, name: `Limite ${LIMITS.vol}%`, color: INK.gold }, ...(k ? [{ x: k, name: `Shock ${k}%` }] : [])]} />
+              <Keep on={[a, base, k, show]}><Card title="Volatilità se le correlazioni salgono" kind="hypothetical"><Lines numericX height={178} label="Volatilità del portafoglio al crescere dello shock di correlazione" data={Array.from({ length: 21 }, (_, q) => ({ x: q * 5, v: volAt(a.w, m!.vols, vol0, q / 20) * 100 }))} series={[{ key: 'v', name: 'Volatilità', color: INK.navy }]} fmt={(v) => pct(v, v % 1 ? 1 : 0)} xFmt={(x) => pct(Number(x), 0)} refs={[{ y: LIMITS.vol, name: `Limite ${LIMITS.vol}%`, color: INK.gold }, ...(k ? [{ x: k, name: `Shock ${k}%` }] : [])]} />
                 {!show && <p className="hint">{breach === null ? 'Il limite del mandato non viene superato nemmeno con correlazioni pari a 1.' : breach === 0 ? 'Il limite del mandato è già superato senza alcuno shock.' : `Il limite del mandato si supera con uno shock del ${pct(breach * 100, 0)}. A 100% la diversificazione è nulla.`}</p>}</Card></Keep>
-              <Card title={focus === null ? 'Le coppie più legate' : `I più legati a ${NAMES[focus]}`} kind={now ? 'historical' : 'estimated'} right={focus !== null && <button type="button" className="btn" onClick={() => setFocus(null)}>Tutte</button>}>
+              {!show && <Card title={focus === null ? 'Le coppie più legate' : `I più legati a ${NAMES[focus]}`} kind={now ? 'historical' : 'estimated'} right={focus !== null && <button type="button" className="btn" onClick={() => setFocus(null)}>Tutte</button>}>
                 <div className="list pairs">{list.map((x) => { const on = (x.i === i && x.j === j) || (x.i === j && x.j === i); return <button key={`${x.i}-${x.j}`} type="button" className="choice" aria-pressed={on} onClick={() => setPair([x.i, x.j])}><span><Swatch color={PILLAR[HOLDINGS[x.i].pillar].color} />{NAMES[x.i]} e&ensp;<Swatch color={PILLAR[HOLDINGS[x.j].pillar].color} />{NAMES[x.j]}</span><span className="text-muted">{frac(a.w[x.i] + a.w[x.j])} del capitale</span><b>{num(x.v)}</b></button>; })}</div>
-              </Card>
-              <Keep on={[roll, tall, i, j]}><Card title={`${NAMES[i]} e ${NAMES[j]} nel tempo`} kind="historical">{i === j ? <div className="empty">Scegli due strumenti diversi.</div> : roll ? <Lines label="Correlazione sulle ultime 52 settimane" data={roll} series={[{ key: 'v', name: 'Correlazione a 52 settimane', color: INK.navy }]} fmt={(v) => num(v)} xFmt={(x) => month(String(x))} height={tall} /> : <NoMarket what="La correlazione nel tempo" />}</Card></Keep>
+              </Card>}
+              <Keep on={[roll, i, j]}><Card title={`${NAMES[i]} e ${NAMES[j]} nel tempo`} kind="historical">{i === j ? <div className="empty">Scegli due strumenti diversi.</div> : roll ? <Lines label="Correlazione sulle ultime 52 settimane" data={roll} series={[{ key: 'v', name: 'Correlazione a 52 settimane', color: INK.navy }]} fmt={(v) => num(v)} xFmt={(x) => month(String(x))} height={178} /> : <NoMarket what="La correlazione nel tempo" />}</Card></Keep>
             </div>
           </div>
         </Frame>);

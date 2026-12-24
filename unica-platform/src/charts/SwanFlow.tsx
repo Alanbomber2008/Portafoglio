@@ -13,21 +13,23 @@ const setSwan = (id: string, k = 1) => { const s = SCENARIOS.find((x) => x.id ==
 export const pickSwan = setSwan;
 
 /** One event, followed through the pillars to each holding. Ribbon width is money lost or gained. */
-export function SwanFlow({ p, a }: { p: Portfolio; a: Analysis }) {
+export function SwanFlow({ p, a, fill }: { p: Portfolio; a: Analysis; /** Takes the height that the page leaves free. */ fill?: boolean }) {
   const dense = useDense();
   const box = useRef<HTMLDivElement>(null);
-  const [W, setW] = useState(1000);
+  const [size, setSize] = useState({ w: 1000, h: 0 });
   const [on, setOn] = useState<string | null>(null);
-  useEffect(() => { const ro = new ResizeObserver(([e]) => setW(Math.max(280, e.contentRect.width))); ro.observe(box.current!); return () => ro.disconnect(); }, []);
-  const { preset, size } = readSwan(p.shockName);
+  useEffect(() => { const ro = new ResizeObserver(([e]) => setSize({ w: Math.max(280, e.contentRect.width), h: Math.floor(e.contentRect.height) })); ro.observe(box.current!); return () => ro.disconnect(); }, []);
+  const W = size.w;
+  const { preset, size: strength } = readSwan(p.shockName);
   const r = runStress(p.weights, p.shock);
   const rows = PILLARS.flatMap((x) => r.rows.map((q, i) => ({ ...q, h: HOLDINGS[i] })).filter((q) => q.h.pillar === x.id && q.before > 0).sort((u, v) => u.contribution - v.contribution));
   const sums = PILLARS.map((x) => ({ x, v: rows.filter((q) => q.h.pillar === x.id).reduce((s, q) => s + q.contribution, 0) }));
   const gross = rows.reduce((s, q) => s + Math.abs(q.contribution), 0);
   const top = Math.max(...rows.map((q) => Math.abs(q.contribution)), 1e-9);
 
-  const small = W < 620, RH = dense ? 19 : 23, gap = dense ? 9 : 13, pad = 6;
-  const k = Math.min(17 / top, 320 / (gross || 1));
+  const small = W < 620, gap = dense ? 9 : 13, pad = 6, breaks = Math.max(0, sums.filter(({ x }) => rows.some((q) => q.h.pillar === x.id)).length - 1);
+  const RH = fill && size.h ? Math.max(12, (size.h - 2 * pad - breaks * gap) / rows.length) : dense ? 19 : 23;
+  const k = fill ? Math.min((RH - 2) / top, (0.7 * RH * rows.length) / (gross || 1)) : Math.min(17 / top, 320 / (gross || 1));
   const x1 = small ? 78 : W * 0.34, x2 = small ? W - 178 : W * 0.7;
   let y = pad;
   const right = rows.map((q, i) => { if (i && q.h.pillar !== rows[i - 1].h.pillar) y += gap; const c = y + RH / 2; y += RH; return c; });
@@ -46,14 +48,14 @@ export function SwanFlow({ p, a }: { p: Portfolio; a: Analysis }) {
   const month = 1 / 12, z = (r.total - a.ret * month) / (a.risk.vol * Math.sqrt(month));
 
   return (
-    <div>
+    <div className="swan-flow">
       <div role="group" aria-label="Scegli un evento" className="flex flex-wrap justify-center gap-2">
-        {SCENARIOS.map((s) => <button key={s.id} type="button" aria-pressed={preset?.id === s.id} className="chip" onClick={() => setSwan(s.id, size)}>{s.name}</button>)}
+        {SCENARIOS.map((s) => <button key={s.id} type="button" aria-pressed={preset?.id === s.id} className="chip" onClick={() => setSwan(s.id, strength)}>{s.name}</button>)}
       </div>
       <div className="flow-head mx-auto mt-10 grid max-w-[980px] items-end gap-x-14 gap-y-6 md:grid-cols-[auto_minmax(0,1fr)]">
         <div aria-live="polite"><div className="text-muted">{p.shockName}</div><div className="big font-serif text-[4rem] leading-none sm:text-[5.2rem]">{frac(r.total, 1, true)}</div><div className="mt-1 text-[1.1rem]">{eur(r.total * p.capital)}</div></div>
         <div>
-          {preset ? <label className="block"><span className="mb-1 block text-muted">Intensità dell’evento: {size}×</span><input type="range" className="w-full" min={0.5} max={2.5} step={0.25} value={size} onChange={(e) => setSwan(preset.id, Number(e.target.value))} /></label>
+          {preset ? <label className="block"><span className="mb-1 block text-muted">Intensità dell’evento: {strength}×</span><input type="range" className="w-full" min={0.5} max={2.5} step={0.25} value={strength} onChange={(e) => setSwan(preset.id, Number(e.target.value))} /></label>
             : <p className="text-muted">Hai modificato questo shock negli <a href="#/stress">Stress test</a>. Scegli un evento qui sopra per cambiarne l’intensità.</p>}
           <p className="mt-2 max-w-[62ch]">{r.total < -0.005 ? <>Al portafoglio servirebbe un {frac(recovery(-r.total), 0, true)} per tornare al punto di partenza. Se accadesse tutto in un mese, una curva a campana lo prevederebbe una volta in {every(month / tailProbability(z, 'normal'))}; una curva a code grasse, una volta in {every(month / tailProbability(z, 't5'))}.</> : 'Questo evento lascia il portafoglio vicino al punto di partenza, o sopra.'}</p>
         </div>
@@ -65,7 +67,7 @@ export function SwanFlow({ p, a }: { p: Portfolio; a: Analysis }) {
               <path d={rib(10, f.e0, x1, f.p0, f.t)} fill={ON_DARK[f.x.id]} opacity={lit(f.x.id) ? 0.5 : 0.1} className="flow" />
               {f.links.map(({ q, c, h, s }) => <path key={q.id} d={rib(x1 + 8, s, x2, c - h / 2, h)} fill={ON_DARK[f.x.id]} opacity={lit(f.x.id, q.id) ? (q.contribution > 0 ? 0.25 : 0.6) : 0.08} className="flow" />)}
               <rect x={x1} y={f.p0} width={8} height={Math.max(1.5, f.t)} fill={ON_DARK[f.x.id]} />
-              {!small && <a href={`#/pillars/${f.x.id}`} onMouseEnter={() => setOn(f.x.id)} onFocus={() => setOn(f.x.id)} onBlur={() => setOn(null)} style={{ color: 'inherit' }}><text x={x1 - 10} y={f.p0 + f.t / 2} textAnchor="end" dominantBaseline="middle" className="flow-label" fontWeight={600}>{f.x.name}</text></a>}
+              {!small && <a href={`#/pillars/${f.x.id}`} onMouseEnter={() => setOn(f.x.id)} onFocus={() => setOn(f.x.id)} onBlur={() => setOn(null)} style={{ color: 'inherit' }}><text x={x1 - 10} y={f.p0 + f.t / 2} textAnchor="end" dominantBaseline="middle" className="flow-label" fontWeight={600}>{f.x.name} {frac(sums.find(({ x }) => x.id === f.x.id)!.v, 1, true)}</text></a>}
             </g>))}
           {gross > 0 && <rect x={0} y={H / 2 - (gross * k) / 2} width={10} height={gross * k} fill="#e6bf66" />}
           {rows.map((q, i) => (
@@ -76,9 +78,9 @@ export function SwanFlow({ p, a }: { p: Portfolio; a: Analysis }) {
             </a>))}
         </svg>
       </div>
-      <ul className="mt-6 flex flex-wrap justify-center gap-2">
+      {small && <ul className="mt-6 flex flex-wrap justify-center gap-2">
         {sums.map(({ x, v }) => <li key={x.id}><button type="button" className="chip" aria-pressed={on === x.id} onClick={() => setOn(on === x.id ? null : x.id)}><span aria-hidden className="mr-2 inline-block size-2.5 rounded-full" style={{ background: ON_DARK[x.id] }} />{x.name} {frac(v, 1, true)}</button></li>)}
-      </ul>
+      </ul>}
     </div>
   );
 }

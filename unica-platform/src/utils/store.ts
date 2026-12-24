@@ -119,10 +119,10 @@ const derive = last((s: State) => {
   const own = single && s.useImported ? s.file : null, market = own ?? MARKET, panel = panelOf(market);
   const imported = !single && s.useImported && s.table ? tableModel(s.table) : s.basis === 'market' ? modelOf(panel, s.cov, own ? 'File importato' : 'Prezzi reali') : null;
   const { model, error } = built(s.volOverrides, s.muOverrides, imported);
-  const modified = !sameWeights(s.weights, ORIGINAL_WEIGHTS) || s.capital !== CAPITAL, edited = Object.keys(s.volOverrides).length + Object.keys(s.muOverrides).length > 0;
+  const reweighted = !sameWeights(s.weights, ORIGINAL_WEIGHTS), modified = reweighted || s.capital !== CAPITAL, edited = Object.keys(s.volOverrides).length + Object.keys(s.muOverrides).length > 0;
   return {
     ...s, /** Prices in use for history, crises, bootstrap and tails, whatever the risk basis. */ market, panel, /** The prices are the user's. */ own: !!own,
-    imported, model, modelError: error, current: model ? now(s.weights, model) : null, original: model ? then(ORIGINAL_WEIGHTS, model) : null, modified, edited, asPublished: !modified && !edited && !imported,
+    imported, model, modelError: error, current: model ? now(s.weights, model) : null, original: model ? then(ORIGINAL_WEIGHTS, model) : null, /** The weights differ; `modified` also counts a different capital, which changes no percentage. */ reweighted, modified, edited, asPublished: !modified && !edited && !imported,
     /** Something other than the slide controls differs from the starting point. */
     changed: modified || edited || s.slippage !== 10 || s.fee !== 0 || s.basis !== start().basis || s.cov !== 'mix' || !!s.factors || s.shockName !== SCENARIOS[0].name,
   };
@@ -130,3 +130,5 @@ const derive = last((s: State) => {
 /** The model, the current portfolio and the original one, recalculated whenever an input changes. */
 export const usePortfolio = () => derive(useStore());
 export type Portfolio = ReturnType<typeof derive>;
+/** The same, read once outside a component. */
+export const readPortfolio = (): Portfolio => derive(state);

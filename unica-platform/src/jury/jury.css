@@ -257,7 +257,7 @@ kbd, code { font: 550 0.82rem/1 var(--font-sans); background: var(--color-ivory)
   .bar-row { flex-wrap: wrap; padding-block: 6px; }
   .jump { order: 3; flex-basis: 100%; }
   .pick-slide { flex: 1; }
-  .tools { margin-left: auto; }
+  .tools { margin-left: auto; flex-wrap: wrap; justify-content: flex-end; }
   .kpi { flex-basis: calc(50% - 1px); }
   .limits li { grid-template-columns: minmax(0, 1fr) auto; }
   .limits li > :nth-child(2) { order: 1; }
@@ -265,6 +265,7 @@ kbd, code { font: 550 0.82rem/1 var(--font-sans); background: var(--color-ivory)
   .fall { grid-template-columns: minmax(0, 7.6rem) minmax(0, 1fr) 3.4rem; gap: 0.4rem; }
   .dates { flex-wrap: wrap; }
 }
+@media (max-width: 360px) { .brand { display: none; } .bar .tools .btn { padding-inline: 0.6rem; } }
 /* Fingers need more room than a mouse. */
 @media (pointer: coarse) {
   input[type='range'] { height: 38px; }
@@ -279,13 +280,43 @@ kbd, code { font: 550 0.82rem/1 var(--font-sans); background: var(--color-ivory)
   .view-row input { width: 1.3rem; height: 1.3rem; }
   .cell { width: 62px; }
 }
-/* One topic per screen, readable from the back of the room. */
-@media (min-width: 1000px) { .presenting { font-size: clamp(16px, min(1.2vw, 2.1vh), 26px); } }
+/* One topic per screen, whatever the projector: the section takes the height that is left and its charts share it in
+   proportion to their usual heights. With less than their least room the page scrolls rather than squeeze them.
+   The text grows with the screen too: App sets the root size. */
+@media (min-width: 1000px) {
+  .presenting #root { min-height: 100dvh; display: flex; flex-direction: column; }
+  .presenting .bar { margin-bottom: 0.65rem; }
+  .presenting main.wrap { width: 100%; padding-bottom: 0.65rem; }
+  .presenting :is(main, .topic, .stage, .view, .panel, .plot, .heat-map, .swan-flow, .years) { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
+  .presenting .stage { align-items: stretch; }
+  .presenting .topic-head { margin-bottom: 0.55rem; }
+  .presenting .split { flex: 1 1 auto; align-items: stretch; }
+  .presenting .panel { padding-block: 0.65rem 0.75rem; }
+  .presenting :is(.card-head, .heat-map > :first-child) { margin-bottom: 0.25rem; }
+  .presenting .plot > .chart { flex: 1 1 0; height: auto !important; min-height: 6rem; position: relative; }
+  .presenting .plot > .chart > * { position: absolute; inset: 0; }
+  .presenting .allocation { flex: 1 1 auto; grid-template-columns: minmax(170px, 34%) minmax(0, 1fr); align-content: center; }
+  .presenting .share { padding-block: 0.14rem; }
+  .presenting .shares { align-content: space-evenly; align-self: stretch; }
+  .presenting .limits { flex: 1 1 auto; align-content: space-evenly; gap: 0.2rem; }
+  .presenting .tbl :is(th, td) { padding: 0.19rem 0.35rem; }
+  .presenting .tbl :is(th, td):first-child { padding-left: 0; }
+  .presenting .tbl :is(th, td):last-child { padding-right: 0; }
+  .presenting .fills .tall { flex-basis: 0; min-height: 12rem; }
+  .presenting .falls { flex: 1 1 auto; display: flex; flex-direction: column; }
+  .presenting .falls li { flex: 1 1 auto; display: grid; max-height: 3.4rem; }
+  .presenting .heat-map > :last-child { flex: 1 1 auto; display: flex; }
+  .presenting .cells { flex: 1 1 auto; grid-template-rows: repeat(var(--rows), minmax(0.78rem, 1fr)) auto; }
+  .presenting .heat .cells button { min-height: 0; }
+  .presenting .heat .cells .sticky { line-height: 1; align-self: center; }
+  .presenting .col-name { max-height: 4rem; }
+  .presenting .flow-box { flex: 1 1 0; min-height: 22rem; position: relative; }
+  .presenting .flow-box svg { position: absolute; inset: 0; }
+  .presenting .years canvas { flex: 1 1 0; height: auto; min-height: 12rem; }
+}
+@media (min-width: 1000px) and (max-width: 1200px) { .presenting .split.wide { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .presenting .kpi dd:first-of-type { font-size: 1.7rem; }
 .presenting .topic-head p { font-size: 1.05rem; }
-.presenting .recharts-text { font-size: 0.76rem; }
-.presenting .tall { max-height: calc(100vh - 17rem); }
-@media (min-width: 1000px) { .presenting .heat .grid button { min-height: max(12px, calc((100vh - 27rem) / 24)); } }
 .presenting .wrap { max-width: 1900px; }
 
 .hint { margin-top: 0.3rem; color: var(--color-muted); font-size: 0.82rem; }

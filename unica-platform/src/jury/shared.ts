@@ -111,6 +111,8 @@ export const benchName = (p: Portfolio) => (p.own ? 'Confronto' : 'MSCI World');
 /** Where the numbers of a slide come from, in the same words everywhere. */
 export const source = {
   prices: (p: Portfolio): [Kind, string] => (p.panel && p.market ? ['historical', `Prezzi settimanali in euro, ${day(p.panel.dates[0])} – ${day(p.panel.dates.at(-1)!)}, ${it(p.panel.rets[0].length)} settimane. ${p.own ? p.market.source : 'Yahoo Finance, cambio BCE'}.`] : ['unavailable', 'Prezzi reali non presenti in questo file: storia, crisi e bootstrap restano spenti.']),
+  /** Crises reach further back than the window shared by all holdings. */
+  crises: (p: Portfolio): [Kind, string] => (p.market ? ['historical', `Prezzi settimanali in euro dal ${day(p.market.dates[0])} al ${day(p.market.dates.at(-1)!)}. ${p.own ? p.market.source : 'Yahoo Finance, cambio BCE'}.`] : ['unavailable', 'Prezzi reali non presenti in questo file.']),
   risk: (p: Portfolio): [Kind, string] => ['estimated', p.basis === 'market' && p.imported ? `Volatilità e correlazioni misurate ${p.own ? 'sul tuo file' : 'sui prezzi'}, ${COV_NAME[p.cov]}.` : 'Volatilità e correlazioni calibrate sul report.'],
   expected: (p: Portfolio): [Kind, string] => ['assumed', p.model?.userMu.length ? `Rendimenti attesi modificati da te per ${p.model.userMu.length} strumenti.` : `Rendimenti attesi impliciti nell’${pct(PUBLISHED.expectedReturn)} del report, non ricavati dal passato.`],
 };

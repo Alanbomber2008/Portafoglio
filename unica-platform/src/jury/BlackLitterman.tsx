@@ -11,7 +11,7 @@ import type { Outcome } from '../optimization/optimizer';
 import { eur, frac, num, pct, points } from '../utils/format';
 import { setState, usePortfolio } from '../utils/store';
 import { useTask } from '../utils/useTask';
-import { Card, Keep, Frame, Kpi, signed, Slide, Table, useHeight, usePresenting } from './kit';
+import { Card, Keep, Frame, Kpi, signed, Slide, Table, usePresenting, Working } from './kit';
 import { cautions, source, useControl } from './shared';
 
 const HELD = VIEWS.filter((v) => v.id in VIEW_ROWS);
@@ -19,7 +19,7 @@ const HELD = VIEWS.filter((v) => v.id in VIEW_ROWS);
 const inPillar = (id: string, x: number[]) => (HOLDINGS.reduce((s, h, i) => s + (h.pillar === id ? x[i] * h.weight : 0), 0) / PILLAR[id as keyof typeof PILLAR].weight) * 100;
 
 export function BlackLitterman() {
-  const p = usePortfolio(), show = usePresenting(), tall = useHeight(300, 11, 2);
+  const p = usePortfolio(), show = usePresenting();
   const [views, setViews] = useControl('views');
   const [from, setFrom] = useControl('prior');
   const [tau, setTau] = useControl('tau');
@@ -75,7 +75,7 @@ export function BlackLitterman() {
 
   return (
     <Frame id="bl" pick={<Seg label="Dettaglio" value={by} onChange={setBy} options={[{ id: 'pillar', label: 'Pilastri' }, { id: 'holding', label: 'Strumenti' }]} />}
-      basis={[['actual', 'View e fiducie del report del team; τ = 0,05.'], ['estimated', from === 'report' ? 'Prior non pubblicato: ricostruito in modo che le view riportino all’8,3% e ai pesi originali. Per singolo strumento è indicativo.' : 'Prior di equilibrio, partendo da pesi uguali per i 24 strumenti.'], source.risk(p)]} cautions={[...cautions(p).filter((x) => !x.startsWith('Settimane')), 'Due view pubblicate (NVIDIA e titoli di Stato di tutte le scadenze) riguardano strumenti non posseduti: non possono agire.']}
+      basis={[['actual', 'View e fiducie del report del team; τ = 0,05.'], ['estimated', from === 'report' ? 'Prior non pubblicato: ricostruito in modo che le view riportino all’8,3% e ai pesi originali. Per singolo strumento è indicativo.' : 'Prior di equilibrio, partendo da pesi uguali per i 24 strumenti.'], source.risk(p)]} cautions={[...cautions(p).filter((x) => !x.startsWith('Settimane')), 'Due view pubblicate (NVIDIA e titoli di Stato di tutte le scadenze) riguardano strumenti non posseduti: non possono agire.', ...(p.reweighted ? ['Il calcolo parte dal portafoglio originale, non dai pesi che hai modificato.'] : [])]}
       kpis={<ol className="chain" aria-label="Dal prior al portafoglio" aria-live="polite">{[
         <Kpi label="Prior" value={frac(start.ret)} sub={from === 'report' ? 'ricostruito dal report' : 'equilibrio equipesato'} hint="Rendimento atteso dei pesi originali prima delle view" />,
         <Kpi label="View" value={`${on.length} su ${HELD.length}`} sub={edited ? `${edited} ${edited === 1 ? 'modificata' : 'modificate'}` : 'quelle del report'} />,
@@ -98,7 +98,7 @@ export function BlackLitterman() {
           <label className="check"><input type="checkbox" checked={mandate} onChange={(e) => setMandate(e.target.checked)} />Rispetta i limiti del mandato</label>
           <label className="check"><input type="checkbox" checked={uncertain} onChange={(e) => setUncertain(e.target.checked)} />Somma l’incertezza dei rendimenti al rischio</label>
         </div></details>
-        <div className="actions"><button type="button" className="btn btn-primary" disabled={untouched || !weights || !current || applied} title="I pesi e i rendimenti attesi passano a tutte le altre sezioni" onClick={() => setState({ weights: weights!, volOverrides: {}, muOverrides: Object.fromEntries(IDS.map((id, i) => [id, +(mu[i] * 100).toFixed(4)])) })}>{applied && !untouched ? 'Applicato' : 'Applica al portafoglio'}</button><button type="button" className="btn" disabled={untouched} onClick={reset}>Ripristina</button></div>
+        <div className="actions"><button type="button" className="btn btn-primary" disabled={!weights || !current || applied || (untouched && !p.modified && !p.edited)} title="I pesi e i rendimenti attesi passano a tutte le altre sezioni" onClick={() => setState({ weights: weights!, volOverrides: {}, muOverrides: untouched ? {} : Object.fromEntries(IDS.map((id, i) => [id, +(mu[i] * 100).toFixed(4)])) })}>{applied && !untouched ? 'Applicato' : 'Applica al portafoglio'}</button><button type="button" className="btn" disabled={untouched} onClick={reset}>Ripristina</button></div>
       </>}
       details={<>
         <p className="formula">μ = Π + τΣPᵀ(PτΣPᵀ + Ω)⁻¹(q − PΠ), Ω = diag[(1 − c) ÷ c · τ₀pΣpᵀ], w = argmax wᵀμ − (δ ÷ 2)wᵀΣw</p>
@@ -109,16 +109,16 @@ export function BlackLitterman() {
       {error && <Notice tone="error">{error}</Notice>}
       {solved && !solved.ok && <Notice tone="error">{solved.reason}</Notice>}
       <div className={`split even ${current ? '' : 'stale'}`}>
-        <Keep on={[late, solved, untouched, by, tall, base]}><Card title="Rendimento atteso, prima e dopo le view" kind="estimated"><Bars vertical label="Rendimento atteso, prior e posterior" labelWidth={150} height={by === 'pillar' ? tall : undefined} data={rets} series={[{ key: 'a', name: 'Prior', color: INK.grey }, { key: 'b', name: 'Posterior', color: INK.gold }]} fmt={point} /></Card>
-          <Card title="Pesi, prima e dopo" kind="estimated"><Bars vertical label="Pesi originali e Black-Litterman" labelWidth={150} height={by === 'pillar' ? tall : undefined} data={wts} series={[{ key: 'a', name: 'Originale', color: INK.grey }, { key: 'b', name: 'Black-Litterman', color: INK.navy }]} fmt={point} /></Card></Keep>
-        <Card title="Che cosa cambia nel portafoglio" kind="estimated"><Scroll><Table caption="Portafoglio originale e Black-Litterman con gli stessi rendimenti a posteriori" head={['', 'Originale', 'Black-Litterman', 'Differenza']} rows={[
+        <Keep on={[late, solved, untouched, by, base]}><Card title="Rendimento atteso, prima e dopo le view" kind="estimated"><Bars vertical label="Rendimento atteso, prior e posterior" labelWidth={165} height={by === 'pillar' ? 300 : undefined} data={rets} series={[{ key: 'a', name: 'Prior', color: INK.grey }, { key: 'b', name: 'Posterior', color: INK.gold }]} fmt={point} /></Card>
+          <Card title="Pesi, prima e dopo" kind="estimated"><Bars vertical label="Pesi originali e Black-Litterman" labelWidth={165} height={by === 'pillar' ? 300 : undefined} data={wts} series={[{ key: 'a', name: 'Originale', color: INK.grey }, { key: 'b', name: 'Black-Litterman', color: INK.navy }]} fmt={point} /></Card></Keep>
+        {!(show && by === 'holding') && <><Card title="Che cosa cambia nel portafoglio" kind="estimated"><Scroll><Table caption="Portafoglio originale e Black-Litterman con gli stessi rendimenti a posteriori" head={['', 'Originale', 'Black-Litterman', 'Differenza']} rows={[
           { key: 'r', cells: ['Rendimento atteso', frac(o.ret), frac(n.ret), diff(n.ret - o.ret, points(n.ret - o.ret, 2))] }, { key: 'v', cells: ['Volatilità attesa', frac(o.vol), frac(n.vol), diff(n.vol - o.vol, points(n.vol - o.vol, 2))] }, { key: 's', cells: ['Sharpe atteso', num(o.sharpe), num(n.sharpe), diff(n.sharpe - o.sharpe, num(n.sharpe - o.sharpe, 3))] },
           { key: 't', cells: ['Tracking error sull’originale', '–', frac(n.te), ''] }, { key: 'q', cells: ['Rotazione del portafoglio', '–', frac(n.traded / 2), eur((n.traded / 2) * p.capital)] }, { key: 'c', cells: ['Costo degli scambi', '–', eur(cost * p.capital), `${num(cost * 1e4, 1)} p.b.`] }]} /></Scroll>
           {!show && <p className="hint">{untouched ? 'Le view del report riproducono i pesi originali. Cambia un rendimento o una fiducia per vedere che cosa si sposta.' : 'Rotazione: metà di acquisti più vendite. Il costo si applica a entrambi.'}</p>}
           {!untouched && <p className="hint">{trades(1)}{trades(-1)}</p>}</Card>
         <Card title="E se la fiducia fosse un’altra?" kind="hypothetical" right={!show && <select className="field w-auto" aria-label="Fiducia da variare" value={moved} onChange={(e) => setMoved(e.target.value)}><option value="all">In tutte le view</option>{HELD.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}</select>}>
-          <div className={swept ? '' : 'stale'}>{path ? <Keep on={[path, tall]}><Lines numericX height={show ? tall : 230} label="Peso ottimo dei pilastri al variare della fiducia" data={path} series={PILLARS.map((x) => ({ key: x.id, name: x.name, color: x.color }))} fmt={(v) => pct(v, v % 1 ? 1 : 0)} xFmt={(x) => pct(Number(x), 0)} /></Keep> : <div className="empty" style={{ minHeight: show ? tall : 230 }}>{sweep.error ?? 'Calcolo in corso…'}</div>}</div>
-          {!show && <p className="hint">{moved === 'all' ? 'In orizzontale: quota mantenuta di ogni fiducia. A 0% contano solo i rendimenti prior, a 100% le fiducie attuali.' : 'In orizzontale: fiducia di questa view, con le altre ferme.'} In verticale: peso ottimo dei pilastri.</p>}</Card>
+          <div className={`plot ${swept ? '' : 'stale'}`}>{path ? <Keep on={[path]}><Lines numericX height={230} label="Peso ottimo dei pilastri al variare della fiducia" data={path} series={PILLARS.map((x) => ({ key: x.id, name: x.name, color: x.color }))} fmt={(v) => pct(v, v % 1 ? 1 : 0)} xFmt={(x) => pct(Number(x), 0)} /></Keep> : <div className="empty" style={{ minHeight: 230 }}>{sweep.error ?? <span><Working progress={sweep.progress} /></span>}</div>}</div>
+          {!show && <p className="hint">{moved === 'all' ? 'In orizzontale: quota mantenuta di ogni fiducia. A 0% contano solo i rendimenti prior, a 100% le fiducie attuali.' : 'In orizzontale: fiducia di questa view, con le altre ferme.'} In verticale: peso ottimo dei pilastri.</p>}</Card></>}
       </div>
     </Frame>
   );

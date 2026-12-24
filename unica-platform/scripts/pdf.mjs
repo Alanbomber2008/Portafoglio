@@ -4,28 +4,19 @@
  *   npm run pdf                                   the dossier with the report's own settings
  *   npm run pdf -- --autori "…" --corso "…" --docente "…" --data "…"      names on the cover
  *
- * Needs Playwright, which is not a dependency of the project: `npm i -g playwright && playwright install chromium`.
- * Without it, open UNICA.html, press "PDF" and save from the browser: the sheets are the same.
+ * Needs Playwright (see browser.mjs). Without it, open UNICA.html, press "PDF" and save from the browser: the sheets are the same.
  */
-import { execSync } from 'node:child_process';
 import { existsSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
+import { launch } from './browser.mjs';
 
 const { values: o } = parseArgs({ options: Object.fromEntries(['autori', 'corso', 'docente', 'data', 'in', 'out'].map((k) => [k, { type: 'string' }])) });
 const from = resolve(o.in ?? 'UNICA.html'), to = resolve(o.out ?? 'UNICA-dossier.pdf');
 if (!existsSync(from)) { console.error(`Manca ${from}: esegui prima npm run build:giuria.`); process.exit(1); }
 
-const load = () => {
-  for (const base of [import.meta.url, () => pathToFileURL(`${execSync('npm root -g').toString().trim()}/`).href]) {
-    try { return createRequire(typeof base === 'function' ? base() : base)('playwright'); } catch { /* try the next place */ }
-  }
-  console.error('Playwright non trovato: npm i -g playwright && playwright install chromium. In alternativa usa il pulsante PDF nella pagina.');
-  process.exit(1);
-};
-const browser = await load().chromium.launch();
+const browser = await launch('In alternativa usa il pulsante PDF nella pagina.');
 const faults = [];
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce', locale: 'it-IT', deviceScaleFactor: 2 });

@@ -10,6 +10,7 @@
     "validate": "python3 scripts/validate.py",
     "build": "tsc --noEmit && vite build",
     "build:giuria": "tsc --noEmit && vite build --config vite.giuria.config.ts",
+    "check": "node scripts/check.mjs",
     "pdf": "node scripts/pdf.mjs",
     "data": "NODE_USE_ENV_PROXY=1 node scripts/ingest.mjs",
     "preview": "vite preview"

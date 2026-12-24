@@ -78,6 +78,7 @@
 .noscroll { scrollbar-width: none; }
 .noscroll::-webkit-scrollbar { display: none; }
 .flow { transition: opacity 0.18s; }
+.col-name { max-height: 110px; }
 .flow-label { font-size: 13.5px; fill: currentColor; }
 svg a { text-decoration: none; }
 svg a:hover .flow-label { text-decoration: underline; }

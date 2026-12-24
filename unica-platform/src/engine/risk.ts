@@ -58,6 +58,14 @@ export function parametricVar(mu: number, vol: number, years: number, conf: Conf
 /** Moves every correlation a fraction k of the way towards 1. Stays positive semi-definite. */
 export const stressCorrelation = (corr: Mat, k: number): Mat => corr.map((r, i) => r.map((c, j) => (i === j ? 1 : c + k * (1 - c))));
 
+/** Volatility when every correlation moves a share k of the way to 1: a closed form, so the whole curve costs nothing. */
+export const volAt = (w: Vec, vols: Vec, vol: number, k: number) => Math.sqrt((1 - k) * vol ** 2 + k * dot(w, vols) ** 2);
+/** The shock at which the portfolio reaches a volatility; null when it never does. */
+export function shockAt(w: Vec, vols: Vec, vol: number, limit: number): number | null {
+  const all = dot(w, vols) ** 2 - vol ** 2, k = (limit ** 2 - vol ** 2) / all;
+  return all > 0 && k <= 1 ? Math.max(0, k) : null;
+}
+
 /** Lower-tail probability at z standard deviations. The t version is rescaled to unit variance. */
 export function tailProbability(z: number, tail: Tail): number {
   if (tail === 't5') {

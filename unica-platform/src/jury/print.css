@@ -33,12 +33,16 @@
 .sheet .tbl th { font-size: 12px; padding: 3px 7px; }
 .sheet .tbl td { padding: 4px 7px; }
 .sheet .tbl.dense td { padding-block: 1.9px; line-height: 1.34; }
+/* Wide tables: names stay on one line and the headings give way, so one more column never makes the rows two lines tall. */
+.sheet .tbl.many td { white-space: nowrap; }
+.sheet .tbl.many th { white-space: normal; line-height: 1.25; }
 .sheet .tbl.wrap td { vertical-align: top; padding-block: 6px; }
 .sheet .tbl.answers td { font-size: 14px; padding-block: 8px; }
 .sheet .tbl.answers td:last-child { white-space: nowrap; }
 .sheet .tbl tbody tr:hover { background: none; }
 .sheet .legend { font-size: 12.5px; }
 .sheet .hint { font-size: 11.8px; margin-top: 5px; }
+.sheet .tbl + .text-muted { margin-top: 6px; }
 .sheet .note { background: var(--color-goldwash); border-radius: 8px; padding: 8px 12px; font-size: 12.5px; }
 .sheet .formula { font-size: 15px; margin-top: 6px; text-align: center; }
 .sheet .points { display: grid; gap: 5px; padding-left: 16px; list-style: disc; font-size: 13px; }
@@ -60,14 +64,15 @@
 /* Nothing on paper can scroll, be tapped or be picked. */
 .sheet .overflow-x-auto { overflow: visible; }
 .sheet .heat p, .sheet .on-dark input, .sheet .on-dark .seg, .sheet .on-dark .btn, .sheet .on-dark label, .sheet .flusso [role='group']:not(svg) { display: none; }
-.sheet .heat .grid button { min-height: 18px; }
+.sheet .heat .grid button { min-height: 16px; }
+.sheet .heat .grid .sticky { line-height: 16.5px; }
 .sheet .flow-head { margin-top: 0; display: flex; gap: 40px; align-items: center; }
 .sheet .flow-head > div + div { display: block; }
 .sheet .flow-box { margin-top: 0; }
 .sheet .flusso > div > ul { margin-top: 4px; }
 .sheet .flusso .chip { border: 0; min-height: 0; }
-.sheet .flusso { padding-block: 5px; }
-.sheet .anni canvas { height: 385px; }
+.sheet .flusso { padding-block: 12px 6px; }
+.sheet .anni canvas { height: 368px; }
 .sheet .years-read { display: block; margin-top: 8px; }
 .sheet .years-read p { font-size: 17px; }
 

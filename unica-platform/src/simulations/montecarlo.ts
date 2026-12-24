@@ -48,14 +48,16 @@ export function validateMc(i: McInput): string | null {
 }
 
 /** mulberry32: small, fast, and the same sequence for the same seed. */
+/** Step of the generator's counter. Each number depends only on the counter, so any point of the sequence can be reached directly. */
+export const STEP = 0x6d2b79f5;
+export const mix = (a: number) => {
+  let t = Math.imul(a ^ (a >>> 15), 1 | a);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
 export function rng(seed: number) {
   let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
+  return () => mix((a = (a + STEP) | 0));
 }
 
 export function sampler(seed: number, dist: 'normal' | 't5') {

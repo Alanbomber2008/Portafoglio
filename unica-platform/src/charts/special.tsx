@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState, type KeyboardEvent, type MouseEvent } from 'react';
+import { Fragment, useMemo, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react';
 import { num } from '../utils/format';
 
 const mix = (a: number[], b: number[], t: number) => `rgb(${a.map((x, i) => Math.round(x + (b[i] - x) * t)).join(',')})`;
@@ -28,18 +28,20 @@ export function Heatmap({ labels, matrix, onPick, selected, digits, onLabel, foc
     if (a !== b) onPick(a, b); else if (a + d[0] >= 0 && a + d[0] < n && b + d[1] >= 0 && b + d[1] < n) onPick(a + d[0], b + d[1]);
   };
   return (
-    <div>
-      <p className="mb-2 min-h-[1.5rem] text-[0.94rem]" aria-live="polite">{cur && v !== undefined ? <><strong className="font-semibold">{labels[cur[0]]}</strong> e <strong className="font-semibold">{labels[cur[1]]}</strong>: {v === null ? 'non calcolabile' : num(v)}</> : <span className="text-muted">Passa sopra una cella o selezionala per leggerla.</span>}</p>
+    <div className="heat-map">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <p className="min-h-[1.5rem] text-[0.94rem]" aria-live="polite">{cur && v !== undefined ? <><strong className="font-semibold">{labels[cur[0]]}</strong> e <strong className="font-semibold">{labels[cur[1]]}</strong>: {v === null ? 'non calcolabile' : num(v)}</> : <span className="text-muted">Passa sopra una cella o selezionala per leggerla.</span>}</p>
+        <div className="flex items-center gap-2 text-[0.82rem] text-muted"><span>−0,6</span><span className="h-2.5 w-36" style={{ background: `linear-gradient(90deg, ${corrColor(-0.6)}, ${corrColor(0)} 37.5%, ${corrColor(1)})` }} /><span>1,0</span></div>
+      </div>
       <div className="overflow-x-auto" tabIndex={0} role={onPick ? 'application' : undefined} aria-label={onPick ? 'Matrice di correlazione: le frecce spostano la coppia scelta' : undefined} onKeyDown={key}>
-        <div className="grid min-w-max gap-px text-[0.82rem] sm:min-w-0" style={{ gridTemplateColumns: `minmax(92px,150px) repeat(${n}, ${cell})` }}
+        <div className="cells grid min-w-max gap-px text-[0.82rem] sm:min-w-0" style={{ gridTemplateColumns: `minmax(92px,150px) repeat(${n}, ${cell})`, '--rows': n } as CSSProperties}
           onMouseOver={(e) => { const c = cellOf(e); if (c && (c[0] !== at?.[0] || c[1] !== at[1])) setAt(c); }} onMouseLeave={() => setAt(null)} onClick={(e) => { const c = cellOf(e); if (c) onPick?.(...c); }}>
           {labels.map((l, i) => { const cls = `sticky left-0 z-10 truncate bg-paper pr-2 text-right leading-[1.9] ${cur?.[0] === i || focus === i ? 'font-semibold' : ''}`;
             return <Fragment key={l}>{onLabel ? <button type="button" className={`${cls} hover:underline`} aria-pressed={focus === i} onClick={() => onLabel(i)}>{l}</button> : <div className={cls}>{l}</div>}{cells[i]}</Fragment>; })}
           <div />
-          {labels.map((l, j) => <div key={l} className={`flex justify-center pt-1 ${cur?.[1] === j ? 'font-semibold' : ''}`}>{digits ? <span className="px-0.5 text-center leading-tight">{l}</span> : <span className="max-h-[110px] truncate [writing-mode:vertical-rl] rotate-180">{l}</span>}</div>)}
+          {labels.map((l, j) => <div key={l} className={`flex justify-center pt-1 ${cur?.[1] === j ? 'font-semibold' : ''}`}>{digits ? <span className="px-0.5 text-center leading-tight">{l}</span> : <span className="col-name truncate [writing-mode:vertical-rl] rotate-180">{l}</span>}</div>)}
         </div>
       </div>
-      <div className="mt-3 flex items-center gap-2 text-[0.82rem] text-muted"><span>−0,6</span><span className="h-2.5 w-44" style={{ background: `linear-gradient(90deg, ${corrColor(-0.6)}, ${corrColor(0)} 37.5%, ${corrColor(1)})` }} /><span>1,0</span></div>
     </div>
   );
 }

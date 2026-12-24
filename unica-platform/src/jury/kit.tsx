@@ -3,18 +3,13 @@ import { KindTag, NumField, Swatch } from '../components/ui';
 import type { Kind } from '../data/types';
 import { SLIDES, type SlideId } from './routes';
 
-/** True in presentation mode. Slides use it to size charts; hiding the controls is done here. */
+/** True in presentation mode: the controls disappear and the style sheet stretches the section to one screen. */
 export const Presenting = createContext(false);
 export const usePresenting = () => useContext(Presenting);
 
 const onResize = (f: () => void) => { window.addEventListener('resize', f); return () => window.removeEventListener('resize', f); };
-/** Chart height: fixed when exploring, the rest of the screen when presenting. `taken` is in rem, which matches jury.css; `rows` is how many charts share the height. */
-export function useHeight(base: number, taken = 0, rows = 1) {
-  const show = usePresenting(), size = useSyncExternalStore(onResize, () => `${window.innerWidth}x${window.innerHeight}`), [w, h] = size.split('x').map(Number);
-  if (!show || w < 1000) return base;
-  const rem = Math.min(26, Math.max(16, Math.min(w * 0.012, h * 0.021)));
-  return Math.max(rows > 1 ? 150 : 260, Math.round((h - (19.5 + taken) * rem) / rows));
-}
+/** How much larger everything is drawn when presenting, so that it reads from the back of the room. Phones and tablets keep their size. */
+export const useScale = (show: boolean) => { const k = useSyncExternalStore(onResize, () => (window.innerWidth < 1000 ? 1 : Math.min(26, Math.max(16, Math.min(window.innerWidth * 0.012, window.innerHeight * 0.021))) / 16)); return show ? k : 1; };
 
 /**
  * Every section has the same parts: thesis, figures, charts with their controls, where the numbers come from, and the
@@ -51,11 +46,14 @@ export function Slide({ label, value, onChange, min, max, step = 1, lo = min, hi
 export function Kpi({ label, value, sub, tone = '', hint }: { label: string; value: string; sub?: ReactNode; tone?: string; hint?: string }) {
   return <div className="kpi" title={hint}><dt>{label}</dt><dd className={tone}>{value}</dd>{sub && <dd className="kpi-sub">{typeof sub === 'string' ? <span className="text-muted">{sub}</span> : sub}</dd>}</div>;
 }
-export const Kpis = ({ children }: { children: ReactNode }) => <dl className="kpis" aria-live="polite">{children}</dl>;
+/** `stale`: the figures belong to settings that have changed since. */
+export const Kpis = ({ children, stale }: { children: ReactNode; stale?: boolean }) => <dl className={`kpis ${stale ? 'stale' : ''}`} aria-live="polite">{children}</dl>;
 
 export const Card = ({ title, kind, right, children, className = '' }: { title: string; /** What sort of numbers it holds: observed, estimated, simulated, invented. */ kind?: Kind; right?: ReactNode; children: ReactNode; className?: string }) => (
   <section className={`panel ${className}`}><div className="card-head"><h2>{title}{kind && <KindTag kind={kind} />}</h2>{right}</div>{children}</section>
 );
+/** The percentage is for the eye only: read aloud, it would never stop. */
+export const Working = ({ progress }: { progress: number }) => <>Calcolo in corso…{progress > 0 && <span aria-hidden> {progress}%</span>}</>;
 export const signed = (n: number, s: string) => (n > 0 ? '+' : '') + s;
 /** A change against the original portfolio, coloured by whether it is an improvement. */
 export function Delta({ now, then, better, fmt }: { now: number; then: number; better: 'up' | 'down'; fmt: (n: number) => string }) {

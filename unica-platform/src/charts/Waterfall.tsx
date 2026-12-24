@@ -1,7 +1,7 @@
 import { Fragment } from 'react';
 import { Swatch } from '../components/ui';
+import type { Step } from '../engine/compare';
 
-export interface Step { id: string; name: string; color: string; value: number; /** Shown before the figure, such as the price change behind it. */ note?: string; items?: Step[] }
 /**
  * How single contributions add up to a result. Each bar starts where the previous one ended; opening a step shows
  * what it is made of along the same scale. Plain elements rather than a canvas, so it can be read, tapped and printed.

@@ -71,6 +71,14 @@ export function yearThrough(mu: number, vol: number, f: (r: number) => number) {
   return { mean: y.reduce((s, x) => s + x, 0) / y.length, var95: y[tail], cvar95: y.subarray(0, tail).reduce((s, x) => s + x, 0) / tail };
 }
 
+/** The put experiment as the page describes it: everything in percent. */
+export interface Put { cover: number; strike: number; iv: number; rate: number }
+/** The put experiment in one place. Below `even` it pays; above, its premium is lost. */
+export function hedge(x: Put, ret: number, vol: number) {
+  const c = x.cover / 100, k = x.strike / 100, iv = x.iv / 100, rf = x.rate / 100, one = putPrice(k, iv, rf), f = (r: number) => protectedReturn(r, c, k, iv, rf);
+  return { cost: c * one, f, even: k / (1 + one) - 1, with: yearThrough(ret, vol, f), without: yearThrough(ret, vol, (r) => r) };
+}
+
 /** Growth of 1 when the best (or the worst) weeks are left out, one more each time. */
 export function withoutExtremes(rets: number[], upTo: number) {
   const s = [...rets].sort((a, b) => a - b), all = s.reduce((g, r) => g * (1 + r), 1);

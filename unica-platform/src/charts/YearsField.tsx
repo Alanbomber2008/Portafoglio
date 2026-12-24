@@ -1,15 +1,17 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { KindTag, Seg } from '../components/ui';
+import { Zoom } from './charts';
 import { sampler } from '../simulations/montecarlo';
 import { tailProbability } from '../engine/risk';
 import { eurM, num, pct } from '../utils/format';
 
-const N = 1000, AXIS = 28, TOP = 14;
+const N = 1000, TOP = 14;
 type Shape = 'normal' | 't5';
 const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** One dot per simulated year, stacked into a distribution. Changing the shape moves the same dots. */
 export function YearsField({ mu, vol, capital, fixed }: { mu: number; vol: number; capital: number; /** On paper: no handle to drag. */ fixed?: boolean }) {
+  const zoom = useContext(Zoom), AXIS = 28 * zoom;
   const [shape, setShape] = useState<Shape>('t5');
   const [cut, setCut] = useState(-30);
   const [seed, setSeed] = useState(42);
@@ -42,7 +44,7 @@ export function YearsField({ mu, vol, capital, fixed }: { mu: number; vol: numbe
       if (pitch > best.pitch) best = { bin, pitch };
     }
     return { lo, hi, ...best };
-  }, [years, size]);
+  }, [years, size, AXIS]);
 
   const X = (r: number) => ((r - lay.lo) / (lay.hi - lay.lo)) * size.w;
 
@@ -73,9 +75,9 @@ export function YearsField({ mu, vol, capital, fixed }: { mu: number; vol: numbe
         g.beginPath(); g.arc(now[2 * i], now[2 * i + 1], Math.max(0.9, lay.pitch * 0.4) * (bad ? 1.25 : 1), 0, 7); g.fill();
       }
       g.strokeStyle = '#4a7196'; g.lineWidth = 1; g.beginPath(); g.moveTo(0, base + 0.5); g.lineTo(size.w, base + 0.5); g.stroke();
-      g.font = '500 13.2px "Public Sans Variable", sans-serif'; g.fillStyle = '#a9bfd6'; g.textBaseline = 'middle';
-      const step = size.w < 560 ? 40 : 20;
-      for (let r = Math.ceil(lay.lo / step) * step; r <= lay.hi; r += step) { const x = X(r); g.textAlign = x < 20 ? 'left' : x > size.w - 20 ? 'right' : 'center'; g.fillText(pct(r, 0, true), x, base + 16); }
+      g.font = `500 ${13.2 * zoom}px "Public Sans Variable", sans-serif`; g.fillStyle = '#a9bfd6'; g.textBaseline = 'middle';
+      const step = size.w < 560 * zoom ? 40 : 20;
+      for (let r = Math.ceil(lay.lo / step) * step; r <= lay.hi; r += step) { const x = X(r); g.textAlign = x < 20 ? 'left' : x > size.w - 20 ? 'right' : 'center'; g.fillText(pct(r, 0, true), x, base + 16 * zoom); }
       g.strokeStyle = '#e6bf66'; g.lineWidth = 2; g.beginPath(); g.moveTo(cx, 0); g.lineTo(cx, base); g.stroke();
       if (!fixed) { g.fillStyle = '#e6bf66'; g.beginPath(); g.arc(cx, 12, 9, 0, 7); g.fill();
       g.strokeStyle = '#00203f'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(cx - 2, 8); g.lineTo(cx - 2, 16); g.moveTo(cx + 2, 8); g.lineTo(cx + 2, 16); g.stroke(); }
@@ -89,7 +91,7 @@ export function YearsField({ mu, vol, capital, fixed }: { mu: number; vol: numbe
   const place = (r: number) => setCut(Math.round(Math.min(0, Math.max(-60, r))));
   const n = years[shape].filter((r) => r <= cut).length, usual = (s: Shape) => num(tailProbability((cut / 100 - mu) / vol, s) * N, 1);
   return (
-    <div>
+    <div className="years">
       <canvas ref={cv} className="block h-[300px] w-full cursor-ew-resize touch-pan-y sm:h-[340px]" role="img" aria-label={`${n} anni simulati su 1.000 chiudono a ${pct(cut, 0)} o peggio`}
         onPointerDown={(e) => { drag.current = true; e.currentTarget.setPointerCapture(e.pointerId); place(value(e)); }}
         onPointerUp={() => { drag.current = false; }} onPointerCancel={() => { drag.current = false; }} onPointerLeave={() => setAt(null)}

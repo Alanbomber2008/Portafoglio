@@ -7,7 +7,8 @@ import { cholesky, dot, eigenvalues, type Mat } from '../src/engine/linalg';
 import { backtest, completeWeeks, ensurePD, estimate, panel, PANEL, rebound, replay, rollingCorrelation, sampleCov, shrinkCorrelation, shape } from '../src/engine/market';
 import { buildModel, IDS, ORIGINAL_VEC } from '../src/engine/model';
 import { sampler } from '../src/simulations/montecarlo';
-import { simulateMany, validateMv, weekSampler, type MvInput } from '../src/simulations/multivariate';
+import { gather, runPaths, simulateMany, validateMv, weekSampler, type MvInput } from '../src/simulations/multivariate';
+import { divide, perform, type Task } from '../src/simulations/perform';
 // @ts-expect-error plain JavaScript shared with the pipeline
 import { asOf, calendar, friday, inspect, readChart, readEcb, toEur, weekly } from '../scripts/ingest-lib.mjs';
 
@@ -75,6 +76,18 @@ describe('multivariate Monte Carlo', () => {
     const a = simulateMany(mv({ method, sims: 300 }));
     expect(simulateMany(mv({ method, sims: 300 }))).toEqual(a);
     expect(simulateMany(mv({ method, sims: 300, seed: 8 })).finals).not.toEqual(a.finals);
+  });
+  // Odd weeks, odd degrees of freedom and an odd number of holdings are the cases in which half a pair of normals is left over.
+  it.each([['t', 5, 0.25, 24], ['t', 4, 0.25, 23], ['t', 3, 1, 23], ['normal', 5, 0.25, 23], ['bootstrap', 5, 0.25, 24]] as const)('%s, ν %i, %f years, %i holdings: split in any way, the same paths', (method, df, years, held) => {
+    const i = mv({ method, df, years, sims: 230, w: IDS.map((_, k) => (k < held ? 1 / held : 0)), seed: 4294967295 }), whole = simulateMany(i);
+    expect(gather(i, [runPaths(i, 0, 100), runPaths(i, 100, 102), runPaths(i, 102, 230)])).toEqual(whole);
+  });
+  it('dividing a task changes nothing, and an invalid one still says why', () => {
+    const same = (t: Task) => { const { parts, join } = divide(t), r = parts.map(perform); expect(join(r.map((x) => (x as { result: unknown }).result))).toEqual((perform(t) as { result: unknown }).result); return parts.length; };
+    expect(same({ kind: 'mv', input: mv({ years: 10, sims: 600 }) })).toBeGreaterThan(1);
+    expect(same({ kind: 'mvs', inputs: [mv({ years: 10, sims: 300 }), mv({ method: 'bootstrap', years: 10, sims: 300 })] })).toBeGreaterThan(2);
+    const bad = divide({ kind: 'mv', input: mv({ years: NaN }) });
+    expect(bad.parts.length).toBe(1); expect(perform(bad.parts[0])).toEqual({ ok: false, error: expect.stringMatching(/10 anni/) });
   });
   it.each(['t', 'normal'] as const)('%s reproduces the covariance it was given', (method) => {
     const draw = weekSampler(mv({ method, df: 8 })), out = new Float64Array(N), n = 60000;

@@ -1,21 +1,39 @@
 import { optimise, type Objective, type Problem } from '../optimization/optimizer';
 import { simulate, type McInput } from './montecarlo';
-import { simulateMany, type MvInput } from './multivariate';
+import { gather, runPaths, simulateMany, validateMv, type MvInput, type Stretch } from './multivariate';
 
-export type Task = { kind: 'mv'; input: MvInput } | { kind: 'mvs'; inputs: MvInput[] } | { kind: 'mc'; input: McInput } | { kind: 'opt'; problem: Problem; objective: Objective; points?: number } | { kind: 'opts'; list: { problem: Problem; aversion: number }[] };
+export type Task = { kind: 'mv'; input: MvInput } | { kind: 'mvs'; inputs: MvInput[] } | { kind: 'paths'; input: MvInput; from: number; to: number } | { kind: 'mc'; input: McInput } | { kind: 'opt'; problem: Problem; objective: Objective; points?: number } | { kind: 'opts'; list: { problem: Problem; aversion: number }[] };
 export type Reply = { ok: true; result: unknown } | { ok: false; error: string };
 
+export function attempt(f: () => unknown): Reply {
+  try { return { ok: true, result: f() }; } catch (err) { return { ok: false, error: err instanceof Error ? err.message : 'Il calcolo non è riuscito.' }; }
+}
 /** The same calculation, whether it runs in the background or, where that is forbidden, in the page. */
-export function perform(t: Task): Reply {
-  try {
-    switch (t.kind) {
-      case 'mv': return { ok: true, result: simulateMany(t.input) };
-      case 'mvs': return { ok: true, result: t.inputs.map(simulateMany) };
-      case 'mc': return { ok: true, result: simulate(t.input) };
-      case 'opt': return { ok: true, result: optimise(t.problem, t.objective, t.points) };
-      case 'opts': return { ok: true, result: t.list.map((x) => optimise(x.problem, { type: 'riskAversion', value: x.aversion }, 1)) };
-    }
-  } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : 'Il calcolo non è riuscito.' };
+export const perform = (t: Task): Reply => attempt(() => {
+  switch (t.kind) {
+    case 'mv': return simulateMany(t.input);
+    case 'mvs': return t.inputs.map(simulateMany);
+    case 'paths': return runPaths(t.input, t.from, t.to);
+    case 'mc': return simulate(t.input);
+    case 'opt': return optimise(t.problem, t.objective, t.points);
+    case 'opts': return t.list.map((x) => optimise(x.problem, { type: 'riskAversion', value: x.aversion }, 1));
+  }
+});
+
+/** Weeks simulated in one piece, over all its paths: about a quarter of a second of work. */
+const PIECE = 130_000;
+const cut = (input: MvInput): Task[] => {
+  // An input that is not valid stays whole: performing it returns the reason.
+  if (validateMv(input)) return [{ kind: 'mv', input }];
+  const size = 2 * Math.max(50, Math.round(PIECE / (input.years * 104)));
+  return Array.from({ length: Math.ceil(input.sims / size) }, (_, k) => ({ kind: 'paths', input, from: k * size, to: Math.min(input.sims, (k + 1) * size) }));
+};
+/** A long calculation in pieces that can run side by side, and how to join their results. The outcome does not depend on the division. */
+export function divide(t: Task): { parts: Task[]; join: (results: unknown[]) => unknown } {
+  switch (t.kind) {
+    case 'mv': return { parts: cut(t.input), join: (r) => gather(t.input, r as Stretch[]) };
+    case 'mvs': { const sets = t.inputs.map(cut); let at = 0; const from = sets.map((s) => (at += s.length) - s.length); return { parts: sets.flat(), join: (r) => t.inputs.map((x, k) => gather(x, r.slice(from[k], from[k] + sets[k].length) as Stretch[])) }; }
+    case 'opts': return { parts: t.list.map((x) => ({ kind: 'opt', problem: x.problem, objective: { type: 'riskAversion', value: x.aversion }, points: 1 })), join: (r) => r };
+    default: return { parts: [t], join: (r) => r[0] };
   }
 }
