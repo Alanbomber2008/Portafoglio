@@ -50,7 +50,7 @@ Weekly closes adjusted for dividends and splits come from Yahoo Finance; exchang
 
 The build is a static site with relative paths and hash routes. Any HTTPS host can serve the `dist` folder with no server rules, no keys and no environment variables.
 
-**GitHub Pages:** in the repository, open Settings → Pages and set Source to “GitHub Actions”. Merging to `main` then runs `.github/workflows/unica-platform.yml`, which tests, builds and publishes.
+**GitHub Pages:** in the repository, open Settings → Pages and set Source to “GitHub Actions”. Merging to `main` then runs `.github/workflows/unica-platform.yml`, which tests, builds and publishes. The full site is at the address shown there; the single file is at the same address followed by `UNICA.html`.
 
 **Netlify, Vercel or Cloudflare Pages:** root directory `unica-platform`, build command `npm run build`, output `dist`.
 

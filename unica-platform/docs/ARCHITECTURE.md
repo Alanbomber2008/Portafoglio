@@ -73,6 +73,6 @@ Expected returns never come from past prices: they are the ones implied by the r
 
 **Print.** The dossier is a separate set of fixed sheets, not the screen on paper. `scripts/pdf.mjs` stops when something is cut, overlapping, empty or outside its sheet.
 
-**Checks.** `npm test` compares the engine with the Python recalculation. `npm run check` uses the built page like a person would and compares what it shows with the same figures. It also guards the simplicity of the page: no more than three figures, one view, everything else closed, each section within one screen.
+**Checks.** `npm test` compares the engine with the Python recalculation. `npm run check` uses the built page like a person would and compares what it shows with the same figures. It also guards the simplicity of the page: no more than three figures, one view, everything else closed, each section about as tall as a laptop screen.
 
 To try the page with test prices, set `MARKET_FILE` and `OUT_FILE`; such a build cannot write `UNICA.html`.

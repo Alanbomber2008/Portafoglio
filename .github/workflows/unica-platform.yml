@@ -36,6 +36,8 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      # The single-file version gets its own address: <site>/UNICA.html
+      - run: npm run build:giuria && cp UNICA.html dist/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: unica-platform/dist
