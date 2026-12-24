@@ -9,9 +9,10 @@ import { CRISES, marketModel, replay } from '../src/engine/market';
 import { buildModel, IDS, ORIGINAL_VEC, toVec } from '../src/engine/model';
 import { analyse, classWeight, groupWeight, pillarWeight, scaleGroup, type Group } from '../src/engine/portfolio';
 import { decompose, shockAt, stressCorrelation, volAt } from '../src/engine/risk';
-import { instrumentMoves, runStress, SCENARIOS } from '../src/engine/stress';
+import { instrumentMoves, NO_FACTORS, runStress, SCENARIOS } from '../src/engine/stress';
 import { hedge, rebalanceGroup, rebalanceHolding, rebalancePillar } from '../src/engine/swan';
-import { checkControls, CONTROLS, openAll, restoreAll, saveAll, setControls, weeksOf } from '../src/jury/shared';
+import { alerts, checkControls, CONTROLS, openAll, ownPrices, restoreAll, saveAll, setControls, weeksOf, type KeptShock } from '../src/jury/shared';
+import { day, month } from '../src/utils/format';
 import { readPortfolio as seen, setState, setWeight, type SavedScenario } from '../src/utils/store';
 
 const total = (w: Record<string, number>) => Object.values(w).reduce((s, x) => s + x, 0);
@@ -107,6 +108,13 @@ describe('scelte salvate', () => {
     const c = checkControls({ shock: 40, tau: 'x', mc: { years: 5, sims: 1e9 }, cover: 9999, regime: 'calm', views: { gold: {} }, pair: [3, 99], strike: 90 });
     expect(c).toEqual({ ...CONTROLS, shock: 40, regime: 'calm', strike: 90 }); for (const x of [null, 3, 'x', []]) expect(checkControls(x)).toEqual(CONTROLS);
   });
+  it('l’ultimo shock di ogni tipo si ritrova solo se è intero e al suo posto', () => {
+    const scenario: KeptShock = { shock: SCENARIOS[1].shock, name: SCENARIOS[1].name, factors: null }, mix: KeptShock = { shock: SCENARIOS[2].shock, name: 'Il mio', factors: { ...NO_FACTORS, equity: -20 } };
+    expect(checkControls({ lastScenario: scenario, lastMix: mix })).toMatchObject({ lastScenario: scenario, lastMix: mix });
+    // Swapped, half written, or with a holding group missing: none of them may reach the loss calculation.
+    for (const bad of [{ lastScenario: mix, lastMix: scenario }, { lastScenario: { ...scenario, name: 3 }, lastMix: { ...mix, factors: { equity: -20 } } }, { lastScenario: { ...scenario, shock: { eurusd: 0, buckets: {} } }, lastMix: { ...mix, shock: null } }, { lastScenario: 'x', lastMix: [] }])
+      expect(checkControls(bad)).toMatchObject({ lastScenario: null, lastMix: null });
+  });
   it('salva, ripristina, annulla e carica: tutto torna com’era, in ogni sezione', () => {
     const views = { ...PUBLISHED_VIEWS, gold: { ...PUBLISHED_VIEWS.gold, confidence: 80 } };
     setWeight('gold', 12); setWeight('silver', 0); setWeight('copper', 0); setState({ slippage: 25, capital: 2e6 }); setControls({ target: 50, views });
@@ -116,5 +124,17 @@ describe('scelte salvate', () => {
     undo(); expect(seen().weights).toEqual(before.weights); expect(seen().slippage).toBe(25);
     restoreAll(); openAll(saved); expect(seen().weights).toEqual(before.weights); expect(seen().capital).toBe(2e6); saveAll('di nuovo'); expect((seen().scenarios.at(-1)!.controls as typeof CONTROLS)).toMatchObject({ target: 50, views });
     restoreAll(); setState({ capital: 1000 }); expect(seen()).toMatchObject({ modified: true, reweighted: false }); restoreAll();
+  });
+});
+
+describe('avvisi e date', () => {
+  it('chi usa i propri prezzi lo legge ovunque contano; chi usa quelli del sito non legge nulla', () => {
+    const p = seen(), own = { ...p, own: true }; expect(p.market!.asOf).toBe('2026-12-18');
+    expect(ownPrices(p)).toEqual([]); expect(ownPrices(own)).toEqual(['Prezzi dal tuo file, al 18 dic 2026: non sono quelli del sito.']); expect(alerts(own)[0]).toBe(ownPrices(own)[0]);
+    expect(ownPrices({ ...own, market: null })).toEqual([]);
+  });
+  it('una chiusura settimanale porta la stessa data in ogni fuso; una data rovinata non diventa “Invalid Date”', () => {
+    expect([day('2026-12-18'), month('2026-12-18'), day('2020-01-01'), month('2020-01-01')]).toEqual(['18 dic 2026', 'dic 26', '1 gen 2020', 'gen 20']);
+    expect([day('rovinata'), month('')]).toEqual(['–', '–']);
   });
 });

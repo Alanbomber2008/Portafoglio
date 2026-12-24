@@ -15,7 +15,7 @@ export const measures = (shockName: string): { title: string; rows: Row[] }[] =>
   return [
     { title: 'Attesa a 12 mesi', rows: [
       rate('ret', 'Rendimento atteso', (m) => m.a.ret, 'up'), rate('vol', 'Volatilità attesa', (m) => m.a.risk.vol, 'down'), { id: 'sharpe', label: 'Sharpe atteso', of: (m) => m.a.sharpe, show: (x) => num(x), diff: (d) => num(d), better: 'up' },
-      rate('var', 'VaR 95%, Student-t', (m) => -m.a.var95, 'up'), rate('cvar', 'CVaR 95%, Student-t', (m) => -m.a.cvar95, 'up')] },
+      rate('var', 'Perdita superata un anno su venti (VaR)', (m) => -m.a.var95, 'up'), rate('cvar', 'Media in quegli anni (CVaR)', (m) => -m.a.cvar95, 'up')] },
     { title: 'Perdita sotto stress', rows: [rate('shock', shockName, (m) => m.shock, 'up'), rate('covid', 'Crollo COVID, prezzi reali', (m) => m.covid, 'up')] },
     { title: 'Quota di rischio', rows: PILLARS.map((p, i) => rate(`r-${p.id}`, p.name, (m) => m.pillars[i].risk, undefined, p.color)) },
     { title: 'Composizione', rows: [
@@ -38,6 +38,8 @@ export function Scenari({ open, close, p }: { open: boolean; close: () => void; 
     ];
     return list.map((x) => ({ ...x, m: measure(x.setup, ground) }));
   }, [open, p]);
+  /** A name for those who do not give one: the first number still free. */
+  const usual = `Configurazione ${[...Array(p.scenarios.length + 1).keys()].map((i) => i + 1).find((i) => !p.scenarios.some((s) => s.name === `Configurazione ${i}`))}`;
   const groups = measures(p.shockName), base = cols[0] && !('error' in cols[0].m) ? cols[0].m : null, wide = cols.length > 1;
   const cell = (r: Row, m: Measured | { error: string }, first: boolean) => {
     const x = 'error' in m ? null : r.of(m), o = base && r.of(base);
@@ -50,14 +52,14 @@ export function Scenari({ open, close, p }: { open: boolean; close: () => void; 
   const table = () => download(`unica-confronto-${stamp()}.csv`, csv([['misura', ...cols.map((c) => c.name)], ['capitale_eur', ...cols.map((c) => c.setup.capital)], ...groups.flatMap((g) => g.rows.map((r) => [`${g.title}: ${r.label}`, ...cols.map((c) => { const v = 'error' in c.m ? null : r.of(c.m); return v === null ? '' : +v.toFixed(6); })])), ...HOLDINGS.map((h) => [`Peso % ${h.name}`, ...cols.map((c) => +c.setup.weights[h.id].toFixed(4))])]), 'text/csv');
   const weights = () => download(`unica-allocazione-${stamp()}.csv`, csv([['strumento', 'ticker', 'pilastro', 'peso_originale_pct', 'peso_pct', 'capitale_eur'], ...HOLDINGS.map((h) => [h.name, p.market?.meta[h.id]?.ticker ?? h.ticker ?? '', PILLAR[h.pillar].name, h.weight, +p.weights[h.id].toFixed(4), Math.round((p.capital * p.weights[h.id]) / 100)])]), 'text/csv');
   return (
-    <Drawer id="scenari" title="Scenari e confronto" open={open} close={close} wide>
-      <form className="line save" onSubmit={(e) => { e.preventDefault(); if (name.trim()) { saveAll(name.trim()); setName(''); } }}>
-        <input className="field" aria-label="Nome della configurazione" placeholder="Nome, per esempio «Più difensivo»" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
-        <button className="btn btn-primary" disabled={!name.trim()}>Salva la configurazione attuale</button>
+    <Drawer id="scenari" title="Scenari e confronto" open={open} close={close} wide>{() => <>
+      <form className="line save" onSubmit={(e) => { e.preventDefault(); saveAll(name.trim() || usual); setName(''); }}>
+        <input className="field" aria-label="Nome della configurazione" placeholder={`Nome, per esempio «${usual}»`} maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
+        <button className="btn btn-primary">Salva la configurazione attuale</button>
       </form>
-      <p className="text-muted">Salva pesi, capitale, ipotesi, view, simulazione e shock. {p.scenarios.length ? 'Carica riporta tutto com’era.' : 'Cambia qualcosa, salvalo qui e comparirà accanto all’originale.'}</p>
-      {!wide && <Notice>Per ora c’è solo il portafoglio originale. Modifica un peso nella sezione Struttura o applica un portafoglio Black-Litterman per vedere il confronto.</Notice>}
-      <div className="line"><Seg label="Mostra" value={mode} onChange={setMode} options={[{ id: 'value', label: 'Valori' }, { id: 'diff', label: 'Differenze dall’originale' }]} />
+      <p className="text-muted">Salva pesi, capitale, ipotesi, view, simulazione e shock.{p.scenarios.length > 0 && ' Carica riporta tutto com’era.'}</p>
+      {!wide && <Notice>Per ora c’è solo l’originale. Cambia un peso o applica Black-Litterman: il confronto compare qui anche senza salvare.</Notice>}
+      <div className="line">{wide && <Seg label="Mostra" value={mode} onChange={setMode} options={[{ id: 'value', label: 'Valori' }, { id: 'diff', label: 'Differenze dall’originale' }]} />}
         <span className="flex flex-wrap gap-1.5"><button type="button" className="btn" onClick={table}>Confronto in CSV</button><button type="button" className="btn" onClick={weights}>Pesi in CSV</button></span></div>
       <Scroll><table className="tbl compare"><caption className="sr-only">Confronto tra configurazioni</caption>
         <thead><tr><th scope="col"><span className="sr-only">Misura</span></th>{cols.map((c) => <th key={c.id} scope="col" className="num"><b>{c.name}</b><small>{eurC(c.setup.capital)}{c.saved && <>, {c.now ? 'in uso' : day(c.saved.savedAt)}</>}</small>{c.saved && <span className="col-tools"><button type="button" className="btn" onClick={() => { openAll(c.saved!); close(); }}>Carica</button><button type="button" className="btn" aria-label={`Elimina ${c.name}`} onClick={() => deleteScenario(c.saved!.id)}>Elimina</button></span>}</th>)}</tr></thead>
@@ -66,7 +68,7 @@ export function Scenari({ open, close, p }: { open: boolean; close: () => void; 
           {g.title === 'Composizione' && <tr><th scope="row">Limiti del mandato</th>{cols.map((c) => <td key={c.id} className="num wrapped">{'error' in c.m ? c.m.error : limits(c.m)}</td>)}</tr>}
         </tbody>)}
       </table></Scroll>
-      <p className="text-muted">Base di rischio, prezzi, shock e costi sono gli stessi per ogni colonna: le differenze dipendono solo dalle configurazioni. Lo shock è quello attivo nella sezione Stress.</p>
-    </Drawer>
+      {wide && <p className="text-muted">Base di rischio, prezzi, costi e shock (quello attivo in Stress) sono uguali per ogni colonna.</p>}
+    </>}</Drawer>
   );
 }

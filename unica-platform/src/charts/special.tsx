@@ -7,6 +7,9 @@ export const corrColor = (v: number) => (v >= 0 ? mix([242, 243, 245], [23, 48, 
 /** Black up to 0.64, then white: the one switch that keeps every figure above 4.5:1 on its cell. */
 const corrInk = (v: number | null) => (v !== null && v > 0.64 ? '#fff' : '#000');
 
+/** Each one with itself is always 1 and says nothing: it should not be the strongest colour on the grid. */
+const ITSELF = '#dfe4ea';
+
 const cellOf = (e: MouseEvent): [number, number] | null => { const d = ((e.target as Element).closest?.('[data-c]') as HTMLElement | null)?.dataset.c?.split('-').map(Number); return d ? [d[0], d[1]] : null; };
 /**
  * A correlation matrix. One listener serves every cell and the cells are redrawn only when the figures change, so
@@ -20,7 +23,7 @@ export function Heatmap({ labels, matrix, onPick, selected, digits, onLabel, foc
   const cell = digits ? 'minmax(34px,1fr)' : 'minmax(17px,1fr)', [s0, s1] = selected ?? [-1, -1], cuts = splits.join();
   const cells = useMemo(() => matrix.map((row, i) => row.map((x, j) => (
     <button key={i + '-' + j} type="button" tabIndex={-1} data-c={`${i}-${j}`} aria-label={`${labels[i]} e ${labels[j]}: ${x === null ? 'non calcolabile' : num(x)}`}
-      className={`${digits ? 'min-h-[2.6rem]' : 'min-h-[1.5rem]'} ${(s0 === i && s1 === j) || (s0 === j && s1 === i) ? 'relative z-[1] outline-2 outline-gold' : ''}`} style={{ background: x === null ? '#fff' : corrColor(x), color: corrInk(x), marginRight: splits.includes(j) ? 3 : undefined, marginBottom: splits.includes(i) ? 3 : undefined }}>{digits ? num(x) : ''}</button>))), [matrix, labels, digits, s0, s1, cuts]);
+      className={`${digits ? 'min-h-[2.6rem]' : 'min-h-[1.5rem]'} ${(s0 === i && s1 === j) || (s0 === j && s1 === i) ? 'relative z-[1] outline-2 outline-ink' : ''}`} style={{ background: x === null ? '#fff' : i === j ? ITSELF : corrColor(x), color: corrInk(i === j ? null : x), marginRight: splits.includes(j) ? 3 : undefined, marginBottom: splits.includes(i) ? 3 : undefined }}>{digits ? num(x) : ''}</button>))), [matrix, labels, digits, s0, s1, cuts]);
   const key = (e: KeyboardEvent) => {
     const d = ({ ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] } as Record<string, [number, number]>)[e.key];
     if (!d || !onPick) return;
@@ -32,7 +35,7 @@ export function Heatmap({ labels, matrix, onPick, selected, digits, onLabel, foc
   return (
     <div className="heat-map">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-        <p className="min-h-[1.5rem] text-[0.94rem]" aria-live="polite">{cur && v !== undefined ? <><strong className="font-semibold">{labels[cur[0]]}</strong> e <strong className="font-semibold">{labels[cur[1]]}</strong>: {v === null ? 'non calcolabile' : num(v)}</> : <span className="text-muted">Passa sopra una cella o selezionala per leggerla.</span>}</p>
+        <p className="min-h-[1.5rem] text-[0.94rem]" aria-live="polite">{cur && v !== undefined ? <><strong className="font-semibold">{labels[cur[0]]}</strong> e <strong className="font-semibold">{labels[cur[1]]}</strong>: {v === null ? 'non calcolabile' : num(v)}</> : !digits && <span className="text-muted">Passa sopra una cella o selezionala per leggerla.</span>}</p>
         <div className="flex items-center gap-2 text-[0.82rem] text-muted"><span>−0,6</span><span className="h-2.5 w-36" style={{ background: `linear-gradient(90deg, ${corrColor(-0.6)}, ${corrColor(0)} 37.5%, ${corrColor(1)})` }} /><span>1,0</span></div>
       </div>
       <div className="overflow-x-auto" tabIndex={0} role={onPick ? 'application' : undefined} aria-label={onPick ? 'Matrice di correlazione: le frecce spostano la coppia scelta' : undefined} onKeyDown={key}>

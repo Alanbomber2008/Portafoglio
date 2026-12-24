@@ -95,7 +95,7 @@ La correlazione media campionaria è 0,23 nelle settimane turbolente e 0,13 in q
 | 01 Struttura | Dove va il capitale e dove nasce il rischio? Per pilastri, classi o strumenti, con i pesi modificabili dalla barra | Limiti del mandato con il margine. Concentrazione: primi cinque strumenti e posizioni equivalenti |
 | 02 Rischio | Come è andato, e quanto è sceso dai massimi? Valore e drawdown sullo stesso asse dei tempi. Periodo da pulsanti, date o trascinando sul grafico: tutte le misure si ricalcolano | VaR e CVaR per orizzonte e metodo. Confronto con MSCI World e tra storico e atteso. Cadute peggiori con minimo, recupero e settimane |
 | 03 Correlazioni | Quanto resta diversificato quando le correlazioni salgono? Matrice con shock, settimane calme e turbolente, ordine per somiglianza | Volatilità al crescere dello shock e punto in cui supera il 16%. Coppie più legate. Due strumenti nel tempo |
-| 04 Black-Litterman | Come le view diventano pesi? Prior, view, fiducia, posterior e portafoglio in una catena di cinque passaggi | Effetto su rendimento, rischio, rotazione e costo. Pesi al variare della fiducia, di una view o di tutte. Scambi per strumento |
+| 04 Black-Litterman | Come le view diventano pesi? Prior, view, fiducia, posterior e portafoglio in una catena di cinque passaggi | Effetto su rendimento, rischio, rotazione e costo, con gli strumenti da scambiare. Pesi al variare della fiducia, di una view o di tutte |
 | 05 Monte Carlo | Dove può arrivare il capitale? Bande da P5 a P95, niente percorsi singoli. Mediana, valore atteso e obiettivo con errore campionario | Distribuzione finale. Tre modelli con lo stesso seme. Confronto con il report. CSV con i parametri del calcolo |
 | 06 Stress | Da dove viene la perdita? Cascata per pilastro e strumento, su crisi reali, scenari ipotetici o shock su misura con otto fattori | Con e senza ribilanciamento. Prezzo ed effetto di ogni strumento |
 | 07 Black Swan | Quanto sono probabili le settimane estreme? Osservate, curva a campana e Student-t insieme. Poi mille anni simulati, eventi e protezione | Settimane migliori e peggiori e il loro peso. Frequenza degli anni estremi. Con e senza put, tenuta separata dal portafoglio |
@@ -104,15 +104,15 @@ La correlazione media campionaria è 0,23 nelle settimane turbolente e 0,13 in q
 
 | A prima vista, 1440×900 | Cifre | Grafici | Tabelle | Parole | Altezza in schermate |
 |---|---|---|---|---|---|
-| Struttura | 5 → 3 | 1 → 1 | 1 → 0 | 488 → 157 | 1,00 → 1,00 |
-| Rischio | 5 → 3 | 2 → 2 | 3 → 0 | 362 → 187 | 1,22 → 1,00 |
-| Correlazioni | 5 → 3 | 3 → 1 | 0 → 0 | 359 → 191 | 1,24 → 1,06 |
-| Black-Litterman | 5 → 5 | 3 → 1 | 2 → 0 | 380 → 223 | 1,34 → 1,00 |
-| Monte Carlo | 6 → 3 | 2 → 1 | 3 → 0 | 377 → 185 | 1,30 → 1,00 |
-| Stress | 6 → 3 | 1 → 1 | 1 → 0 | 240 → 170 | 1,00 → 1,00 |
-| Black Swan | 5 → 3 | 2 → 1 | 2 → 0 | 334 → 155 | 1,13 → 1,00 |
+| Struttura | 5 → 3 | 1 → 1 | 1 → 0 | 488 → 156 | 1,00 → 1,00 |
+| Rischio | 5 → 3 | 2 → 2 | 3 → 0 | 362 → 196 | 1,22 → 1,00 |
+| Correlazioni | 5 → 3 | 3 → 1 | 0 → 0 | 359 → 189 | 1,24 → 1,00 |
+| Black-Litterman | 5 → 5 | 3 → 1 | 2 → 0 | 380 → 224 | 1,34 → 1,00 |
+| Monte Carlo | 6 → 3 | 2 → 1 | 3 → 0 | 377 → 186 | 1,30 → 1,00 |
+| Stress | 6 → 3 | 1 → 1 | 1 → 0 | 240 → 168 | 1,00 → 1,00 |
+| Black Swan | 5 → 3 | 2 → 1 | 2 → 0 | 334 → 173 | 1,13 → 1,00 |
 
-«Prima» è la versione già corretta nei calcoli, `561b54e`.
+«Prima» è la versione già corretta nei calcoli, `561b54e`. «Dopo» comprende la [revisione del layout](AUDIT-LAYOUT.md).
 
 **Sistema unico.** Pesi, ipotesi, view, prezzi e shock stanno in un solo stato: una modifica arriva a tutte le sezioni e al PDF. «Scenari» salva configurazioni complete e le confronta su rendimento, volatilità, Sharpe, VaR, CVaR, stress, quota di rischio, concentrazione e limiti. «Ripristina» riporta tutto all'inizio e si può annullare.
 
@@ -138,15 +138,15 @@ Tempi in Chromium su una macchina con 4 processori.
 
 | Comando | Che cosa verifica | Esito |
 |---|---|---|
-| `npm test` | 131 prove su motore, casi limite e confronto con il ricalcolo in Python | tutte superate |
+| `npm test` | 134 prove su motore, casi limite e confronto con il ricalcolo in Python | tutte superate |
 | `npm run validate` | Rigenera i riferimenti dai prezzi grezzi | invariati |
-| `npm run check` | 622 controlli, in Chromium e in Firefox: cifre uguali al ricalcolo, comandi, importazione, valori estremi, dati salvati rovinati, presentazione, telefono, console. Anche la semplicità: al più tre cifre, una vista, il resto chiuso | tutti superati |
+| `npm run check` | 913 controlli in Chromium, 902 in Firefox, dove il tocco non si può simulare: cifre uguali al ricalcolo, comandi, ogni cursore trascinato, importazione, valori estremi, dati salvati rovinati, presentazione, telefono, console. Anche la semplicità: al più tre cifre, una vista, il resto chiuso, nessun testo che ne tocca un altro | tutti superati |
 | `npm run pdf` | 22 fogli senza tagli, sovrapposizioni o grafici vuoti | superato |
 | `npm run build:giuria` | Due build consecutive danno lo stesso file, byte per byte | superato |
 
 Misurati a parte:
 
-- **WebKit**, il motore di Safari: stesse parole e stesse cifre di Chromium in ogni vista, aperta e in presentazione. Qui il menu delle sezioni era illeggibile, bianco su chiaro: corretto.
+- **WebKit**, il motore di Safari: stesse parole e stesse cifre di Chromium in ogni vista, aperta e in presentazione, e dimensioni uguali entro 12 px. Qui il menu delle sezioni era illeggibile, bianco su chiaro: corretto.
 - **Accessibilità**: contrasto dei testi almeno 4,5:1, compresi quelli nei grafici; ogni comando ha un nome per i lettori di schermo e misura almeno 24 px, tranne le celle della matrice e i nomi nel diagramma degli eventi.
 - **Senza prezzi**: le parti storiche si spengono e lo dicono.
 

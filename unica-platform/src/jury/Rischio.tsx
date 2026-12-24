@@ -1,4 +1,4 @@
-import { useDeferredValue, useMemo } from 'react';
+import { useDeferredValue, useMemo, useState } from 'react';
 import { drawdowns, episodes, historicalVar, summary, toReturns, versus, type Episode } from '../analytics/series';
 import { INK, Lines, Switches, useSeries } from '../charts/charts';
 import { Gate } from '../components/Gate';
@@ -8,12 +8,11 @@ import type { Vec } from '../engine/linalg';
 import { backtest, type Rebalance, WEEKS } from '../engine/market';
 import { ORIGINAL_VEC } from '../engine/model';
 import { parametricVar, type Confidence, type Tail } from '../engine/risk';
-import { day, frac, it, num, pct } from '../utils/format';
+import { day, frac, it, month, num, pct } from '../utils/format';
 import { usePortfolio, type Portfolio } from '../utils/store';
-import { Frame, Keep, NoMarket, Table, usePresenting } from './kit';
-import { alerts, benchName, limits, origin, source, useControl, weeksOf } from './shared';
+import { Frame, Keep, Named, NoMarket, Table, usePresenting } from './kit';
+import { alerts, benchName, COVID_LOW, limits, source, useControl, weeksOf } from './shared';
 
-export const month = (d: string) => new Date(d).toLocaleDateString('it-IT', { month: 'short', year: '2-digit' });
 const RF = PUBLISHED.riskFreeHistorical / 100;
 
 /** The weights replayed over a stretch of real prices, next to the original ones and the market. */
@@ -41,6 +40,10 @@ export const LOSS_HEAD = ['Orizzonte e metodo', 'VaR 95%', 'CVaR 95%', 'VaR 99%'
 /** Weeks from the peak to the low and back up; a plus means that the way up is not over. */
 export const spell = (e: Episode, n: number) => `${e.low - e.from}\u00a0giù, ${e.to === null ? `${n - 1 - e.low}+` : e.to - e.low}\u00a0su`;
 
+/** A fall in dates, so that it means the same whatever stretch of history is on screen. */
+interface Fall { from: string; low: string; to: string | null; depth: number; weeks: string; way: number; /** The fall in its surroundings: a few weeks before the peak and after the recovery. */ around: [string, string] }
+const REBALANCING: { id: Rebalance; label: string }[] = [{ id: 'quarterly', label: 'Trimestrale' }, { id: 'weekly', label: 'Settimanale' }, { id: 'never', label: 'Mai' }];
+
 export function Rischio() {
   const p = usePortfolio(), show = usePresenting();
   const [period, setPeriod] = useControl('period');
@@ -50,46 +53,52 @@ export function Rischio() {
   const mine = p.reweighted ? 'Attuale' : 'Portafoglio', names = [...(p.reweighted ? [{ key: 'o', name: 'Originale', color: INK.grey }] : []), { key: 'n', name: mine, color: INK.navy }, ...(h?.world ? [{ key: 'w', name: bench, color: INK.gold }] : [])];
   const legend = useSeries(names), all = p.panel?.dates ?? [], last = all.length - 1;
   const preset = !period ? 'all' : (['260', '156', '52'].find((n) => period[1] === all[last] && period[0] === all[last - Number(n)]) ?? ''), back = (n: string) => setPeriod(n === 'all' ? null : [all[Math.max(0, last - Number(n))], all[last]]);
-  // A few weeks before the peak and after the recovery, so the fall is seen in its surroundings.
-  const zoom = (e: Episode) => { const at = all.indexOf(h!.dates[0]); setPeriod([all[Math.max(0, at + e.from - 6)], all[Math.min(last, at + (e.to ?? h!.n) + 6)]]); };
-  const falls = h?.now.falls.slice(0, 5) ?? [], worst = falls[0];
+  const list = (h?.now.falls ?? []).slice(0, 5).map((e): Fall => { const d = h!.dates, at = all.indexOf(d[0]); return { from: d[e.from], low: d[e.low], to: e.to === null ? null : d[e.to], depth: e.depth, weeks: spell(e, d.length), way: (e.to ?? e.low) - e.low, around: [all[Math.max(0, at + e.from - 6)], all[Math.min(last, at + (e.to ?? h!.n) + 6)]] }; });
+  // Looking closely at one fall must not change the list it was picked from.
+  const [picked, setPicked] = useState<{ list: Fall[]; one: Fall } | null>(null), kept = picked && picked.one.around.join() === period?.join() ? picked : null, falls = kept?.list ?? list, worst = falls[0];
+  const zoom = (one: Fall, from: Element) => { setPicked({ list: falls, one }); setPeriod(one.around); from.closest('.stage')?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); };
   /** One measure for the past of each line and, where it exists, for the forecast. */
   const row = (label: string, of: (x: NonNullable<typeof h>['now']) => string, ahead = '–', market?: string) => ({ key: label, cells: [label, of(h!.now), ...(h!.was ? [of(h!.was)] : []), ...(h!.world ? [market ?? of(h!.world)] : []), ahead] });
   return (
     <Gate p={p}>{(a, _, o) => (
       <Frame id="rischio"
         figures={[
-          { label: 'Rendimento storico annuo', value: h ? frac(h.now.s.annual) : '–', sub: h?.world && `${bench} ${frac(h.world.s.annual)}`, hint: 'Composto. Strumenti scelti conoscendo già i risultati: è un limite massimo, non una previsione' },
+          { label: 'Rendimento storico annuo', value: h ? frac(h.now.s.annual) : '–', sub: h?.world && `${bench} ${frac(h.world.s.annual)}`, hint: 'Composto. Gli strumenti sono scelti oggi, conoscendo i risultati: non è una previsione' },
           { label: 'Rendimento atteso annuo', value: frac(a.ret), sub: p.reweighted || p.edited ? `originale ${frac(o.ret)}` : 'stima del report', hint: 'Black-Litterman: non deriva dalla storia' },
-          { label: 'Drawdown massimo', value: h ? frac(h.now.s.maxDD) : '–', tone: 'text-loss', sub: h?.world && `${bench} ${frac(h.world.s.maxDD)}`, hint: 'Su chiusure settimanali' },
+          { label: h?.whole && h.dates[0] > COVID_LOW ? 'Caduta massima post-COVID' : 'Caduta massima del periodo', value: h ? frac(h.now.s.maxDD) : '–', tone: 'text-loss', sub: h?.world && `${bench} ${frac(h.world.s.maxDD)}`, hint: 'Drawdown massimo, su chiusure settimanali' },
         ]}
-        title="Andamento storico" kind="historical" pick={h && <span className="picks">{!show && <span className="dates"><input type="date" className="field" aria-label="Dal" min={all[0]} max={all[last]} value={h.dates[0]} onChange={(e) => e.target.value && setPeriod([e.target.value, h.dates.at(-1)!])} />–<input type="date" className="field" aria-label="Al" min={all[0]} max={all[last]} value={h.dates.at(-1)} onChange={(e) => e.target.value && setPeriod([h.dates[0], e.target.value])} /></span>}
-          <Seg label="Periodo" value={preset} onChange={back} options={[{ id: 'all', label: 'Tutto' }, { id: '260', label: '5 anni' }, { id: '156', label: '3 anni' }, { id: '52', label: '1 anno' }]} /></span>}
+        title="Andamento storico" kind="historical" pick={h && <Seg label="Periodo" value={preset} onChange={back} options={[{ id: 'all', label: 'Tutto' }, { id: '260', label: '5 anni' }, { id: '156', label: '3 anni' }, { id: '52', label: '1 anno' }]} />}
+        controls={h && <>
+          <div className="dates"><label>Dal<input type="date" className="field" min={all[0]} max={all[last]} value={h.dates[0]} onChange={(e) => e.target.value && setPeriod([e.target.value, h.dates.at(-1)!])} /></label><label>Al<input type="date" className="field" min={all[0]} max={all[last]} value={h.dates.at(-1)} onChange={(e) => e.target.value && setPeriod([h.dates[0], e.target.value])} /></label></div>
+          <h2>Ribilanciamento</h2>
+          <Seg label="Ribilanciamento" value={reb} onChange={setReb} options={REBALANCING} />
+          <p className="text-muted">{h.whole ? <span className="for-mouse">Trascina sul grafico per ingrandire un periodo: tutte le misure storiche si ricalcolano.</span> : <>{it(h.n)} settimane: tutte le misure storiche riguardano solo questo periodo. <button type="button" className="link" onClick={() => setPeriod(null)}>Torna a tutta la storia</button></>}</p>
+        </>}
         panels={[
-          { id: 'perdite', title: 'Perdite possibili', kind: 'estimated', answer: `Un anno su venti il portafoglio perde il ${frac(a.var95)} o più; in quei casi, in media il ${frac(a.cvar95)}.`,
+          { id: 'perdite', title: 'Perdite possibili', kind: 'estimated', answer: `Un anno su venti il portafoglio perde il ${frac(a.var95)} o più${Math.abs(a.var95 - o.var95) > 5e-4 ? ` (originale ${frac(o.var95)})` : ''}; in quei casi, in media il ${frac(a.cvar95)}.`,
             body: () => <><Scroll><Table caption="VaR e CVaR per orizzonte e metodo" head={LOSS_HEAD} rows={lossRows(p, h?.now.r ?? null)} /></Scroll><p className="hint">VaR: la soglia superata una volta su 20 (95%) o su 100 (99%). CVaR: la perdita media quando succede. Vanno confrontate solo righe con lo stesso orizzonte.</p></> },
           ...(h ? [
-            { id: 'confronto', title: h.world ? `Confronto con ${bench}` : 'Storico e atteso', kind: 'historical' as const, answer: h.world ? `Sharpe ${num(h.now.s.sharpe)} contro ${num(h.world.s.sharpe)}, volatilità ${frac(h.now.s.vol)} contro ${frac(h.world.s.vol)}, beta ${num(h.now.vs!.beta)}.` : `Volatilità storica ${frac(h.now.s.vol)}, attesa ${frac(a.risk.vol)}.`,
+            { id: 'confronto', title: h.world ? `Confronto con ${bench}` : 'Storico e atteso', kind: 'historical' as const, answer: h.world ? `Volatilità ${frac(h.now.s.vol)} contro ${frac(h.world.s.vol)}, Sharpe ${num(h.now.s.sharpe)} contro ${num(h.world.s.sharpe)}; si muove ${num(h.now.vs!.beta)} volte il mercato (beta).` : `Volatilità storica ${frac(h.now.s.vol)}, attesa ${frac(a.risk.vol)}.`,
               body: () => <><Scroll><Table caption="Misure storiche accanto a quelle attese" head={['', mine, ...(h.was ? ['Originale'] : []), ...(h.world ? [bench] : []), 'Atteso']} rows={[
                 row('Rendimento annuo', (x) => frac(x.s.annual), frac(a.ret)), row('Volatilità', (x) => frac(x.s.vol), frac(a.risk.vol)), row('Indice di Sharpe', (x) => num(x.s.sharpe), num(a.sharpe)), row('Indice di Sortino', (x) => num(x.s.sortino)), row('Drawdown massimo', (x) => frac(x.s.maxDD)),
                 ...(h.world ? [row('Beta', (x) => num(x.vs!.beta), '–', '1'), row('Correlazione', (x) => num(x.vs!.correlation), '–', '1'), row('Tracking error', (x) => frac(x.vs!.trackingError), '–', '–'), row('Information ratio', (x) => num(x.vs!.information), '–', '–')] : [])]} /></Scroll>
-                <p className="hint">Le colonne storiche riguardano {h.whole ? 'tutta la finestra' : 'il periodo scelto'}. L’ultima è una stima a 12 mesi: non è il seguito delle altre.</p></> },
-            { id: 'cadute', title: 'Cadute peggiori', kind: 'historical' as const, answer: worst ? `La più profonda è del ${frac(-worst.depth)} dal ${day(h.dates[worst.from])}, ${worst.to === null ? 'non ancora recuperata' : `recuperata in ${worst.to - worst.low} settimane`}.` : 'Nessuna in questo periodo.',
-              body: () => (falls.length ? <><Scroll><Table caption="Cadute dal massimo, dalla più profonda" text={[0, 1, 2]} head={['Dal massimo del', 'Minimo', 'Recuperata', 'Perdita', 'Settimane']} rows={falls.map((e) => ({ key: h.dates[e.from], cells: [show ? day(h.dates[e.from]) : <button type="button" className="row link" title="Ingrandisci questo periodo" onClick={() => zoom(e)}>{day(h.dates[e.from])}</button>, day(h.dates[e.low]), e.to === null ? 'non ancora' : day(h.dates[e.to]), <span className="text-loss">{frac(e.depth)}</span>, spell(e, h.dates.length)] }))} /></Scroll>{!show && <p className="hint">Una data ingrandisce quel periodo nel grafico.</p>}</> : <p>Il portafoglio non è mai sceso sotto un massimo precedente.</p>) },
+                <p className="hint">Le colonne storiche riguardano {h.whole ? 'tutta la finestra' : 'il periodo scelto'}; l’ultima è una stima a 12 mesi.</p></> },
+            { id: 'cadute', title: 'Cadute peggiori', kind: 'historical' as const, answer: worst ? `La più profonda è del ${frac(-worst.depth)} dal ${day(worst.from)}, ${worst.to === null ? 'non ancora recuperata' : `recuperata in ${worst.way} settimane`}.` : 'Nessuna in questo periodo.',
+              body: () => (falls.length ? <><Scroll><Table caption="Cadute dal massimo, dalla più profonda" text={[0, 1, 2]} head={['Dal massimo del', 'Minimo', 'Recuperata', 'Perdita', 'Settimane']} rows={falls.map((e) => ({ key: e.from, className: e.from === kept?.one.from ? 'is-now' : '', cells: [show ? day(e.from) : <button type="button" className="row link" title="Ingrandisci questo periodo" onClick={(x) => zoom(e, x.currentTarget)}>{day(e.from)}</button>, day(e.low), e.to === null ? 'non ancora' : day(e.to), <span className="text-loss">{frac(e.depth)}</span>, e.weeks] }))} /></Scroll>
+                {!show && <p className="hint">{kept ? 'L’elenco resta quello di prima; il grafico mostra la caduta scelta.' : 'Una data ingrandisce quel periodo nel grafico.'}{all[0] > COVID_LOW && <> Il crollo COVID viene prima di questa storia: è nello <a href="#stress">Stress test</a>.</>}</p>}</> : <p>Il portafoglio non è mai sceso sotto un massimo precedente.</p>) },
           ] : []),
         ]}
-        alerts={alerts(p)} source={origin.prices(p)} basis={[source.prices(p), ['historical', 'Pesi di oggi applicati al passato, costi inclusi: nessuno li ha tenuti davvero in quegli anni.'], source.risk(p), source.expected(p)]} notes={limits(p)}
+        alerts={[...alerts(p), ...(show && reb !== 'quarterly' ? [`La storia è calcolata ${reb === 'never' ? 'senza ribilanciare' : 'ribilanciando ogni settimana'}, non ogni trimestre.`] : [])]}
+        source={source.prices(p)[1]} basis={[['historical', 'Pesi di oggi applicati al passato, costi inclusi: nessuno li ha tenuti davvero in quegli anni.'], source.risk(p), source.expected(p)]} notes={limits(p)}
         method={<>
-          <div className="check">Ribilanciamento nella simulazione storica <Seg label="Ribilanciamento" value={reb} onChange={setReb} options={[{ id: 'quarterly', label: 'Trimestrale' }, { id: 'weekly', label: 'Settimanale' }, { id: 'never', label: 'Mai' }]} /></div>
           <p><b>Drawdown</b> = V ÷ massimo precedente − 1. <b>Sharpe</b> = (media settimanale × 52 − 1,5%) ÷ volatilità; <b>Sortino</b> divide per la sola volatilità al ribasso. <b>Tracking error</b> = deviazione standard annua di rₚ − r<sub>b</sub>; <b>information ratio</b> = extrarendimento medio ÷ tracking error. <b>Beta</b> = Cov(rₚ, r<sub>b</sub>) ÷ Var(r<sub>b</sub>). Lo Sharpe atteso usa il tasso del {pct(PUBLISHED.riskFree)}.</p>
-          <p>I VaR osservati sono settimanali; quelli a un anno esistono solo come stima, perché sei anni di storia contengono appena sei anni indipendenti.</p>
+          <p>Il VaR a un anno è solo stimato: sei anni di storia contengono appena sei anni indipendenti.</p>
         </>}>
         <Keep on={[h, legend.off.join(), show, bench, p.reweighted]}>{h ? <>
-          <div className="axis-head"><h3 className="axis">Valore di 100 investiti</h3>{names.length > 1 && <Switches series={names} off={legend.off} toggle={legend.toggle} />}</div>
-          <Lines label="Valore di 100 investiti all’inizio del periodo" sync="storia" bare off={legend.off} data={h.value} series={names} xFmt={(x) => day(String(x))} fmt={(v) => num(v, v < 1000 ? 1 : 0).replace(/,0$/, '')} height={240} onRange={(x, y) => setPeriod([String(x), String(y)])} />
-          <h3 className="axis">Distanza dal massimo precedente (drawdown)</h3>
-          <Lines label="Drawdown: distanza dal massimo precedente" sync="storia" off={legend.off} data={h.fall} series={names} xFmt={(x) => month(String(x))} fmt={(v) => pct(v, v % 1 ? 1 : 0)} height={136} onRange={(x, y) => setPeriod([String(x), String(y)])} />
-          {!show && <p className="hint">{h.whole ? 'Trascina sul grafico per ingrandire un periodo: tutte le misure storiche si ricalcolano.' : <>{it(h.n)} settimane: tutte le misure storiche riguardano solo questo periodo. <button type="button" className="link" onClick={() => setPeriod(null)}>Torna a tutta la storia</button></>}</p>}
+          <Named y="Valore di 100 investiti" grow={240} legend={names.length > 1 && <Switches series={names} off={legend.off} toggle={legend.toggle} />}>
+            <Lines label="Valore di 100 investiti all’inizio del periodo" sync="storia" bare off={legend.off} data={h.value} series={names} xFmt={(x) => day(String(x))} fmt={(v) => num(v, v < 1000 ? 1 : 0).replace(/,0$/, '')} height={240} onRange={(x, y) => setPeriod([String(x), String(y)])} /></Named>
+          <Named y="Distanza dal massimo precedente (drawdown)" grow={136}>
+            <Lines label="Drawdown: distanza dal massimo precedente" sync="storia" off={legend.off} data={h.fall} series={names} xFmt={(x) => month(String(x))} fmt={(v) => pct(v, v % 1 ? 1 : 0)} height={136} onRange={(x, y) => setPeriod([String(x), String(y)])} /></Named>
         </> : <NoMarket what="L’andamento storico" />}</Keep>
       </Frame>)}</Gate>
   );

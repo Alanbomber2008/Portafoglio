@@ -2,13 +2,13 @@ import { useSyncExternalStore } from 'react';
 
 /** One flat sequence. Each thesis is a single sentence of at most 18 words (checked by a test). */
 export const SLIDES = [
-  { id: 'struttura', title: 'Struttura del portafoglio', short: 'Struttura', thesis: 'Ventiquattro strumenti in cinque pilastri: nessuna singola azione supera il 6% del capitale.' },
-  { id: 'rischio', title: 'Rendimento e rischio', short: 'Rischio', thesis: 'Il rendimento passato gode del senno di poi: quello atteso è una stima separata, non il suo seguito.' },
-  { id: 'matrice', title: 'Correlazioni', short: 'Correlazioni', thesis: 'Quanto resta diversificato il portafoglio quando le correlazioni salgono?' },
-  { id: 'bl', title: 'Black-Litterman', short: 'Black-Litterman', thesis: 'Ogni view sposta i rendimenti attesi solo quanto la fiducia che le assegni.' },
+  { id: 'struttura', title: 'Struttura del portafoglio', short: 'Struttura', thesis: 'Ventiquattro strumenti in cinque pilastri, per crescere tenendo la volatilità sotto il 16%.' },
+  { id: 'rischio', title: 'Rendimento e rischio', short: 'Rischio', thesis: 'Lo storico è ottimistico, perché gli strumenti sono scelti oggi; il rendimento atteso è una stima separata.' },
+  { id: 'matrice', title: 'Correlazioni', short: 'Correlazioni', thesis: 'Più gli strumenti si muovono insieme, meno la diversificazione protegge.' },
+  { id: 'bl', title: 'Black-Litterman', short: 'Black-Litterman', thesis: 'I pesi nascono dai rendimenti attesi, corretti dalle opinioni del team (view) in proporzione alla fiducia.' },
   { id: 'mc', title: 'Monte Carlo', short: 'Monte Carlo', thesis: 'Dove può arrivare il capitale se le ipotesi sono giuste: stime condizionate, non previsioni.' },
   { id: 'stress', title: 'Stress test', short: 'Stress', thesis: 'Quanto si perde in una crisi, da dove viene la perdita e se ribilanciare aiuta.' },
-  { id: 'swan', title: 'Black Swan', short: 'Black Swan', thesis: 'Le perdite estreme non seguono la curva a campana: conta resistere, non prevederle.' },
+  { id: 'swan', title: 'Black Swan', short: 'Black Swan', thesis: 'Un cigno nero è un evento raro, estremo e imprevisto: conta resistergli, non prevederlo.' },
 ] as const;
 export type SlideId = (typeof SLIDES)[number]['id'];
 

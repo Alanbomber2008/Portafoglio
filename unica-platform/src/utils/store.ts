@@ -43,8 +43,8 @@ const isNum = (x: unknown): x is number => typeof x === 'number' && Number.isFin
 const between = (x: unknown, lo: number, hi: number): x is number => isNum(x) && x >= lo && x <= hi;
 const weightsOk = (w: unknown): w is Weights => !!w && typeof w === 'object' && IDS.every((id) => isNum((w as Weights)[id]) && (w as Weights)[id] >= 0);
 const overrides = (o: unknown): Record<string, number> => Object.fromEntries(Object.entries((o ?? {}) as object).filter(([k, v]) => IDS.includes(k) && isNum(v)));
-const shockOk = (s: unknown): s is Shock => { const x = s as Shock; return !!x && isNum(x.eurusd) && !!x.buckets && HOLDINGS.every((h) => isNum(x.buckets[h.bucket])); };
-const factorsOk = (f: unknown): f is Factors => !!f && FACTORS.every((x) => isNum((f as Factors)[x.id]));
+export const shockOk = (s: unknown): s is Shock => { const x = s as Shock; return !!x && isNum(x.eurusd) && !!x.buckets && HOLDINGS.every((h) => isNum(x.buckets[h.bucket])); };
+export const factorsOk = (f: unknown): f is Factors => !!f && FACTORS.every((x) => isNum((f as Factors)[x.id]));
 const marketOk = (m: unknown): m is Market => {
   const x = m as Market;
   return !!x && x.status === 'ok' && Array.isArray(x.dates) && !!x.series && !!x.meta && Array.isArray(x.log) && [x.asOf, x.source, x.fxSource].every((s) => typeof s === 'string')

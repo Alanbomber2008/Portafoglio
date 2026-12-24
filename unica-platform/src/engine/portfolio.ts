@@ -86,7 +86,7 @@ export function checkLimits(w: Weights, vol: number | null): Check[] {
   return [
     upTo('vol', 'Volatilità', vol === null ? null : vol * 100, LIMITS.vol, vol === null ? 'Non calcolabile' : f(vol * 100)),
     upTo('stock', 'Singola azione', top, LIMITS.stock, `${stock.name} ${f(top)}`),
-    upTo('theme', 'Singolo tema', theme, LIMITS.theme, `Massimo ${f(theme)}`),
+    upTo('theme', 'AI o Post-Quantum', theme, LIMITS.theme, `Massimo ${f(theme)}`),
     band('Equity', 'Azioni'), band('Bond', 'Obbligazioni'), band('Commodity', 'Materie prime'),
   ];
 }

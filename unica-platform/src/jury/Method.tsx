@@ -11,6 +11,7 @@ import { decompose, meanCorrelation } from '../engine/risk';
 import { day, download, frac, it, itText, num, pct } from '../utils/format';
 import { setState, type Portfolio } from '../utils/store';
 import { Drawer, Table } from './kit';
+import { limits, source } from './shared';
 
 /** The published figures next to what the prices give. The gaps are shown, not hidden. */
 export function Published({ p }: { p: Portfolio }) {
@@ -23,7 +24,7 @@ export function Published({ p }: { p: Portfolio }) {
     return { gap: gap / n, list: [['Volatilità attesa', pct(PUBLISHED.expectedVol), frac(decompose(ORIGINAL_VEC, m.cov).vol)], ['Correlazione media', num(PUBLISHED.meanCorrelation), num(meanCorrelation(m.corr))], ['Drawdown massimo', pct(PUBLISHED.maxDrawdown), frac(h.maxDD)], ['Sharpe storico', num(PUBLISHED.sharpeHistorical), num(h.sharpe)], ['Settimane', it(PUBLISHED.weeks), it(P.rets[0].length)]] };
   }, [p.panel, p.cov, p.slippage, p.fee]);
   if (!rows) return null;
-  return <><Table caption="Report e prezzi" head={['Pesi originali', 'Report', p.own ? 'Il tuo file' : 'Prezzi reali']} rows={rows.list.map((r) => ({ key: r[0], cells: r }))} /><p className="text-muted">Scarto medio tra le correlazioni: {num(rows.gap)}. Le finestre non coincidono: quella comune ai 24 strumenti parte{p.panel && <> dal {day(p.panel.dates[0])}</>}{p.own ? '.' : ', dopo il crollo COVID, che si trova nella sezione Stress.'}</p></>;
+  return <><Table caption="Report e prezzi" head={['Pesi originali', 'Report', p.own ? 'Il tuo file' : 'Prezzi reali']} rows={rows.list.map((r) => ({ key: r[0], cells: r }))} /><p className="text-muted">Scarto medio tra le correlazioni: {num(rows.gap)}. I periodi sono diversi, perciò le cifre non coincidono.</p></>;
 }
 
 export function Method({ open, close, p }: { open: boolean; close: () => void; p: Portfolio }) {
@@ -40,9 +41,9 @@ export function Method({ open, close, p }: { open: boolean; close: () => void; p
     } catch { setMsg({ bad: true, lines: ['Il file non si può leggere.'] }); } finally { setBusy(false); }
   };
   return (
-    <Drawer id="metodo" title="Dati e metodo" open={open} close={close}>
+    <Drawer id="metodo" title="Dati e metodo" open={open} close={close}>{() => <>
       <section><h3>Prezzi in uso</h3>
-        {m ? <dl className="facts"><dt>Fonte</dt><dd>{m.source}</dd><dt>Cambio</dt><dd>{m.fxSource}</dd><dt>Aggiornati al</dt><dd>{day(m.asOf)}</dd><dt>{p.own ? 'Importati il' : 'Scaricati il'}</dt><dd>{day(m.generatedAt)}</dd><dt>Valuta e frequenza</dt><dd>Euro, chiusura settimanale</dd><dt>Finestra comune</dt><dd>{P ? `${day(P.dates[0])} – ${day(P.dates.at(-1)!)}, ${it(P.rets[0].length)} settimane` : 'non calcolabile'}</dd></dl>
+        {m ? <dl className="facts"><dt>Fonte</dt><dd>{m.source}</dd><dt>Cambio</dt><dd>{m.fxSource}</dd><dt>Aggiornati al</dt><dd>{day(m.asOf)}</dd><dt>{p.own ? 'Importati il' : 'Scaricati il'}</dt><dd>{day(m.generatedAt)}</dd><dt>Valuta e frequenza</dt><dd>Euro, chiusura settimanale</dd><dt>Finestra comune</dt><dd>{P ? `${day(P.dates[0])} – ${day(P.dates.at(-1)!)}, ${it(P.rets[0].length)} settimane. ${limits(p).join(' ')}` : 'non calcolabile'}</dd></dl>
           : <p className="warn">Questo file non contiene prezzi. Volatilità e correlazioni sono calibrate sul report; crisi reali, bootstrap e storia sono spenti. Con la rete: <code>npm run data</code>. Oppure importa un file qui sotto.</p>}
         <p className="text-muted">I dati sono dentro il file: funziona senza rete e non si aggiorna da solo.</p>
       </section>
@@ -58,7 +59,7 @@ export function Method({ open, close, p }: { open: boolean; close: () => void; p
         <div className="line"><span>Base</span><Seg label="Base di rischio" value={model ? 'market' : 'report'} onChange={(basis) => setState({ basis })} options={P ? [{ id: 'market', label: p.own ? 'Il tuo file' : 'Prezzi reali' }, { id: 'report', label: 'Calibrata sul report' }] : [{ id: 'report', label: 'Calibrata sul report' }]} /></div>
         {model && <label className="line"><span>Covarianza</span><select className="field" value={p.cov} onChange={(e) => setState({ cov: e.target.value as CovMethod })}>{Object.entries(COV_NAME).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>}
         {model && <p className="text-muted">Definita positiva: autovalore minimo delle correlazioni {num(model.minEigen, 3)}, condizionamento {it(Math.round(model.condition))}, shrinkage {frac(model.shrinkage)}{model.ridge ? `, regolarizzazione ${model.ridge.toExponential(1)}` : ''}.</p>}
-        <p className="text-muted">I rendimenti attesi non vengono dal passato: sono quelli impliciti nell’{pct(PUBLISHED.expectedReturn)} del report.</p>
+        <p className="text-muted">{source.expected(p)[1]}</p>
         <Published p={p} />
       </section>
       <section><h3>Costi ipotizzati</h3><div className="two"><NumField label="Scambio (punti base)" value={p.slippage} min={0} max={500} step={1} onChange={(slippage) => setState({ slippage })} /><NumField label="Gestione (% l’anno)" value={p.fee} min={0} max={10} step={0.05} onChange={(fee) => setState({ fee })} /></div><p className="text-muted">Ipotesi modificabili, non del report. Imposte escluse.</p></section>
@@ -66,6 +67,6 @@ export function Method({ open, close, p }: { open: boolean; close: () => void; p
         <details><summary>Registro della qualità dei dati ({m.log.length})</summary><ul className="log">{m.log.map((l, i) => <li key={i}><b>{l.level}</b> {l.id}: {itText(l.msg)}</li>)}</ul></details></section>}
       <section><h3>Tastiera</h3><p><kbd>←</kbd> <kbd>→</kbd> o <kbd>K</kbd> <kbd>J</kbd> cambiano sezione, <kbd>P</kbd> presenta, <kbd>S</kbd> apre gli scenari, <kbd>M</kbd> questo pannello, <kbd>Esc</kbd> esce.</p></section>
       <p className="text-muted">Progetto didattico, non consulenza finanziaria. Il passato non prevede il futuro.</p>
-    </Drawer>
+    </>}</Drawer>
   );
 }

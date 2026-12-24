@@ -20,14 +20,14 @@ import { hedge, recovery, shortName } from '../engine/swan';
 import { optimise } from '../optimization/optimizer';
 import { CLASS_NAME, pillarRisk, pillarSlices } from '../pages/shared';
 import { samplingError, reaching, type McMethod, type MvResult } from '../simulations/multivariate';
-import { both, day, eur, eurC, eurM, frac, it, itText, num, pct, points } from '../utils/format';
+import { both, day, eur, eurC, eurM, frac, it, itText, month, num, pct, points } from '../utils/format';
 import type { Portfolio } from '../utils/store';
 import { LOSS_YEARS_HEAD, lossYears, rarity, tails } from './BlackSwan';
 import { signed } from './kit';
 import { REGIME_NAME } from './Matrice';
 import { Published } from './Method';
 import { goal, METHODS, years } from './MonteCarlo';
-import { history, LOSS_HEAD, lossRows, month } from './Rischio';
+import { history, LOSS_HEAD, lossRows } from './Rischio';
 import { SLIDES } from './routes';
 import { measures } from './Scenari';
 import { benchName, cautions, CONTROLS, type Controls } from './shared';
@@ -200,7 +200,7 @@ export function sheets(p: Portfolio, a: Analysis, m: RiskModel, o: Analysis, c: 
     out.push({ section: 'Black Swan', title: 'Black Swan: le code osservate', lede: thesis('swan'), body: <>
       <Kpis><Kpi label="Settimana peggiore" value={frac(s.worst, 1, true)} sub={`${num(Math.abs(wk.weeks[0].z), 1)} deviazioni standard`} /><Kpi label={`Oltre ${num(c.z, 1)}σ, osservate`} value={it(k)} sub={`su ${it(n)} settimane`} /><Kpi label="Attese dai modelli" value={`${num(exp, exp < 1 ? 2 : 1)} / ${num(fat, fat < 1 ? 2 : 1)}`} sub="curva a campana / Student-t" /><Kpi label="Vederle per caso" value={frac(1 - below, 1)} sub="se la curva fosse a campana" /><Kpi label="Curtosi in eccesso" value={num(s.excess, 1)} sub={s.nu < 30 ? `circa ${s.nu} gradi di libertà` : 'nessuna coda grassa'} /><Kpi label="Asimmetria" value={num(s.skew, 2)} sub={s.skew < 0 ? 'cadute più brusche' : 'rialzi più bruschi'} /></Kpis>
       <div className="g-wide"><Box title="Probabilità di una settimana peggiore di x deviazioni standard"><Lines numericX height={384} yWidth={96} label="Code osservate e modelli" data={wk.curve} series={[{ key: 'n', name: 'Curva a campana', color: INK.grey }, { key: 't', name: 'Student-t, 5 gradi di libertà', color: INK.gold }, { key: 'o', name: 'Osservato', color: INK.navy }]} fmt={(v) => one(10 ** v)} xFmt={(x) => `${num(Number(x), 1)}σ`} /></Box>
-        <div className="stack"><Box title="Le cinque settimane peggiori"><T head={['Settimana al', 'Portafoglio', 'Distanza', bench]} rows={wk.weeks.slice(0, 5).map((y) => [day(y.date), frac(y.v, 1, true), `${num(y.z, 1)}σ`, y.b === null ? '–' : frac(y.b, 1, true)])} /></Box><Box title="100 € senza le settimane estreme"><T head={['Settimane tolte', 'Le migliori', 'Le peggiori']} rows={[0, 5, 10, 20].map((q) => [q, eur(wk.out.best[q] * 100), eur(wk.out.worst[q] * 100)])} /></Box><p className="note">La linea osservata si ferma dove finiscono i dati. {it(n)} settimane sono poche per le code: una sola spiega il {frac(s.dominance, 0)} della curtosi.</p></div></div></> }); }
+        <div className="stack"><Box title="Le cinque settimane peggiori"><T head={['Settimana al', 'Portafoglio', 'Dalla media', bench]} rows={wk.weeks.slice(0, 5).map((y) => [day(y.date), frac(y.v, 1, true), `${num(y.z, 1)}σ`, y.b === null ? '–' : frac(y.b, 1, true)])} /></Box><Box title="100 € senza le settimane estreme"><T head={['Settimane tolte', 'Le migliori', 'Le peggiori']} rows={[0, 5, 10, 20].map((q) => [q, eur(wk.out.best[q] * 100), eur(wk.out.worst[q] * 100)])} /></Box><p className="note">La linea osservata si ferma dove finiscono i dati. {it(n)} settimane sono poche per le code: una sola spiega il {frac(s.dominance, 0)} della curtosi.</p></div></div></> }); }
   out.push({ section: 'Black Swan', title: 'Black Swan: quanto è raro lo shock ipotizzato', lede: 'Da un evento ai pilastri, fino ai singoli strumenti: lo spessore è il denaro perso.', body: <section className="panel on-dark flusso"><SwanFlow p={p} a={a} /></section> });
   const ratio = (l: number) => tailProbability((l - a.ret) / a.risk.vol, 't5') / tailProbability((l - a.ret) / a.risk.vol, 'normal');
   out.push({ section: 'Black Swan', title: 'Black Swan: mille anni simulati', lede: 'Ogni punto è un anno possibile, estratto con code grasse: in oro quelli oltre la soglia.', body: <><section className="panel on-dark anni"><YearsField fixed mu={a.ret} vol={a.risk.vol} capital={p.capital} /></section><div className="g-2"><Box title="Quanto spesso capita un anno così, secondo le formule esatte"><T className="dense" head={LOSS_YEARS_HEAD} rows={lossYears(a.ret, a.risk.vol, p.capital).map((x) => x.cells)} /></Box><p className="note"><b>Mille anni non bastano.</b> Oltre il 30% i punti sono così pochi che i due conteggi possono coincidere per caso. Con code grasse la probabilità esatta è però {num(ratio(-0.3), 1)} volte più alta, e {it(Math.round(ratio(-0.5)))} volte oltre il 50%. È il problema di Taleb: gli eventi che contano di più sono quelli su cui i dati dicono di meno.</p></div></> });

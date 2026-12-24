@@ -67,12 +67,16 @@ Expected returns never come from past prices: they are the ones implied by the r
 
 **Long calculations.** `simulations/perform.ts` cuts a task into pieces and `utils/useTask.ts` hands them to at most four workers. Each path has its own random stream, so the result does not depend on the number of pieces or workers. Where a browser forbids workers, the same pieces run one after the other in the page.
 
-**One frame for seven sections.** `src/jury/kit.tsx` holds `Frame`: title and thesis, `figures` (three at most) or the `chain` of Black-Litterman, the lead view with its `controls`, then `panels`. A panel has a title, an answer in one line and a `body` that is a function, called only while the row is open: nothing hidden is calculated or drawn. “Fonti e metodo” is always the last row; whatever changes the reading of the figures right now (`alerts` in `shared.ts`) stands above the rows and is never folded.
+**One frame for seven sections.** `src/jury/kit.tsx` holds `Frame`: title and thesis, `figures` (three at most) or the `chain` of Black-Litterman, the lead view, its `controls`, then `panels`. What the view shows is chosen at its top right (`pick`), what it assumes is changed on the left (`controls`). From 1000 px up the lead view takes the height the window leaves, so opening a row never resizes it. A section with several parts, like Black Swan, gives the same frame a `nav` and a `beyond` that says which part comes next.
+
+A panel has a title, an answer in one line and a `body` that is a function, called only while the row is open: nothing hidden is calculated or drawn. “Fonti e metodo” is always the last row and adds to its line instead of repeating it. Whatever changes the reading of the figures right now (`alerts` in `shared.ts`) stands above the rows, is never folded and stays in a presentation.
+
+**Nothing moves under the hand.** The scale of a weight slider changes only after the thumb is released. On touch screens only the thumb answers, so a finger that scrolls the page cannot change a weight. Results that arrive late find their space already taken.
 
 **Presentation.** The same frame shows one view at a time: the lead view or one of its panels, unless the panel is marked `quiet` because it is too detailed for a screen. A section is a column as tall as the window and the root font size scales with it, so charts take the space that is left.
 
 **Print.** The dossier is a separate set of fixed sheets, not the screen on paper. `scripts/pdf.mjs` stops when something is cut, overlapping, empty or outside its sheet.
 
-**Checks.** `npm test` compares the engine with the Python recalculation. `npm run check` uses the built page like a person would and compares what it shows with the same figures. It also guards the simplicity of the page: no more than three figures, one view, everything else closed, each section about as tall as a laptop screen.
+**Checks.** `npm test` compares the engine with the Python recalculation. `npm run check` uses the built page like a person would and compares what it shows with the same figures. It also guards the layout: no more than three figures, one view, everything else closed, each section about as tall as a laptop screen; every slider follows a real drag; at eleven widths, with every row open, no text touches another or leaves its sheet. WebKit is not part of it: its engine needs a separate driver.
 
 To try the page with test prices, set `MARKET_FILE` and `OUT_FILE`; such a build cannot write `UNICA.html`.

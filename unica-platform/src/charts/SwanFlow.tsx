@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { HOLDINGS, PILLARS } from '../data/portfolio';
 import { recovery, readSwan, scaleShock, shortName, swanName } from '../engine/swan';
 import { useDense } from '../components/ui';
@@ -12,13 +12,21 @@ import { setShock, type Portfolio } from '../utils/store';
 const setSwan = (id: string, k = 1) => { const s = SCENARIOS.find((x) => x.id === id)!; setShock(k === 1 ? s.shock : scaleShock(s.shock, k), swanName(s.name, k)); };
 export const pickSwan = setSwan;
 
+/** How often a result like this would come within a single month, in years, for each shape of the tails. */
+export const withinMonth = (total: number, a: Analysis) => { const month = 1 / 12, z = (total - a.ret * month) / (a.risk.vol * Math.sqrt(month)); return { normal: month / tailProbability(z, 'normal'), t5: month / tailProbability(z, 't5') }; };
+
 /** One event, followed through the pillars to each holding. Ribbon width is money lost or gained. */
-export function SwanFlow({ p, a, fill }: { p: Portfolio; a: Analysis; /** Takes the height that the page leaves free. */ fill?: boolean }) {
+export function SwanFlow({ p, a, fill, bare, links = true }: { p: Portfolio; a: Analysis; /** Takes the height that the page leaves free. */ fill?: boolean; /** The drawing alone: the choice of the event and its figures stand elsewhere on the page. */ bare?: boolean; /** The names lead to their pages, where there are any. */ links?: boolean }) {
   const dense = useDense();
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 1000, h: 0 });
   const [on, setOn] = useState<string | null>(null);
-  useEffect(() => { const ro = new ResizeObserver(([e]) => setSize({ w: Math.max(280, e.contentRect.width), h: Math.floor(e.contentRect.height) })); ro.observe(box.current!); return () => ro.disconnect(); }, []);
+  // Measured before the first paint, so that the drawing never appears at another size.
+  useLayoutEffect(() => {
+    const e = box.current!, fit = () => { const w = Math.max(280, e.clientWidth), h = e.clientHeight; setSize((s) => (s.w === w && s.h === h ? s : { w, h })); }, ro = new ResizeObserver(fit);
+    fit(); ro.observe(e);
+    return () => ro.disconnect();
+  }, []);
   const W = size.w;
   const { preset, size: strength } = readSwan(p.shockName);
   const r = runStress(p.weights, p.shock);
@@ -45,21 +53,21 @@ export function SwanFlow({ p, a, fill }: { p: Portfolio; a: Analysis; /** Takes 
   });
   const rib = (xa: number, ya: number, xb: number, yb: number, h: number) => { const m = (xa + xb) / 2, t = Math.max(h, 0.6); return `M${xa},${ya} C${m},${ya} ${m},${yb} ${xb},${yb} L${xb},${yb + t} C${m},${yb + t} ${m},${ya + t} ${xa},${ya + t} Z`; };
   const lit = (pillar: string, id?: string) => on === null || on === pillar || (id ? on === id : HOLDINGS.some((h) => h.id === on && h.pillar === pillar));
-  const month = 1 / 12, z = (r.total - a.ret * month) / (a.risk.vol * Math.sqrt(month));
+  const rare = bare ? null : withinMonth(r.total, a), to = (where: string) => (links ? `#/${where}` : undefined);
+  const strongness = preset && <label className="block"><span className="mb-1 block text-muted">Intensità dell’evento: {strength}×</span><input type="range" className="w-full" min={0.5} max={2.5} step={0.25} value={strength} onChange={(e) => setSwan(preset.id, Number(e.target.value))} /></label>;
 
   return (
     <div className="swan-flow">
-      <div role="group" aria-label="Scegli un evento" className="flex flex-wrap justify-center gap-2">
+      {!bare && <div role="group" aria-label="Scegli un evento" className="flex flex-wrap justify-center gap-2">
         {SCENARIOS.map((s) => <button key={s.id} type="button" aria-pressed={preset?.id === s.id} className="chip" onClick={() => setSwan(s.id, strength)}>{s.name}</button>)}
-      </div>
-      <div className="flow-head mx-auto mt-10 grid max-w-[980px] items-end gap-x-14 gap-y-6 md:grid-cols-[auto_minmax(0,1fr)]">
+      </div>}
+      {rare && <div className="flow-head mx-auto mt-10 grid max-w-[980px] items-end gap-x-14 gap-y-6 md:grid-cols-[auto_minmax(0,1fr)]">
         <div aria-live="polite"><div className="text-muted">{p.shockName}</div><div className="big font-serif text-[4rem] leading-none sm:text-[5.2rem]">{frac(r.total, 1, true)}</div><div className="mt-1 text-[1.1rem]">{eur(r.total * p.capital)}</div></div>
         <div>
-          {preset ? <label className="block"><span className="mb-1 block text-muted">Intensità dell’evento: {strength}×</span><input type="range" className="w-full" min={0.5} max={2.5} step={0.25} value={strength} onChange={(e) => setSwan(preset.id, Number(e.target.value))} /></label>
-            : <p className="text-muted">Hai modificato questo shock negli <a href="#/stress">Stress test</a>. Scegli un evento qui sopra per cambiarne l’intensità.</p>}
-          <p className="mt-2 max-w-[62ch]">{r.total < -0.005 ? <>Al portafoglio servirebbe un {frac(recovery(-r.total), 0, true)} per tornare al punto di partenza. Se accadesse tutto in un mese, una curva a campana lo prevederebbe una volta in {every(month / tailProbability(z, 'normal'))}; una curva a code grasse, una volta in {every(month / tailProbability(z, 't5'))}.</> : 'Questo evento lascia il portafoglio vicino al punto di partenza, o sopra.'}</p>
+          {strongness || <p className="text-muted">Hai modificato questo shock negli <a href="#/stress">Stress test</a>. Scegli un evento qui sopra per cambiarne l’intensità.</p>}
+          <p className="mt-2 max-w-[62ch]">{r.total < -0.005 ? <>Per recuperare serve un {frac(recovery(-r.total), 0, true)}. In un solo mese accadrebbe una volta in {every(rare.t5)} con le code grasse, in {every(rare.normal)} con la curva a campana.</> : 'Questo evento lascia il portafoglio vicino al punto di partenza, o sopra.'}</p>
         </div>
-      </div>
+      </div>}
       <div ref={box} className="flow-box mt-8">
         <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="block" role="group" aria-label={`${p.shockName}: come il risultato si divide tra pilastri e strumenti`} onMouseLeave={() => setOn(null)}>
           {gross > 0 && flows.map((f) => f.t > 0 && (
@@ -67,11 +75,11 @@ export function SwanFlow({ p, a, fill }: { p: Portfolio; a: Analysis; /** Takes 
               <path d={rib(10, f.e0, x1, f.p0, f.t)} fill={ON_DARK[f.x.id]} opacity={lit(f.x.id) ? 0.5 : 0.1} className="flow" />
               {f.links.map(({ q, c, h, s }) => <path key={q.id} d={rib(x1 + 8, s, x2, c - h / 2, h)} fill={ON_DARK[f.x.id]} opacity={lit(f.x.id, q.id) ? (q.contribution > 0 ? 0.25 : 0.6) : 0.08} className="flow" />)}
               <rect x={x1} y={f.p0} width={8} height={Math.max(1.5, f.t)} fill={ON_DARK[f.x.id]} />
-              {!small && <a href={`#/pillars/${f.x.id}`} onMouseEnter={() => setOn(f.x.id)} onFocus={() => setOn(f.x.id)} onBlur={() => setOn(null)} style={{ color: 'inherit' }}><text x={x1 - 10} y={f.p0 + f.t / 2} textAnchor="end" dominantBaseline="middle" className="flow-label" fontWeight={600}>{f.x.name} {frac(sums.find(({ x }) => x.id === f.x.id)!.v, 1, true)}</text></a>}
+              {!small && <a href={to(`pillars/${f.x.id}`)} onMouseEnter={() => setOn(f.x.id)} onFocus={() => setOn(f.x.id)} onBlur={() => setOn(null)} style={{ color: 'inherit' }}><text x={x1 - 10} y={f.p0 + f.t / 2} textAnchor="end" dominantBaseline="middle" className="flow-label" fontWeight={600}>{f.x.name} {frac(sums.find(({ x }) => x.id === f.x.id)!.v, 1, true)}</text></a>}
             </g>))}
           {gross > 0 && <rect x={0} y={H / 2 - (gross * k) / 2} width={10} height={gross * k} fill="#e6bf66" />}
           {rows.map((q, i) => (
-            <a key={q.id} href={`#/holdings/${q.id}`} onMouseEnter={() => setOn(q.id)} onFocus={() => setOn(q.id)} onBlur={() => setOn(null)} aria-label={`${q.h.name}: prezzo ${frac(q.move, 0, true)}, effetto sul portafoglio ${frac(q.contribution, 2, true)}`} style={{ opacity: lit(q.h.pillar, q.id) ? 1 : 0.35, color: 'inherit' }}>
+            <a key={q.id} href={to(`holdings/${q.id}`)} onMouseEnter={() => setOn(q.id)} onFocus={() => setOn(q.id)} onBlur={() => setOn(null)} aria-label={`${q.h.name}: prezzo ${frac(q.move, 0, true)}, effetto sul portafoglio ${frac(q.contribution, 2, true)}`} style={{ opacity: lit(q.h.pillar, q.id) ? 1 : 0.35, color: 'inherit' }}>
               <rect x={x2} y={right[i] - RH / 2} width={W - x2} height={RH} fill="transparent" />
               <text x={x2 + 8} y={right[i]} dominantBaseline="central" className="flow-label">{shortName(q.id)}</text>
               <text x={W} y={right[i]} textAnchor="end" dominantBaseline="central" className="flow-label" fontWeight={600} style={q.contribution > 0 ? { fill: '#6fd3a8' } : undefined}>{frac(q.contribution, 2, true)}</text>

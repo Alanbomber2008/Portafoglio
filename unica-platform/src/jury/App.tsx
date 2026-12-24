@@ -79,8 +79,9 @@ export function App() {
       if (doc) { if (k === 'escape') { e.preventDefault(); go(id, false); } return; }
       // Arrows still move a focused slider or chart; J and K always change slide.
       const arrows = !t.closest('input, [role=application]');
-      if (k === 'j' || (arrows && k === 'arrowright')) go(step(id, 1), show);
-      else if (k === 'k' || (arrows && k === 'arrowleft')) go(step(id, -1), show);
+      // The keys of a remote control are the page keys: they turn sections only where there is nothing to scroll.
+      if (k === 'j' || (arrows && k === 'arrowright') || (show && k === 'pagedown')) go(step(id, 1), show);
+      else if (k === 'k' || (arrows && k === 'arrowleft') || (show && k === 'pageup')) go(step(id, -1), show);
       else if (k === 'p') go(id, !show);
       else if (k === 'm') setDrawer('dati');
       else if (k === 's') setDrawer('scenari');
@@ -103,11 +104,13 @@ export function App() {
           <div className="jump">
             <button type="button" className="btn step" aria-label="Sezione precedente" disabled={n === 0} onClick={() => go(step(at.id, -1), at.show)}>‹</button>
             <select className="pick-slide" aria-label="Vai alla sezione" value={at.id} onChange={(e) => go(e.target.value as SlideId, at.show)}>{SLIDES.map((s, i) => <option key={s.id} value={s.id}>{i + 1}/{SLIDES.length} {s.short}</option>)}</select>
-            <span className="count">{n + 1}/{SLIDES.length}</span>
             <button type="button" className="btn step" aria-label="Sezione successiva" disabled={n === SLIDES.length - 1} onClick={() => go(step(at.id, 1), at.show)}>›</button>
           </div>
           <div className="tools">
-            {changed && <button type="button" className="btn" title="Pesi, ipotesi, view, simulazione e shock tornano ai valori iniziali" onClick={() => { const back = restoreAll(); setUndo(() => back); }}>Ripristina</button>}
+            {/* The way back takes the place of the button just pressed; a double click must not take it at once. */}
+            {undo ? <button type="button" className="btn" onClick={(e) => { if (e.detail < 2) { undo(); setUndo(null); } }}>Annulla ripristino</button>
+              : changed && <button type="button" className="btn" title="Pesi, ipotesi, view, simulazione e shock tornano ai valori iniziali" onClick={() => { const back = restoreAll(); setUndo(() => back); }}>Ripristina</button>}
+            <span role="status" className="sr-only">{undo && 'Portafoglio, ipotesi e shock sono tornati ai valori iniziali.'}</span>
             <button type="button" className="btn" title="Tasto S" onClick={() => setDrawer('scenari')}>Scenari</button>
             <button type="button" className="btn data" title="Tasto M" onClick={() => setDrawer('dati')}>Dati <span>{real ? `${p.own ? 'tuoi, ' : ''}al ${day(p.market!.asOf)}` : 'del report'}</span></button>
             <button type="button" className="btn" aria-pressed={at.doc} title="Dossier da stampare o salvare in PDF" onClick={() => { location.hash = at.doc ? href(at.id, false) : dossier(at.id); }}>PDF</button>
@@ -119,7 +122,6 @@ export function App() {
       <main className="wrap">
         {!isReconciled(p.weights) && <div className="mb-2"><Notice tone="error">I pesi sommano a {num(total)}%: i calcoli tornano a 100%. <button type="button" className="btn ml-2" disabled={!(total > 0)} onClick={() => { const w = normalise(p.weights); if (w) setState({ weights: w }); }}>Riporta a 100%</button></Notice></div>}
         {p.modelError && <div className="mb-2"><Notice tone="error">{p.modelError}</Notice></div>}
-        {undo && <div className="mb-2"><Notice><span role="status">Portafoglio, ipotesi e shock sono tornati ai valori iniziali.</span> <button type="button" className="btn ml-2" onClick={() => { undo(); setUndo(null); }}>Annulla</button></Notice></div>}
         {storageFailed() && <div className="mb-2"><Notice tone="warn">Questo browser non salva i dati: le modifiche si perdono alla chiusura.</Notice></div>}
         {SLIDES.filter((s) => s.id in subs).map((s) => {
           const V = VIEW[s.id];

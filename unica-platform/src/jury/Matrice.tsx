@@ -9,11 +9,10 @@ import { rollingCorrelation } from '../engine/market';
 import { pairs, regimes, similarityOrder, type Regime } from '../engine/regimes';
 import { decompose, groupCorrelation, meanCorrelation, shockAt, stressCorrelation, volAt } from '../engine/risk';
 import { shortName } from '../engine/swan';
-import { frac, num, pct } from '../utils/format';
+import { frac, month, num, pct } from '../utils/format';
 import { usePortfolio } from '../utils/store';
-import { Frame, Keep, NoMarket, Slide, usePresenting } from './kit';
-import { alerts, limits, origin, source, useControl } from './shared';
-import { month } from './Rischio';
+import { Frame, Keep, Named, NoMarket, Slide, usePresenting } from './kit';
+import { alerts, source, useControl } from './shared';
 
 const EQ = HOLDINGS.flatMap((h, i) => (h.assetClass === 'Equity' ? [i] : [])), OTHER = HOLDINGS.flatMap((h, i) => (h.assetClass === 'Equity' ? [] : [i]));
 const GROUPS = PILLARS.map((x) => HOLDINGS.flatMap((h, q) => (h.pillar === x.id ? [q] : [])));
@@ -55,32 +54,31 @@ export function Matrice() {
       return (
         <Frame id="matrice"
           figures={[
-            { label: 'Rischio tolto dalla diversificazione', value: frac(1 - vol / sumRisk, 0), sub: `senza, la volatilità sarebbe ${frac(sumRisk)}`, hint: 'Uno meno volatilità del portafoglio diviso somma dei singoli rischi' },
-            { label: 'Volatilità', value: frac(vol), tone: vol > limit ? 'text-loss' : '', sub: k || now ? `con le correlazioni in uso ${frac(a.risk.vol)}` : `limite del mandato ${pct(LIMITS.vol, 0)}` },
-            { label: 'Correlazione media', value: num(meanCorrelation(corr)), sub: now ? `attesa ${num(meanCorrelation(now.unchanged))} a legami invariati` : `tra azioni ${num(meanCorrelation(corr, EQ))}, con il resto ${num(cross)}`, hint: 'Media delle 276 coppie. Il resto sono obbligazioni e metalli' },
+            { label: 'Rischio tolto diversificando', value: frac(1 - vol / sumRisk, 0), sub: `senza, volatilità al ${frac(sumRisk)}`, hint: 'Uno meno la volatilità del portafoglio divisa per la somma dei singoli rischi' },
+            { label: 'Volatilità', value: frac(vol), tone: vol > limit ? 'text-loss' : '', sub: k || now ? `limite ${pct(LIMITS.vol, 0)}, in partenza ${frac(a.risk.vol)}` : `limite del mandato ${pct(LIMITS.vol, 0)}` },
+            { label: 'Correlazione media', value: num(meanCorrelation(corr)), sub: now ? `attesa ${num(meanCorrelation(now.unchanged))} a legami invariati` : `azioni ${num(meanCorrelation(corr, EQ))}, con il resto ${num(cross)}`, hint: 'Media delle 276 coppie. Sotto: le azioni tra loro, e le azioni con obbligazioni e metalli' },
           ]}
-          title={by === 'pillar' ? 'Correlazioni tra pilastri' : 'Correlazioni tra strumenti'} kind={kind} pickFor="lead" pick={<Seg label="Dettaglio" value={by} onChange={setBy} options={[{ id: 'holding', label: 'Strumenti' }, { id: 'pillar', label: 'Pilastri' }]} />}
+          title={by === 'pillar' ? 'Correlazioni tra pilastri' : 'Correlazioni tra strumenti'} kind={k ? 'hypothetical' : kind} pickFor="lead" pick={<Seg label="Dettaglio" value={by} onChange={setBy} options={[{ id: 'pillar', label: 'Pilastri' }, { id: 'holding', label: 'Strumenti' }]} />}
           controls={<>
-            <Slide label="Shock di correlazione" unit="(% verso 1)" value={k} min={0} max={100} step={5} onChange={setK} />
+            <Slide label="Shock di correlazione" unit="(100 = tutti insieme)" value={k} min={0} max={100} step={5} onChange={setK} />
             {split && <><h2>Settimane</h2><Seg label="Settimane" value={regime} onChange={setRegime} options={(['all', 'calm', 'turbulent'] as const).map((x) => ({ id: x, label: REGIME_NAME[x] }))} />
               {now && <p className="text-muted">In {now.weeks} settimane {calm} la media è {num(meanCorrelation(now.corr))}. Sarebbe {num(meanCorrelation(now.unchanged))} anche se i legami non fossero cambiati: scegliere settimane {regime === 'calm' ? 'quiete la abbassa' : 'agitate la alza'} da sé.</p>}</>}
-            <h2>Ordine</h2>
-            <Seg label="Ordine" value={order} onChange={setOrder} options={[{ id: 'pillar', label: 'Per pilastro' }, { id: 'similar', label: 'Per somiglianza' }]} />
+            {by === 'holding' && <><h2>Ordine</h2><Seg label="Ordine" value={order} onChange={setOrder} options={[{ id: 'pillar', label: 'Per pilastro' }, { id: 'similar', label: 'Per somiglianza' }]} /></>}
           </>}
           panels={[
             { id: 'soglia', title: 'Se le correlazioni salgono', kind: 'hypothetical', answer: breach === null ? 'Il limite di volatilità regge anche con correlazioni pari a 1.' : breach === 0 ? `Il limite del ${LIMITS.vol}% di volatilità è già superato senza alcuno shock.` : `Il limite del ${LIMITS.vol}% di volatilità si supera già con uno shock del ${pct(breach * 100, 0)}.`,
-              body: () => <Keep on={[a, base, k, show]}><Lines numericX height={230} label="Volatilità del portafoglio al crescere dello shock di correlazione" data={Array.from({ length: 21 }, (_, q) => ({ x: q * 5, v: volAt(a.w, m!.vols, vol0, q / 20) * 100 }))} series={[{ key: 'v', name: 'Volatilità', color: INK.navy }]} fmt={(v) => pct(v, v % 1 ? 1 : 0)} xFmt={(x) => pct(Number(x), 0)} refs={[{ y: LIMITS.vol, name: `Limite ${LIMITS.vol}%`, color: INK.gold }, ...(k ? [{ x: k, name: `Shock ${k}%` }] : [])]} />
-                {!show && <p className="hint">In orizzontale lo shock, in verticale la volatilità. Al 100% tutto si muove insieme e la diversificazione è nulla.</p>}</Keep> },
+              body: () => <Keep on={[a, base, k, show]}><Named y="Volatilità del portafoglio" x="Shock di correlazione"><Lines numericX height={230} label="Volatilità del portafoglio al crescere dello shock di correlazione" data={Array.from({ length: 21 }, (_, q) => ({ x: q * 5, v: volAt(a.w, m!.vols, vol0, q / 20) * 100 }))} series={[{ key: 'v', name: 'Volatilità', color: INK.navy }]} fmt={(v) => pct(v, v % 1 ? 1 : 0)} xFmt={(x) => pct(Number(x), 0)} refs={[{ y: LIMITS.vol, name: `Limite ${LIMITS.vol}%`, color: INK.gold }, ...(k ? [{ x: k, name: `Shock ${k}%` }] : [])]} /></Named>
+                {!show && <p className="hint">Al 100% tutto si muove insieme e la diversificazione è nulla.</p>}</Keep> },
             { id: 'coppie', title: focus === null ? 'Coppie più legate' : `I più legati a ${NAMES[focus]}`, kind, answer: top && `${NAMES[top.i]} e ${NAMES[top.j]}, ${num(top.v)}: insieme sono il ${frac(a.w[top.i] + a.w[top.j])} del capitale.`,
-              body: () => <><div className="list pairs">{list.map((x) => { const on = (x.i === i && x.j === j) || (x.i === j && x.j === i); return <button key={`${x.i}-${x.j}`} type="button" className="choice" aria-pressed={on} onClick={() => setPair([x.i, x.j])}><span><Swatch color={PILLAR[HOLDINGS[x.i].pillar].color} />{NAMES[x.i]} e&ensp;<Swatch color={PILLAR[HOLDINGS[x.j].pillar].color} />{NAMES[x.j]}</span><span className="text-muted">{frac(a.w[x.i] + a.w[x.j])} del capitale</span><b>{num(x.v)}</b></button>; })}</div>
+              body: () => <><div className="list pairs">{list.map((x) => { const on = (x.i === i && x.j === j) || (x.i === j && x.j === i); return <button key={`${x.i}-${x.j}`} type="button" className="choice" aria-pressed={on} onClick={() => setPair([x.i, x.j])}><span><span className="mr-1 whitespace-nowrap"><Swatch color={PILLAR[HOLDINGS[x.i].pillar].color} />{NAMES[x.i]} e</span>{' '}<span className="whitespace-nowrap"><Swatch color={PILLAR[HOLDINGS[x.j].pillar].color} />{NAMES[x.j]}</span></span><span className="text-muted">{frac(a.w[x.i] + a.w[x.j])} del capitale</span><b>{num(x.v)}</b></button>; })}</div>
                 {!show && <p className="hint">{focus === null ? 'Nella matrice, il nome di una riga mostra i legami di quello strumento.' : <button type="button" className="link" onClick={() => setFocus(null)}>Torna a tutte le coppie</button>}</p>}</> },
             { id: 'tempo', title: `${NAMES[i]} e ${NAMES[j]} nel tempo`, kind: 'historical', answer: i === j ? 'Scegli due strumenti diversi.' : last ? `Nell’ultimo anno ${num(last.v)}; in passato tra ${num(Math.min(...seen))} e ${num(Math.max(...seen))}.` : 'Servono i prezzi reali.',
               body: () => <>{!show && <div className="pick-pair"><select className="field" aria-label="Primo strumento" value={i} onChange={choose(0)}>{HOLDINGS.map((h, q) => <option key={h.id} value={q}>{h.name}</option>)}</select> e <select className="field" aria-label="Secondo strumento" value={j} onChange={choose(1)}>{HOLDINGS.map((h, q) => <option key={h.id} value={q}>{h.name}</option>)}</select></div>}
-                <Keep on={[roll, i, j, show]}>{i !== j && (roll ? <Lines label="Correlazione sulle ultime 52 settimane" data={roll} series={[{ key: 'v', name: 'Correlazione a 52 settimane', color: INK.navy }]} fmt={(v) => num(v)} xFmt={(x) => month(String(x))} height={210} /> : <NoMarket what="La correlazione nel tempo" />)}</Keep></> },
+                <Keep on={[roll, i, j, show]}>{i !== j && (roll ? <Named y="Correlazione, ultime 52 settimane"><Lines label="Correlazione sulle ultime 52 settimane" data={roll} series={[{ key: 'v', name: 'Correlazione a 52 settimane', color: INK.navy }]} fmt={(v) => num(v)} xFmt={(x) => month(String(x))} height={210} /></Named> : <NoMarket what="La correlazione nel tempo" />)}</Keep></> },
           ]}
           alerts={[...alerts(p), ...(P && !split ? ['Periodi calmi e turbolenti non distinguibili: servono almeno due anni di prezzi e una serie di confronto.'] : [])]}
-          source={now ? `Correlazioni osservate nelle ${now.weeks} settimane ${calm}, senza correzioni.` : origin.model(p)}
-          basis={[now ? ['historical', `Correlazioni osservate nelle ${now.weeks} settimane ${calm}, senza correzioni.`] : source.risk(p), ...(k ? [['hypothetical', `Shock: ogni correlazione avvicinata a 1 del ${k}%.`] as ['hypothetical', string]] : []), ...(split ? [['estimated', 'Una settimana è turbolenta quando il mercato era stato nel quarto più volatile nelle 13 settimane precedenti.'] as ['estimated', string]] : [])]} notes={limits(p)}
+          source={now ? `Correlazioni osservate nelle ${now.weeks} settimane ${calm}, senza correzioni.` : source.risk(p)[1]}
+          basis={[...(k ? [['hypothetical', `Shock: ogni correlazione avvicinata a 1 del ${k}%.`] as ['hypothetical', string]] : []), ...(split ? [['estimated', 'Una settimana è turbolenta quando il mercato era stato nel quarto più volatile nelle 13 settimane precedenti.'] as ['estimated', string]] : [])]}
           method={<>
             <p><b>Correlazione</b> ρᵢⱼ = Σᵢⱼ ÷ (σᵢσⱼ), dalla covarianza in uso. <b>Shock</b>: ρ′ = ρ + k(1 − ρ), che resta semidefinita positiva; ne segue σ² = (1 − k)σ₀² + k(Σwᵢσᵢ)². <b>Mobile</b>: Pearson sulle ultime 52 settimane.</p>
             <p><b>Settimane calme e turbolente</b>: divise in anticipo, dalla volatilità di {p.own ? 'confronto' : 'MSCI World'} nelle 13 settimane precedenti. La figura «a legami invariati» applica a tutta la storia la sola variazione di ampiezza del mercato (Boyer, Gibson e Loretan 1999; Forbes e Rigobon 2002): conta la distanza da quella, non dalla media generale. <b>Per somiglianza</b>: raggruppamento gerarchico a legame medio su 1 − ρ.</p>

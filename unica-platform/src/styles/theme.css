@@ -81,7 +81,7 @@
 .col-name { max-height: 110px; }
 .flow-label { font-size: 13.5px; fill: currentColor; }
 svg a { text-decoration: none; }
-svg a:hover .flow-label { text-decoration: underline; }
+svg a[href]:hover .flow-label { text-decoration: underline; }
 .recharts-surface:focus, .recharts-sector:focus { outline: none; }
 
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after, ::backdrop { transition: none !important; animation: none !important; } }
