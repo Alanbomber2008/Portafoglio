@@ -1,6 +1,6 @@
-import { HOLDINGS, PILLARS } from '../data/portfolio';
+import { HOLDINGS } from '../data/portfolio';
 import type { PillarId } from '../data/types';
-import { pillarWeight, scalePillar, type Weights } from './portfolio';
+import { scaleGroup, type Group, type Weights } from './portfolio';
 import { tailProbability } from './risk';
 import { SCENARIOS, type Shock } from './stress';
 
@@ -20,15 +20,9 @@ export function readSwan(shockName: string) {
 /** Gain needed to get back to the starting value after a loss, both decimal. */
 export const recovery = (loss: number) => (loss >= 1 ? Infinity : loss / (1 - loss));
 
-/** Sets one pillar's share and scales the other four so the total stays at 100%. */
-export function rebalancePillar(w: Weights, id: PillarId, target: number): Weights {
-  const others = PILLARS.filter((p) => p.id !== id);
-  const rest = others.reduce((s, p) => s + pillarWeight(w, p.id), 0);
-  const base = others.reduce((s, p) => s + p.weight, 0);
-  let next = scalePillar(w, id, target);
-  for (const p of others) next = scalePillar(next, p.id, rest > 1e-9 ? (pillarWeight(w, p.id) * (100 - target)) / rest : (p.weight * (100 - target)) / base);
-  return next;
-}
+/** Sets the share of a group; everything else keeps its proportions and gives or takes the difference. */
+export const rebalanceGroup = (w: Weights, g: Group, target: number): Weights => scaleGroup(scaleGroup(w, g, target), (h) => !g(h), 100 - target);
+export const rebalancePillar = (w: Weights, id: PillarId, target: number) => rebalanceGroup(w, (h) => h.pillar === id, target);
 
 /** The same for one holding: the other 23 keep their proportions and give or take the difference. */
 export function rebalanceHolding(w: Weights, id: string, target: number): Weights {

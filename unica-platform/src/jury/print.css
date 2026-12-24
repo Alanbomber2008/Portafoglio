@@ -24,11 +24,12 @@
 .sheet .params dl div { display: flex; gap: 6px; }
 .sheet .params dt { color: var(--color-muted); }
 .sheet .params dd { font-weight: 600; }
-.sheet .kpis { margin: 0; border: 1px solid var(--color-line); }
-.sheet .kpi { padding: 6px 11px 7px; flex-basis: 120px; }
-.sheet .kpi dt, .sheet .kpi .kpi-sub { font-size: 12px; }
-.sheet .kpi .kpi-sub { color: var(--color-muted); }
-.sheet .kpi dd:not(.kpi-sub) { font-size: 20px; }
+.sheet .kpis { display: flex; flex-wrap: wrap; gap: 1px; background: var(--color-line); border-radius: 10px; overflow: hidden; border: 1px solid var(--color-line); }
+/* The last row stretches, so no empty cell is left at any width. */
+.sheet .kpi { flex: 1 1 120px; background: var(--color-paper); padding: 6px 11px 7px; min-width: 0; }
+.sheet .kpi dt { color: var(--color-muted); font-size: 12px; line-height: 1.4; }
+.sheet .kpi dd { font: 500 20px/1.2 var(--font-serif); }
+.sheet .kpi .kpi-sub { font: 400 12px/1.3 var(--font-sans); color: var(--color-muted); }
 .sheet .tbl { font-size: 12.5px; }
 .sheet .tbl th { font-size: 12px; padding: 3px 7px; }
 .sheet .tbl td { padding: 4px 7px; }

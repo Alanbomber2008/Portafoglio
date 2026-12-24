@@ -9,7 +9,7 @@ import { pillarWeight } from '../engine/portfolio';
 import { shockAt } from '../engine/risk';
 import { pillarRisk } from '../pages/shared';
 import type { MvResult } from '../simulations/multivariate';
-import { day, eurM, frac, it, pct } from '../utils/format';
+import { day, eurC, eurM, frac, it, pct } from '../utils/format';
 import type { Portfolio } from '../utils/store';
 import { useTask } from '../utils/useTask';
 import { METHODS, years } from './MonteCarlo';
@@ -75,7 +75,7 @@ export function Dossier({ p }: { p: Portfolio }) {
       {problem && <Notice tone="error">{problem}</Notice>}
       {body && a && r && <div className="sheets-fit" style={{ height: k < 1 ? total * 794 * k + total * 16 * k : undefined }}><div className="sheets" style={{ transform: k < 1 ? `scale(${k})` : undefined }}>
         {Sheet(1, 'Copertina', <div className="cover"><div><h2>Resilient Growth</h2><p className="cover-sub">Dossier quantitativo del portafoglio: Black-Litterman, Monte Carlo, stress test e Black Swan</p>
-          <dl className="cover-names">{FIELDS.filter(([f]) => names[f].trim()).map(([f, l]) => <div key={f}><dt>{l}</dt><dd>{names[f]}</dd></div>)}<div><dt>Prezzi</dt><dd>{!p.market ? 'assenti: rischio calibrato sul report' : `${p.own ? 'importati da un file' : 'reali'}, aggiornati al ${day(p.market.asOf)}${p.basis === 'report' ? '; rischio calibrato sul report' : ''}`}</dd></div><div><dt>Portafoglio</dt><dd>{p.modified || p.edited ? 'modificato rispetto al report' : 'originale del report'}, {eurM(p.capital, 1)}</dd></div></dl></div>
+          <dl className="cover-names">{FIELDS.filter(([f]) => names[f].trim()).map(([f, l]) => <div key={f}><dt>{l}</dt><dd>{names[f]}</dd></div>)}<div><dt>Prezzi</dt><dd>{!p.market ? 'assenti: rischio calibrato sul report' : `${p.own ? 'importati da un file' : 'reali'}, aggiornati al ${day(p.market.asOf)}${p.basis === 'report' ? '; rischio calibrato sul report' : ''}`}</dd></div><div><dt>Portafoglio</dt><dd>{p.modified || p.edited ? 'modificato rispetto al report' : 'originale del report'}, {eurC(p.capital)}</dd></div></dl></div>
           <nav aria-label="Indice"><h3>Indice</h3><ol>{[{ title: 'Sintesi' }, ...all].map((x, i) => <li key={i}><span>{x.title}</span><span>{i + 2}</span></li>)}</ol></nav></div>, 'is-cover')}
         {Sheet(2, 'Sintesi', <><div className="sheet-title"><h2>Sintesi</h2><p>Le domande principali, la risposta in numeri e dove verificarla.</p></div>
           <Box title="Risultati"><T n={3} className="wrap answers" head={['Domanda', 'Risposta', 'Pagina']} rows={[

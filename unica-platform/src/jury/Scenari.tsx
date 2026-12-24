@@ -3,7 +3,7 @@ import { sameWeights } from '../engine/portfolio';
 import { Notice, Scroll, Seg, Swatch } from '../components/ui';
 import { CAPITAL, HOLDINGS, ORIGINAL_WEIGHTS, PILLAR, PILLARS } from '../data/portfolio';
 import { measure, type Measured, type Setup } from '../engine/compare';
-import { csv, day, download, eurM, frac, num, points, stamp } from '../utils/format';
+import { csv, day, download, eurC, frac, num, points, stamp } from '../utils/format';
 import { deleteScenario, type Portfolio, type SavedScenario } from '../utils/store';
 import { Drawer, signed } from './kit';
 import { openAll, saveAll } from './shared';
@@ -60,7 +60,7 @@ export function Scenari({ open, close, p }: { open: boolean; close: () => void; 
       <div className="line"><Seg label="Mostra" value={mode} onChange={setMode} options={[{ id: 'value', label: 'Valori' }, { id: 'diff', label: 'Differenze dall’originale' }]} />
         <span className="flex flex-wrap gap-1.5"><button type="button" className="btn" onClick={table}>Confronto in CSV</button><button type="button" className="btn" onClick={weights}>Pesi in CSV</button></span></div>
       <Scroll><table className="tbl compare"><caption className="sr-only">Confronto tra configurazioni</caption>
-        <thead><tr><th scope="col"><span className="sr-only">Misura</span></th>{cols.map((c) => <th key={c.id} scope="col" className="num"><b>{c.name}</b><small>{eurM(c.setup.capital, 1)}{c.saved && <>, {c.now ? 'in uso' : day(c.saved.savedAt)}</>}</small>{c.saved && <span className="col-tools"><button type="button" className="btn" onClick={() => { openAll(c.saved!); close(); }}>Carica</button><button type="button" className="btn" aria-label={`Elimina ${c.name}`} onClick={() => deleteScenario(c.saved!.id)}>Elimina</button></span>}</th>)}</tr></thead>
+        <thead><tr><th scope="col"><span className="sr-only">Misura</span></th>{cols.map((c) => <th key={c.id} scope="col" className="num"><b>{c.name}</b><small>{eurC(c.setup.capital)}{c.saved && <>, {c.now ? 'in uso' : day(c.saved.savedAt)}</>}</small>{c.saved && <span className="col-tools"><button type="button" className="btn" onClick={() => { openAll(c.saved!); close(); }}>Carica</button><button type="button" className="btn" aria-label={`Elimina ${c.name}`} onClick={() => deleteScenario(c.saved!.id)}>Elimina</button></span>}</th>)}</tr></thead>
         {groups.map((g) => <tbody key={g.title}><tr className="group"><th scope="rowgroup" colSpan={cols.length + 1}>{g.title}</th></tr>
           {g.rows.map((r) => <tr key={r.id}><th scope="row">{r.color && <Swatch color={r.color} />}{r.label}</th>{cols.map((c, i) => <td key={c.id} className="num">{cell(r, c.m, i === 0)}</td>)}</tr>)}
           {g.title === 'Composizione' && <tr><th scope="row">Limiti del mandato</th>{cols.map((c) => <td key={c.id} className="num wrapped">{'error' in c.m ? c.m.error : limits(c.m)}</td>)}</tr>}

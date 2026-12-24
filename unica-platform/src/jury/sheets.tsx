@@ -20,10 +20,10 @@ import { hedge, recovery, shortName } from '../engine/swan';
 import { optimise } from '../optimization/optimizer';
 import { CLASS_NAME, pillarRisk, pillarSlices } from '../pages/shared';
 import { samplingError, reaching, type McMethod, type MvResult } from '../simulations/multivariate';
-import { day, eur, eurM, frac, it, itText, num, pct, points } from '../utils/format';
+import { both, day, eur, eurC, eurM, frac, it, itText, num, pct, points } from '../utils/format';
 import type { Portfolio } from '../utils/store';
 import { LOSS_YEARS_HEAD, lossYears, rarity, tails } from './BlackSwan';
-import { Kpi, Kpis, signed } from './kit';
+import { signed } from './kit';
 import { REGIME_NAME } from './Matrice';
 import { Published } from './Method';
 import { goal, METHODS, years } from './MonteCarlo';
@@ -40,6 +40,8 @@ const yn = (b: boolean) => (b ? 'sì' : 'no');
 const brief = (name: string) => name.replace('Post-Quantum Security', 'Post-Quantum').replace(' e coperture', '').replace(' e liquidità', '');
 
 type Cell = ReactNode;
+const Kpi = ({ label, value, sub }: { label: string; value: string; sub?: string }) => <div className="kpi"><dt>{label}</dt><dd>{value}</dd>{sub && <dd className="kpi-sub">{sub}</dd>}</div>;
+const Kpis = ({ children }: { children: ReactNode }) => <dl className="kpis">{children}</dl>;
 /** `n` marks how many leading columns are text; the others are right-aligned figures. */
 export const T = ({ head, rows, n = 1, foot, className = '' }: { head: Cell[]; rows: Cell[][]; n?: number; foot?: Cell[]; className?: string }) => (
   <table className={`tbl ${className}`}><thead><tr>{head.map((h, i) => <th key={i} scope="col" className={i < n ? '' : 'num'}>{h}</th>)}</tr></thead>
@@ -85,7 +87,7 @@ export function sheets(p: Portfolio, a: Analysis, m: RiskModel, o: Analysis, c: 
 
   /* Structure */
   out.push({ section: 'Struttura', title: 'Struttura del portafoglio', lede: checks.every((x) => x.ok) ? thesis('struttura') : 'Con questi pesi almeno un limite del mandato è superato.', body: <>
-    <Kpis><Kpi label="Capitale" value={eurM(p.capital, 1)} sub={`${HOLDINGS.filter((h) => p.weights[h.id] > 0).length} strumenti`} /><Kpi label="Rendimento atteso" value={frac(a.ret)} sub={changed ? `originale ${frac(o.ret)}` : 'a 12 mesi, stima del report'} /><Kpi label="Volatilità attesa" value={frac(a.risk.vol)} sub={changed ? `originale ${frac(o.risk.vol)}` : `limite del mandato ${pct(LIMITS.vol, 0)}`} /><Kpi label="Sharpe atteso" value={num(a.sharpe)} sub={changed ? `originale ${num(o.sharpe)}` : `tasso privo di rischio ${pct(PUBLISHED.riskFree)}`} /><Kpi label="Nei primi cinque strumenti" value={pct(a.top5)} sub={`${num(a.effective, 1)} posizioni equivalenti`} /></Kpis>
+    <Kpis><Kpi label="Capitale" value={eurC(p.capital)} sub={`${HOLDINGS.filter((h) => p.weights[h.id] > 0).length} strumenti`} /><Kpi label="Rendimento atteso" value={frac(a.ret)} sub={changed ? `originale ${frac(o.ret)}` : 'a 12 mesi, stima del report'} /><Kpi label="Volatilità attesa" value={frac(a.risk.vol)} sub={changed ? `originale ${frac(o.risk.vol)}` : `limite del mandato ${pct(LIMITS.vol, 0)}`} /><Kpi label="Sharpe atteso" value={num(a.sharpe)} sub={changed ? `originale ${num(o.sharpe)}` : `tasso privo di rischio ${pct(PUBLISHED.riskFree)}`} /><Kpi label="Nei primi cinque strumenti" value={pct(a.top5)} sub={`${num(a.effective, 1)} posizioni equivalenti`} /></Kpis>
     <div className="g-side">
       <Box title="Capitale per pilastro"><Donut data={pillarSlices(p.weights)} center={<span className="text-muted">Quota di<br />capitale</span>} /><ul className="legend">{pillarSlices(p.weights).map((s) => <li key={s.id}><Swatch color={s.color} />{s.name}<b>{pct(s.value)}</b></li>)}</ul></Box>
       <div className="stack">
@@ -159,7 +161,7 @@ export function sheets(p: Portfolio, a: Analysis, m: RiskModel, o: Analysis, c: 
   const mcSame = c.mcMethod === 't' && JSON.stringify(f) === JSON.stringify(CONTROLS.mc) && c.mcReb === 'quarterly' && c.target === CONTROLS.target && p.slippage === 10 && !p.fee;
   const rel = (q: MvResult, x: number) => frac((x - q.invested) / q.paidIn, 1, true), give = (x: number) => `± ${num(samplingError(x, r.input.sims) * 100, 1)} di errore campionario`;
   out.push({ section: 'Monte Carlo', title: 'Monte Carlo', lede: thesis('mc'), body: <>
-    <Kpis><Kpi label="Valore mediano" value={eurM(r.finals[3])} sub={`${rel(r, r.finals[3])} in ${years(f.years)}`} /><Kpi label="Valore atteso" value={eurM(r.mean)} sub={`${rel(r, r.mean)}, la media`} /><Kpi label="P5 e P95" value={`${eurM(r.finals[0], 1).replace(/\s.*/, '')} – ${eurM(r.finals[6], 1)}`} sub="nove percorsi su dieci" /><Kpi label="Probabilità di perdita" value={frac(r.probLoss)} sub={give(r.probLoss)} /><Kpi label={`Obiettivo ${pct(c.target, 0, true)}`} value={frac(hit)} sub={give(hit)} /><Kpi label="VaR 95%" value={frac(r.var95, 1, true)} sub={`CVaR ${frac(r.cvar95, 1, true)}`} /></Kpis>
+    <Kpis><Kpi label="Valore mediano" value={eurM(r.finals[3])} sub={`${rel(r, r.finals[3])} in ${years(f.years)}`} /><Kpi label="Valore atteso" value={eurM(r.mean)} sub={`${rel(r, r.mean)}, la media`} /><Kpi label="P5 e P95" value={both(eurM(r.finals[0], 1), eurM(r.finals[6], 1), ' – ')} sub="nove percorsi su dieci" /><Kpi label="Probabilità di perdita" value={frac(r.probLoss)} sub={give(r.probLoss)} /><Kpi label={`Obiettivo ${pct(c.target, 0, true)}`} value={frac(hit)} sub={give(hit)} /><Kpi label="VaR 95%" value={frac(r.var95, 1, true)} sub={`CVaR ${frac(r.cvar95, 1, true)}`} /></Kpis>
     <div className="g-wide"><Box title="Valore nel tempo"><Fan r={r} height={300} bandsOnly target={want} /></Box><Box title="Valore finale"><Histogram r={r} height={262} marks={[{ at: r.finals[3], name: 'Mediana', color: '#10243a' }, { at: want, name: 'Obiettivo', color: INK.gold }]} /><p className="hint">Fuori dal grafico lo 0,2% peggiore e l’1% migliore. Percorso peggiore {eurM(r.worst)}. Drawdown mediano {frac(-r.ddMedian)}; uno su venti oltre {frac(-r.dd95, 0)}.</p></Box></div>
     <Params original={mcSame} rows={[['Modello', MODEL[c.mcMethod]], ...(c.mcMethod === 't' ? [['Gradi di libertà', String(f.df)] as [string, Cell]] : c.mcMethod === 'bootstrap' ? [['Blocco', `${f.block} settimane`] as [string, Cell], ['Media riportata alle attese', yn(c.recentre)] as [string, Cell]] : []), ['Percorsi', it(f.sims)], ['Orizzonte', `${years(f.years)}, passi settimanali`], ['Seme', String(f.seed)], ['Versamento mensile', eur(f.monthly)], ['Ribilanciamento', c.mcReb === 'quarterly' ? 'trimestrale' : 'mai'], ['Costi', `${num(p.slippage, 0)} pb per scambio, ${pct(p.fee, 2)} l’anno`]]} /></> });
   out.push({ section: 'Monte Carlo', title: 'Monte Carlo: modelli e orizzonti a confronto', lede: 'La distanza tra i modelli dice quanto il risultato dipende dalle ipotesi.', body: <>

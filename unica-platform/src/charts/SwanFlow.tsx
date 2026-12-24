@@ -27,8 +27,8 @@ export function SwanFlow({ p, a, fill }: { p: Portfolio; a: Analysis; /** Takes 
   const gross = rows.reduce((s, q) => s + Math.abs(q.contribution), 0);
   const top = Math.max(...rows.map((q) => Math.abs(q.contribution)), 1e-9);
 
-  const small = W < 620, gap = dense ? 9 : 13, pad = 6, breaks = Math.max(0, sums.filter(({ x }) => rows.some((q) => q.h.pillar === x.id)).length - 1);
-  const RH = fill && size.h ? Math.max(12, (size.h - 2 * pad - breaks * gap) / rows.length) : dense ? 19 : 23;
+  const small = W < 620, gap = dense ? 8 : 13, pad = 6, breaks = Math.max(0, sums.filter(({ x }) => rows.some((q) => q.h.pillar === x.id)).length - 1);
+  const RH = fill && size.h ? Math.max(12, (size.h - 2 * pad - breaks * gap) / rows.length) : dense ? 18 : 23;
   const k = fill ? Math.min((RH - 2) / top, (0.7 * RH * rows.length) / (gross || 1)) : Math.min(17 / top, 320 / (gross || 1));
   const x1 = small ? 78 : W * 0.34, x2 = small ? W - 178 : W * 0.7;
   let y = pad;

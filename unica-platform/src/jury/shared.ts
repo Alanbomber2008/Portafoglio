@@ -116,17 +116,27 @@ export const source = {
   risk: (p: Portfolio): [Kind, string] => ['estimated', p.basis === 'market' && p.imported ? `Volatilità e correlazioni misurate ${p.own ? 'sul tuo file' : 'sui prezzi'}, ${COV_NAME[p.cov]}.` : 'Volatilità e correlazioni calibrate sul report.'],
   expected: (p: Portfolio): [Kind, string] => ['assumed', p.model?.userMu.length ? `Rendimenti attesi modificati da te per ${p.model.userMu.length} strumenti.` : `Rendimenti attesi impliciti nell’${pct(PUBLISHED.expectedReturn)} del report, non ricavati dal passato.`],
 };
-/** What a reader must know before trusting the figures: mixed bases, gaps, edited inputs. */
-export function cautions(p: Portfolio): string[] {
-  const out: string[] = [], m = p.market;
+/** The same in one line, for a closed panel. */
+export const origin = {
+  model: (p: Portfolio) => (p.basis === 'market' && p.imported && p.market ? `Rischio misurato ${p.own ? 'sul tuo file' : 'sui prezzi reali'} al ${day(p.market.asOf)}, rendimenti attesi ${p.model?.userMu.length ? 'modificati da te' : 'del report'}.` : `Rischio calibrato sul report, rendimenti attesi ${p.model?.userMu.length ? 'modificati da te' : 'del report'}.`),
+  prices: (p: Portfolio) => (p.market ? `Prezzi settimanali ${p.own ? 'del tuo file' : 'reali'} al ${day(p.market.asOf)}${p.own ? '' : ', da Yahoo Finance e BCE'}.` : 'Prezzi reali non presenti in questo file.'),
+};
+/** What changes the reading of the figures right now: mixed bases, gaps, edited inputs. */
+export function alerts(p: Portfolio): string[] {
+  const out: string[] = [];
   if (p.basis === 'report' && p.panel) out.push('Due basi diverse: il rischio atteso è calibrato sul report, la storia viene dai prezzi.');
   if (p.model?.userVol.length) out.push(`Volatilità modificata da te per ${p.model.userVol.length} strumenti.`);
-  if (m && p.panel) {
-    const from = p.panel.dates[0], late = HOLDINGS.filter((h) => m.meta[h.id]?.first >= from && m.meta[h.id]?.first > m.dates[0]);
-    if (late.length) out.push(`La finestra comune parte dalla quotazione di ${late.map((h) => h.name).slice(0, 3).join(', ')}.`);
-    const holes = m.dates.filter((d) => d >= from).length - p.panel.dates.length;
+  if (p.market && p.panel) {
+    const holes = p.market.dates.filter((d) => d >= p.panel!.dates[0]).length - p.panel.dates.length;
     if (holes > 0) out.push(`Settimane incomplete escluse, mai riempite: ${holes}.`);
     if (!p.panel.bench) out.push('Manca la serie di confronto: beta, crisi reali e tracking error non sono calcolabili.');
   }
   return out;
 }
+/** Standing limits of the prices in use, kept with the sources. */
+export function limits(p: Portfolio): string[] {
+  const m = p.market, from = p.panel?.dates[0];
+  const late = m && from ? HOLDINGS.filter((h) => m.meta[h.id]?.first >= from && m.meta[h.id]?.first > m.dates[0]) : [];
+  return late.length ? [`La finestra comune parte dalla quotazione di ${late.map((h) => h.name).slice(0, 3).join(', ')}.`] : [];
+}
+export const cautions = (p: Portfolio) => [...alerts(p), ...limits(p)];

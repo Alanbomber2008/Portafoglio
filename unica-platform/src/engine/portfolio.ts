@@ -1,6 +1,6 @@
 import { pct } from '../utils/format';
-import { HOLDINGS, LIMITS, PILLARS, PUBLISHED } from '../data/portfolio';
-import type { AssetClass, PillarId } from '../data/types';
+import { HOLDINGS, LIMITS, PUBLISHED } from '../data/portfolio';
+import type { AssetClass, Holding, PillarId } from '../data/types';
 import { dot, sum, type Vec } from './linalg';
 import { toVec, type RiskModel } from './model';
 import { decompose, diversificationRatio, hhi, parametricVar, type RiskResult } from './risk';
@@ -11,8 +11,11 @@ export const TOLERANCE = 0.005;
 
 export const totalWeight = (w: Weights) => sum(HOLDINGS.map((h) => w[h.id] ?? 0));
 export const isReconciled = (w: Weights) => Math.abs(totalWeight(w) - 100) <= TOLERANCE;
-export const pillarWeight = (w: Weights, p: PillarId) => sum(HOLDINGS.filter((h) => h.pillar === p).map((h) => w[h.id] ?? 0));
-export const classWeight = (w: Weights, c: AssetClass) => sum(HOLDINGS.filter((h) => h.assetClass === c).map((h) => w[h.id] ?? 0));
+/** Picks out part of the portfolio: a pillar, an asset class, one holding. */
+export type Group = (h: Holding) => boolean;
+export const groupWeight = (w: Weights, g: Group) => sum(HOLDINGS.filter(g).map((h) => w[h.id] ?? 0));
+export const pillarWeight = (w: Weights, p: PillarId) => groupWeight(w, (h) => h.pillar === p);
+export const classWeight = (w: Weights, c: AssetClass) => groupWeight(w, (h) => h.assetClass === c);
 export const sameWeights = (a: Weights, b: Weights) => HOLDINGS.every((h) => Math.abs((a[h.id] ?? 0) - (b[h.id] ?? 0)) < 1e-9);
 
 /** Scales every weight so the total is 100%. Null when there is nothing to scale. */
@@ -22,15 +25,13 @@ export function normalise(w: Weights): Weights | null {
   return Object.fromEntries(HOLDINGS.map((h) => [h.id, ((w[h.id] ?? 0) * 100) / t]));
 }
 
-/** Changes one pillar's total, scaling the holdings inside it in proportion. */
-export function scalePillar(w: Weights, p: PillarId, target: number): Weights {
-  const members = HOLDINGS.filter((h) => h.pillar === p);
-  const now = pillarWeight(w, p);
-  const base = PILLARS.find((x) => x.id === p)!.weight;
-  const next = { ...w };
-  for (const m of members) next[m.id] = now > 0 ? (w[m.id] * target) / now : (m.weight * target) / base;
+/** Changes the total of a group, scaling its holdings in proportion. From zero they come back in their original proportions. */
+export function scaleGroup(w: Weights, g: Group, target: number): Weights {
+  const members = HOLDINGS.filter(g), now = groupWeight(w, g), base = sum(members.map((h) => h.weight)), next = { ...w };
+  for (const m of members) next[m.id] = now > 1e-9 ? (w[m.id] * target) / now : (m.weight * target) / base;
   return next;
 }
+export const scalePillar = (w: Weights, p: PillarId, target: number) => scaleGroup(w, (h) => h.pillar === p, target);
 
 export interface Analysis {
   w: Vec;

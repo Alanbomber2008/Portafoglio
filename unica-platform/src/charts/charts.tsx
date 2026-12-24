@@ -1,6 +1,6 @@
 import { roundTicks } from './ticks';
-import { createContext, useContext, useMemo, useState, type Key, type ReactNode } from 'react';
-import { Area, Bar, BarChart, Brush, CartesianGrid, Cell, ComposedChart, Line, Pie, PieChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis, ZAxis } from 'recharts';
+import { createContext, useContext, useMemo, useState, useSyncExternalStore, type Key, type ReactNode } from 'react';
+import { Area, Bar, BarChart, Brush, CartesianGrid, Cell, ComposedChart, Line, Pie, PieChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Scatter, ScatterChart, Tooltip, usePlotArea, useYAxisDomain, XAxis, YAxis, ZAxis } from 'recharts';
 import { PCTS, type McResult } from '../simulations/montecarlo';
 import { eurM, frac, num, pct } from '../utils/format';
 
@@ -11,13 +11,15 @@ const MOVE = { isAnimationActive: !window.matchMedia('(prefers-reduced-motion: r
 /** On paper charts neither move nor offer switches: series become a plain legend. */
 export const Still = createContext(false);
 const useMove = () => (useContext(Still) ? { isAnimationActive: false } : MOVE);
+const PHONE = window.matchMedia('(max-width: 640px)');
+const usePhone = () => useSyncExternalStore((f) => { PHONE.addEventListener('change', f); return () => PHONE.removeEventListener('change', f); }, () => PHONE.matches);
 const GRID = '#e6e9ee';
 export const INK = { navy: '#1f66ad', gold: '#b98412', grey: '#8b96a8', loss: '#a5382f', gain: '#1f6b4a' };
 
 export const Tip = ({ title, rows }: { title?: ReactNode; rows: [string, string, string?][] }) => (
-  <div className="rounded-[12px] bg-midnight px-3.5 py-2.5 text-[0.88rem] text-white shadow-lg">
+  <div className="rounded-[12px] bg-midnight px-3.5 py-2.5 text-[0.88rem] text-white shadow-lg max-sm:max-w-[min(17rem,calc(100vw-9.4rem))]">
     {title && <div className="mb-1 font-semibold">{title}</div>}
-    {rows.map(([k, v, c]) => <div key={k} className="flex justify-between gap-5"><span className="text-[#b9cbdd]">{c && <span className="mr-1.5 inline-block size-2 rounded-full" style={{ background: c }} />}{k}</span><span>{v}</span></div>)}
+    {rows.map(([k, v, c]) => <div key={k} className="flex justify-between gap-5"><span className="text-[#b9cbdd]">{c && <span className="mr-1.5 inline-block size-2 rounded-full" style={{ background: c }} />}{k}</span><span className="shrink-0">{v}</span></div>)}
   </div>
 );
 /** Hides and shows series, always leaving at least one. */
@@ -29,8 +31,8 @@ export function useSeries<T extends { key: string }>(all: T[]) {
 export const Switches = ({ series, off, toggle }: { series: { key: string; name: string; color: string }[]; off: string[]; toggle: (k: string) => void }) => useContext(Still) ? <Legend items={series.map((s) => [s.name, s.color])} /> : (
   <ul className="mb-3 flex flex-wrap gap-1.5 text-[0.88rem]" aria-label="Mostra o nascondi">{series.map((s) => <li key={s.key}><button type="button" aria-pressed={!off.includes(s.key)} title="Mostra o nascondi questa serie" onClick={() => toggle(s.key)} className={`rounded-full border border-line px-2.5 py-0.5 hover:border-[#8fa0b3] ${off.includes(s.key) ? 'text-muted line-through' : ''}`}><span aria-hidden className="mr-1.5 inline-block size-2.5 rounded-full" style={{ background: off.includes(s.key) ? '#cbd3dc' : s.color }} />{s.name}</button></li>)}</ul>
 );
-export const Legend = ({ items }: { items: [string, string][] }) => (
-  <ul className="mb-2 flex flex-wrap gap-x-5 gap-y-1 text-[0.86rem] text-muted">{items.map(([l, c]) => <li key={l}><span aria-hidden className="mr-1.5 inline-block size-2.5 rounded-full" style={{ background: c }} />{l}</li>)}</ul>
+export const Legend = ({ items }: { items: [name: string, color: string, dashed?: boolean][] }) => (
+  <ul className="mb-2 flex flex-wrap gap-x-5 gap-y-1 text-[0.86rem] text-muted">{items.map(([l, c, dashed]) => <li key={l}><span aria-hidden className={`mr-1.5 inline-block ${dashed ? 'w-5 border-t-2 border-dashed align-middle' : 'size-2.5 rounded-full'}`} style={dashed ? { borderColor: c } : { background: c }} />{l}</li>)}</ul>
 );
 /** In presentation the style sheet replaces the height: charts share the free part of the screen in proportion to it. */
 const Box = ({ h, least, label, children }: { h: number; /** Below this the labels would overlap. */ least?: number; label: string; children: ReactNode }) => (
@@ -135,20 +137,32 @@ export function Lines({ data, series: all, fmt, xFmt, height = 280, label, numer
 }
 
 const yearTicks = (y: number) => { const step = y <= 1 ? 0.25 : y <= 6 ? 1 : y <= 12 ? 2 : 5; return Array.from({ length: Math.floor(y / step + 1e-9) + 1 }, (_, i) => i * step); };
+/** Time from today, for the axis: months within the first year, then years. */
+const ago = (t: number) => (t < 0.01 ? 'oggi' : t < 0.99 ? `${Math.round(t * 12)} mesi` : `${num(t, t % 1 ? 2 : 0)} ${t < 1.01 ? 'anno' : 'anni'}`);
 /** What the two simulation charts read, whichever engine produced it. */
 export type McShown = Pick<McResult, 'bands' | 'finals' | 'paths' | 'histogram' | 'invested'> & { input: Pick<McResult['input'], 'capital' | 'years' | 'sims'> };
-export function Fan({ r, height = 340, bandsOnly, target }: { r: McShown; height?: number; /** Percentiles without single paths. */ bandsOnly?: boolean; /** Value to reach at the end. */ target?: number }) {
-  const { z, ax } = useAx(), lines = bandsOnly ? [] : r.paths.slice(0, 14), paid = (t: number) => r.input.capital + ((r.invested - r.input.capital) * t) / r.input.years;
+/** Names written where the lines end, moved apart when they would touch. */
+function Ends({ at }: { at: { name: string; v: number; strong?: boolean }[] }) {
+  const { z } = useAx(), area = usePlotArea(), dom = useYAxisDomain();
+  if (!area || !dom) return null;
+  const lo = Number(dom[0]), hi = Number(dom[dom.length - 1]), gap = 16 * z, list = [...at].sort((a, b) => b.v - a.v), y = list.map((q) => area.y + ((hi - q.v) / (hi - lo)) * area.height);
+  for (let i = 1; i < y.length; i++) y[i] = Math.max(y[i], y[i - 1] + gap);
+  y[y.length - 1] = Math.min(y[y.length - 1], area.y + area.height);
+  for (let i = y.length - 2; i >= 0; i--) y[i] = Math.min(y[i], y[i + 1] - gap);
+  return <g>{list.map((q, i) => <text key={q.name} className="recharts-text" x={area.x + area.width + 7 * z} y={y[i]} dominantBaseline="central" fontSize={13.2 * z} fill={q.strong ? '#15233b' : '#56637a'} fontWeight={q.strong ? 600 : 400}>{q.name} {num(q.v / 1e6, Math.abs(q.v) < 1e8 ? 2 : 0)}</text>)}</g>;
+}
+export function Fan({ r, height = 340, bandsOnly, target, ends }: { r: McShown; height?: number; /** Percentiles without single paths. */ bandsOnly?: boolean; /** Value to reach at the end. */ target?: number; /** Writes the final percentiles beside the bands, so they need no legend. */ ends?: boolean }) {
+  const { z, ax } = useAx(), slim = usePhone() && ends, lines = bandsOnly ? [] : r.paths.slice(0, 14), paid = (t: number) => r.input.capital + ((r.invested - r.input.capital) * t) / r.input.years;
   const data = r.bands.map((b, k) => ({ t: b.t, outer: [b.q[0], b.q[6]], inner: [b.q[2], b.q[4]], low: b.q[0], q1: b.q[2], med: b.q[3], q3: b.q[4], high: b.q[6], paid: paid(b.t), q: b.q, ...Object.fromEntries(lines.map((p, i) => ['p' + i, p[k]])) }));
   const ticks = roundTicks([...r.bands.flatMap((b) => [b.q[0], b.q[6]]), ...lines.flat(), target]);
   return (
     <div className="plot min-w-0" style={{ flexGrow: height }}>
-      <Legend items={[['Da P5 a P95', '#d5e0ef'], ['Da P25 a P75', '#a9c1e1'], ['Mediana, P50', INK.navy], ...(bandsOnly ? [['Capitale versato', '#56637a']] : [['Singoli percorsi', '#b4bcc8']]) as [string, string][], ...(target === undefined ? [] : [['Obiettivo', INK.gold]]) as [string, string][]]} />
+      <Legend items={[...(ends ? [] : [['Da P5 a P95', '#d5e0ef'], ['Da P25 a P75', '#a9c1e1'], ['Mediana, P50', INK.navy]]) as [string, string][], ...(bandsOnly ? [['Capitale versato', '#56637a', true]] : [['Singoli percorsi', '#b4bcc8']]) as [string, string, boolean?][], ...(target === undefined ? [] : [['Obiettivo', INK.gold, true]]) as [string, string, boolean?][]]} />
       <Box h={height} label={`Patrimonio simulato. Mediana finale ${eurM(r.finals[3])}, P5 ${eurM(r.finals[0])}, P95 ${eurM(r.finals[6])}`}>
-        <ComposedChart data={data} margin={{ top: 8 * z, right: 16 * z, bottom: 0, left: 4 }}>
+        <ComposedChart data={data} margin={{ top: 8 * z, right: (slim ? 78 : ends ? 112 : 16) * z, bottom: 0, left: slim ? 0 : 4 }}>
           <CartesianGrid stroke={GRID} vertical={false} />
-          <XAxis dataKey="t" type="number" domain={[0, 'dataMax']} ticks={yearTicks(r.input.years)} tick={ax} height={30 * z} tickFormatter={(t) => `${String(+Number(t).toFixed(2)).replace('.', ',')} a`} axisLine={{ stroke: '#aab3c2' }} tickLine={false} />
-          <YAxis tick={ax} tickFormatter={(v) => eurM(v, 1)} axisLine={false} tickLine={false} width={78 * z} domain={[ticks[0], ticks[ticks.length - 1]]} ticks={ticks} interval={0} />
+          <XAxis dataKey="t" type="number" domain={[0, 'dataMax']} ticks={yearTicks(r.input.years)} tick={ax} height={30 * z} tickFormatter={ago} axisLine={{ stroke: '#aab3c2' }} tickLine={false} />
+          <YAxis tick={ax} tickFormatter={(v) => eurM(v, ticks.every((x) => x % 1e6 === 0) ? 0 : 1).replace(slim ? /\s*€/ : '', '')} axisLine={false} tickLine={false} width={(slim ? 52 : 78) * z} domain={[ticks[0], ticks[ticks.length - 1]]} ticks={ticks} interval={0} />
           <Tooltip content={({ active, payload }) => { if (!active || !payload?.length) return null; const d = payload[0].payload as (typeof data)[number]; return <Tip title={`Anno ${num(d.t, 1)}`} rows={[...PCTS.flatMap((p, i) => (bandsOnly && (p === 10 || p === 90) ? [] : [[p === 50 ? 'Mediana, P50' : `P${p}`, eurM(d.q[i])] as [string, string]])).reverse(), ...(bandsOnly ? [['Versato', eurM(d.paid)] as [string, string]] : [])]} />; }} />
           <Area dataKey="outer" stroke="none" fill="#d5e0ef" isAnimationActive={false} activeDot={false} />
           <Area dataKey="inner" stroke="none" fill="#a9c1e1" isAnimationActive={false} activeDot={false} />
@@ -157,6 +171,7 @@ export function Fan({ r, height = 340, bandsOnly, target }: { r: McShown; height
           <Line dataKey="med" stroke={INK.navy} strokeWidth={2.5} dot={false} isAnimationActive={false} />
           {bandsOnly ? <Line dataKey="paid" stroke="#56637a" strokeWidth={1.2} strokeDasharray="4 4" dot={false} activeDot={false} isAnimationActive={false} /> : <ReferenceLine y={r.input.capital} stroke="#56637a" strokeDasharray="3 3" />}
           {target !== undefined && <ReferenceLine y={target} stroke={INK.gold} strokeWidth={1.6} strokeDasharray="6 4" />}
+          {ends && <Ends at={([[6, 'P95'], [4, 'P75'], [3, slim ? 'P50' : 'Mediana'], [2, 'P25'], [0, 'P5']] as const).map(([i, name]) => ({ name, v: r.finals[i], strong: i === 3 }))} />}
         </ComposedChart>
       </Box>
     </div>
@@ -170,7 +185,7 @@ export function Histogram({ r, height = 250, marks = [] }: { r: McShown; height?
   const seen = marks.flatMap((m) => { const d = data.find((b) => m.at >= b.from && m.at < b.to); return d ? [{ ...m, i: d.i }] : []; });
   return (
     <div className="plot min-w-0" style={{ flexGrow: height }}>
-      <Legend items={[['Sotto il capitale versato', INK.loss], ['Pari o sopra', INK.navy], ...seen.map((m) => [m.name, m.color] as [string, string])]} />
+      <Legend items={[['Sotto il capitale versato', INK.loss], ['Pari o sopra', INK.navy], ...seen.map((m) => [m.name, m.color, true] as [string, string, boolean])]} />
       <Box h={height} label="Distribuzione del patrimonio finale">
         <BarChart data={data} margin={{ top: 6 * z, right: 10 * z, bottom: 0, left: 0 }} barCategoryGap={1}>
           <CartesianGrid stroke={GRID} vertical={false} />

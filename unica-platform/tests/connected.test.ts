@@ -7,10 +7,10 @@ import { lossSteps, measure, type Ground, type Setup } from '../src/engine/compa
 import { covFrom, dot } from '../src/engine/linalg';
 import { CRISES, marketModel, replay } from '../src/engine/market';
 import { buildModel, IDS, ORIGINAL_VEC, toVec } from '../src/engine/model';
-import { analyse } from '../src/engine/portfolio';
+import { analyse, classWeight, groupWeight, pillarWeight, scaleGroup, type Group } from '../src/engine/portfolio';
 import { decompose, shockAt, stressCorrelation, volAt } from '../src/engine/risk';
 import { instrumentMoves, runStress, SCENARIOS } from '../src/engine/stress';
-import { hedge, rebalanceHolding } from '../src/engine/swan';
+import { hedge, rebalanceGroup, rebalanceHolding, rebalancePillar } from '../src/engine/swan';
 import { checkControls, CONTROLS, openAll, restoreAll, saveAll, setControls, weeksOf } from '../src/jury/shared';
 import { readPortfolio as seen, setState, setWeight, type SavedScenario } from '../src/utils/store';
 
@@ -56,6 +56,20 @@ describe('modifica dei pesi', () => {
     const all = rebalanceHolding(w, 'enel', 100); expect(total(all)).toBeCloseTo(100, 10); expect(all.gold).toBe(0);
     // Back from everything in one instrument: the proportions of the report are the only ones left to use.
     const back = rebalanceHolding(all, 'enel', 6); expect(back.gold).toBeCloseTo(8, 10); expect(total(back)).toBeCloseTo(100, 10);
+  });
+  it('un pilastro o una classe cambia per intero: dentro e fuori le proporzioni restano', () => {
+    const groups: [string, Group, (w: Record<string, number>) => number][] = [...PILLARS.map((p): [string, Group, (w: Record<string, number>) => number] => [p.id, (h) => h.pillar === p.id, (w) => pillarWeight(w, p.id)]), ...(['Equity', 'Bond', 'Commodity'] as const).map((c): [string, Group, (w: Record<string, number>) => number] => [c, (h) => h.assetClass === c, (w) => classWeight(w, c)])];
+    for (const [name, g, now] of groups) for (const target of [0, 7.5, 40, 100]) {
+      const w = rebalanceGroup(ORIGINAL_WEIGHTS, g, target); expect(now(w), name).toBeCloseTo(target, 10); expect(total(w), name).toBeCloseTo(100, 10); expect(Math.min(...Object.values(w)), name).toBeGreaterThanOrEqual(0);
+      for (const side of [HOLDINGS.filter(g), HOLDINGS.filter((h) => !g(h))]) for (const h of side) expect(w[h.id] * side[0].weight, `${name} ${h.id}`).toBeCloseTo(w[side[0].id] * h.weight, 8);
+      // Emptied or filled to the brim, it finds its way back to the weights of the report.
+      const back = rebalanceGroup(w, g, now(ORIGINAL_WEIGHTS)); for (const h of HOLDINGS) expect(back[h.id], `${name} ${h.id}`).toBeCloseTo(h.weight, 8);
+    }
+    expect(rebalancePillar(ORIGINAL_WEIGHTS, 'ai', 25)).toEqual(rebalanceGroup(ORIGINAL_WEIGHTS, (h) => h.pillar === 'ai', 25));
+  });
+  it('senza compensazione cambia solo il gruppo', () => {
+    const g: Group = (h) => h.assetClass === 'Bond', w = scaleGroup(ORIGINAL_WEIGHTS, g, 25); expect(groupWeight(w, g)).toBeCloseTo(25, 10); expect(total(w)).toBeCloseTo(110, 10);
+    HOLDINGS.filter((h) => !g(h)).forEach((h) => expect(w[h.id]).toBe(h.weight));
   });
 });
 

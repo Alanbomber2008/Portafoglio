@@ -5,11 +5,11 @@ import { PUBLISHED_MC } from '../data/portfolio';
 import { shape } from '../engine/market';
 import { PCTS } from '../simulations/montecarlo';
 import { reaching, samplingError, validateMv, type McMethod, type MvInput, type MvResult } from '../simulations/multivariate';
-import { csv, download, eur, eurM, frac, it, num, pct, stamp } from '../utils/format';
+import { both, csv, download, eur, eurM, frac, it, num, pct, stamp } from '../utils/format';
 import { setState, usePortfolio } from '../utils/store';
 import { inBackground, useTask } from '../utils/useTask';
-import { Card, Keep, Frame, Kpi, Kpis, Slide, Table, usePresenting, Working } from './kit';
-import { cautions, mcInput, source, useControl } from './shared';
+import { Facts, Frame, Keep, Slide, Table, usePresenting, Working } from './kit';
+import { alerts, limits, mcInput, origin, source, useControl } from './shared';
 
 export const METHODS: { id: McMethod; label: string }[] = [{ id: 't', label: 'Student-t' }, { id: 'normal', label: 'Normale' }, { id: 'bootstrap', label: 'Bootstrap' }];
 /** The money a goal amounts to: growth on what is paid in, plus or minus the flows. */
@@ -17,7 +17,7 @@ export const goal = (r: { invested: number; paidIn: number }, percent: number) =
 export const years = (y: number) => `${num(y, y % 1 ? 2 : 0)} ${y === 1 ? 'anno' : 'anni'}`;
 /** The figures shown side by side for each model. */
 export const MODEL_ROWS: { label: string; of: (r: MvResult, target: number) => string }[] = [
-  { label: 'Mediana', of: (r) => eurM(r.finals[3]) }, { label: 'Valore atteso (media)', of: (r) => eurM(r.mean) }, { label: 'P5 – P95', of: (r) => `${eurM(r.finals[0], 1).replace(/\s.*/, '')} – ${eurM(r.finals[6], 1)}` },
+  { label: 'Mediana', of: (r) => eurM(r.finals[3]) }, { label: 'Valore atteso (media)', of: (r) => eurM(r.mean) }, { label: 'P5 – P95', of: (r) => both(eurM(r.finals[0], 1), eurM(r.finals[6], 1), ' – ') },
   { label: 'Probabilità di perdita', of: (r) => frac(r.probLoss) }, { label: 'Obiettivo raggiunto', of: (r, t) => frac(reaching(r, goal(r, t))) }, { label: 'CVaR 95%', of: (r) => frac(r.cvar95, 1, true) }, { label: 'Drawdown mediano', of: (r) => frac(-r.ddMedian) },
 ];
 
@@ -45,7 +45,7 @@ export function MonteCarlo() {
   const side = useTask<MvResult[]>(), inputs = useMemo(() => others.map((x) => x.input), [others]), sideFresh = side.done?.kind === 'mvs' && side.done.inputs === inputs;
   const compare = () => side.run({ kind: 'mvs', inputs: inputs as MvInput[] });
   // Long runs, and browsers that would freeze meanwhile, wait for a click.
-  useEffect(() => { if (fresh && !show && !sideFresh && !problem && inBackground() && f.sims * f.years <= 60000) compare(); }, [fresh, show, sideFresh, problem, inputs]);
+  useEffect(() => { if (fresh && !sideFresh && !problem && inBackground() && f.sims * f.years <= 60000) compare(); }, [fresh, sideFresh, problem, inputs]);
   const r = result, want = r ? goal(r, target) : 0, hit = r ? reaching(r, want) : 0;
   const observed = useMemo(() => { const P = p.panel; return P && a ? shape(P.rets[0].map((_, k) => a.w.reduce((s, x, i) => s + x * P.rets[i][k], 0))) : null; }, [p.panel, a]);
   const rel = (x: number) => frac((x - r!.invested) / r!.paidIn, 1, true), give = (x: number) => `± ${num(samplingError(x, r!.input.sims) * 100, 1)} di errore campionario`;
@@ -60,51 +60,56 @@ export function MonteCarlo() {
       [], ['anno', ...PCTS.map((q) => `p${q}`)], ...r.bands.map((b) => [+b.t.toFixed(3), ...b.q.map((x) => Math.round(x))]),
     ]), 'text/csv');
   };
+  /** The simulation published for the same model and horizon, if there is one. */
+  const twin = r && PUBLISHED_MC.find((x) => x.years === r.input.years && (r.input.method === 't' ? x.model.startsWith('Student') : r.input.method === 'bootstrap' && !r.input.recentre && x.model.startsWith('Bootstrap')));
+  const all = METHODS.map((x) => model(x.id)).filter((x) => !!x), range = (of: (x: MvResult) => number, fmt: (n: number) => string) => { const v = all.map(of), lo = fmt(Math.min(...v)), hi = fmt(Math.max(...v)); return lo === hi ? lo : `tra ${both(lo, hi, ' e ')}`; };
+  const waiting = side.busy ? <Working progress={side.progress} /> : <button type="button" className="btn" disabled={!fresh} onClick={(e) => { e.stopPropagation(); compare(); }}>Calcola gli altri modelli</button>;
   return (
-    <Frame id="mc" pick={<Seg label="Modello" value={method} onChange={setMethod} options={METHODS} />}
-      basis={[['simulated', `${it(f.sims)} percorsi settimanali, seme ${f.seed}: a parità di dati e seme il risultato è identico.`], method === 'bootstrap' ? source.prices(p) : source.risk(p), recentre || method !== 'bootstrap' ? source.expected(p) : ['historical', 'Rendimenti medi presi dal passato, che gode del senno di poi.'], ...(method === 't' ? [['assumed', `Code grasse con ${f.df} gradi di libertà${observed ? `; le settimane osservate ne suggeriscono circa ${observed.nu}` : ''}.`] as ['assumed', string]] : [])]}
-      cautions={[...cautions(p), 'Sono stime condizionate alle ipotesi, non previsioni: l’errore campionario misura solo il numero di percorsi, non l’errore del modello.']}
-      kpis={r ? <Kpis stale={!fresh}>
-        <Kpi label="Valore mediano" value={eurM(r.finals[3])} sub={`${rel(r.finals[3])} in ${years(r.input.years)}`} hint="Metà dei percorsi finisce sopra, metà sotto" />
-        <Kpi label="Valore atteso" value={eurM(r.mean)} sub={`${rel(r.mean)}, la media dei percorsi`} hint="Supera la mediana perché pochi percorsi crescono molto" />
-        <Kpi label="Da P5 a P95" value={`${eurM(r.finals[0], 1).replace(/\s.*/, '')} – ${eurM(r.finals[6], 1)}`} sub="nove percorsi su dieci" />
-        <Kpi label="Probabilità di perdita" value={frac(r.probLoss)} sub={r.probRuin ? `capitale esaurito ${frac(r.probRuin)}` : give(r.probLoss)} hint="Finire sotto il capitale versato" />
-        <Kpi label={`Obiettivo ${pct(target, 0, true)}`} value={frac(hit)} sub={give(hit)} hint={`Finire ad almeno ${eur(want)}`} />
-        <Kpi label="VaR 95%" value={frac(r.var95, 1, true)} sub={`CVaR ${frac(r.cvar95, 1, true)}`} hint="Sull’intero orizzonte, sul capitale versato" />
-      </Kpis> : <Kpis><Kpi label="Simulazione" value={problem ? '–' : pct(progress, 0)} sub={problem ?? 'in corso'} /></Kpis>}
+    <Frame id="mc" stale={!fresh}
+      figures={r ? [
+        { label: 'Valore mediano', value: eurM(r.finals[3]), sub: `valore atteso ${eurM(r.mean)}`, hint: `Metà dei percorsi finisce sopra, metà sotto: ${rel(r.finals[3])} in ${years(r.input.years)}. La media è più alta perché pochi percorsi crescono molto` },
+        { label: 'Probabilità di perdita', value: frac(r.probLoss), sub: r.probRuin ? `capitale esaurito ${frac(r.probRuin)}` : give(r.probLoss), hint: 'Finire sotto il capitale versato. L’errore è quello campionario' },
+        { label: `Obiettivo ${pct(target, 0, true)}`, value: frac(hit), sub: give(hit), hint: `Finire ad almeno ${eur(want)}` },
+      ] : [{ label: 'Simulazione', value: problem ? '–' : pct(progress, 0), sub: problem ?? 'in corso' }]}
+      title="Valore nel tempo" kind="simulated" pick={<Seg label="Modello" value={method} onChange={setMethod} options={METHODS} />}
       controls={<>
-        <h2>Capitale e obiettivo</h2>
         <NumField label="Capitale iniziale (€)" value={p.capital} min={1000} max={1e11} step={100000} onChange={(capital) => setState({ capital })} />
         <Slide label="Obiettivo" unit={`(% sul versato${r ? `, ${eurM(want)}` : ''})`} value={target} min={0} max={100} lo={-90} hi={1000} step={5} onChange={setTarget} />
         <Slide label="Orizzonte" unit="(anni)" value={f.years} min={1} max={10} lo={0.25} step={1} onChange={set('years')} />
         <Slide label="Versamento mensile" unit="(€)" value={f.monthly} min={-100000} max={100000} lo={-1e8} hi={1e8} step={5000} onChange={set('monthly')} />
-        <h2>Simulazione</h2>
-        <Slide label="Percorsi" value={f.sims} min={1000} max={20000} lo={100} step={1000} integer onChange={set('sims')} />
-        {method === 't' && <Slide label="Gradi di libertà" unit="(meno = code più grasse)" value={f.df} min={3} max={30} integer onChange={set('df')} />}
-        {method === 'bootstrap' && <><Slide label="Blocco" unit="(settimane)" value={f.block} min={1} max={26} integer onChange={set('block')} /><label className="check"><input type="checkbox" checked={recentre} onChange={(e) => setRecentre(e.target.checked)} />Usa i rendimenti attesi, non quelli passati</label></>}
-        <label className="check"><input type="checkbox" checked={reb === 'quarterly'} onChange={(e) => setReb(e.target.checked ? 'quarterly' : 'never')} />Ribilancia ogni trimestre</label>
-        <div className="seed"><NumField label="Seme" value={f.seed} min={0} max={4294967295} step={1} integer onChange={set('seed')} /><button type="button" className="btn" onClick={() => set('seed')(Math.floor(Math.random() * 1e6))}>Nuovo seme</button></div>
+        <details><summary>Parametri della simulazione</summary><div className="controls-in">
+          <Slide label="Percorsi" value={f.sims} min={1000} max={20000} lo={100} step={1000} integer onChange={set('sims')} />
+          {method === 't' && <Slide label="Gradi di libertà" unit="(meno = code più grasse)" value={f.df} min={3} max={30} integer onChange={set('df')} />}
+          {method === 'bootstrap' && <><Slide label="Blocco" unit="(settimane)" value={f.block} min={1} max={26} integer onChange={set('block')} /><label className="check"><input type="checkbox" checked={recentre} onChange={(e) => setRecentre(e.target.checked)} />Usa i rendimenti attesi, non quelli passati</label></>}
+          <label className="check"><input type="checkbox" checked={reb === 'quarterly'} onChange={(e) => setReb(e.target.checked ? 'quarterly' : 'never')} />Ribilancia ogni trimestre</label>
+          <div className="seed"><NumField label="Seme" value={f.seed} min={0} max={4294967295} step={1} integer onChange={set('seed')} /><button type="button" className="btn" onClick={() => set('seed')(Math.floor(Math.random() * 1e6))}>Nuovo seme</button></div>
+        </div></details>
         <p role="status" className={problem || error ? 'text-loss' : 'text-muted'}>{problem ?? error ?? (fresh && r ? 'Risultato aggiornato.' : <Working progress={progress} />)}</p>
       </>}
-      details={<>
+      panels={r ? [
+        { id: 'finale', title: 'Valore finale', kind: 'simulated', answer: `Nove percorsi su dieci finiscono tra ${both(eurM(r.finals[0], 1), eurM(r.finals[6], 1), ' e ')}; il VaR al 95% è ${frac(r.var95, 1, true)}.`,
+          body: () => <div className={`view ${fresh ? '' : 'stale'}`}><Keep on={[r, target, show]}><Histogram r={r} height={270} marks={[{ at: r.finals[3], name: 'Mediana', color: '#10243a' }, { at: want, name: 'Obiettivo', color: INK.gold }]} /></Keep>
+            {!show && <><Facts items={[['VaR 95%', frac(r.var95, 1, true)], ['CVaR 95%', frac(r.cvar95, 1, true)], ['Drawdown mediano', frac(-r.ddMedian)], ['Un drawdown su venti oltre', frac(-r.dd95, 0)], ['Percorso peggiore', eurM(r.worst)]]} />
+              <Scroll><table className="tbl"><thead><tr><th>Percentile</th>{PCTS.map((q) => <th key={q} className="num">P{q}</th>)}</tr></thead><tbody><tr><td>Valore</td>{r.finals.map((x, i) => <td key={i} className="num">{eurM(x)}</td>)}</tr><tr><td>Rendimento</td>{r.finals.map((x, i) => <td key={i} className="num">{rel(x)}</td>)}</tr></tbody></table></Scroll>
+              <p className="hint">VaR e CVaR sull’intero orizzonte, sul capitale versato. Fuori dal grafico lo 0,2% peggiore e l’1% migliore. <button type="button" className="link" disabled={!fresh} onClick={save}>Percentili in CSV</button></p></>}</div> },
+        { id: 'modelli', title: 'Confronto tra modelli', kind: 'simulated', answer: sideFresh ? `Mediana ${range((x) => x.finals[3], (n) => eurM(n))}, probabilità di perdita ${range((x) => x.probLoss, (n) => frac(n))}.` : waiting,
+          body: () => <><Scroll><Table caption="Confronto dei modelli a parità di orizzonte, percorsi e seme" head={['', ...METHODS.map((x) => x.label)]} rows={MODEL_ROWS.map((row) => ({ key: row.label, cells: [row.label, ...METHODS.map((x) => { const q = model(x.id); return q ? row.of(q, target) : x.id === 'bootstrap' && !p.panel ? 'servono i prezzi' : '…'; })] }))} /></Scroll>
+            {side.error && <p className="hint text-loss">{side.error}</p>}{show && !sideFresh && <p>{waiting}</p>}<p className="hint">Stesso orizzonte, stessi percorsi e stesso seme: cambia solo il modello.</p></> },
+        { id: 'report', title: 'Confronto con il report', kind: 'actual', quiet: true, answer: twin ? `Nel report la mediana è ${pct(twin.median, 1, true)} e la perdita ${pct(twin.loss, 0)}; qui ${rel(r.finals[3])} e ${frac(r.probLoss)}.` : 'Il report pubblica Student-t e bootstrap storico a 1 e 3 anni.',
+          body: () => <Scroll><table className="tbl"><thead><tr><th>Pubblicato nel report</th><th className="num">Anni</th><th className="num">P5</th><th className="num">Mediana</th><th className="num">P95</th><th className="num">Perdita</th><th className="num">CVaR 95%</th></tr></thead><tbody>{PUBLISHED_MC.map((x) => <tr key={x.model + x.years} className={x === twin ? 'is-now' : ''}><td>{x.model}</td><td className="num">{x.years}</td><td className="num">{pct(x.p5, 1, true)}</td><td className="num">{pct(x.median, 1, true)}</td><td className="num">{pct(x.p95, 1, true)}</td><td className="num">{pct(x.loss, 0)}</td><td className="num">{pct(x.cvar, 1, true)}</td></tr>)}
+            {twin && <tr className="is-total"><td>Questa simulazione</td><td className="num">{num(r.input.years, 0)}</td><td className="num">{rel(r.finals[0])}</td><td className="num">{rel(r.finals[3])}</td><td className="num">{rel(r.finals[6])}</td><td className="num">{frac(r.probLoss, 0)}</td><td className="num">{frac(r.cvar95, 1, true)}</td></tr>}</tbody></table></Scroll> },
+      ] : []}
+      alerts={alerts(p)}
+      source={`${it(f.sims)} percorsi, seme ${f.seed}. ${method === 'bootstrap' ? origin.prices(p) : origin.model(p)}`}
+      basis={[['simulated', `${it(f.sims)} percorsi settimanali, seme ${f.seed}: a parità di dati e seme il risultato è identico.`], method === 'bootstrap' ? source.prices(p) : source.risk(p), recentre || method !== 'bootstrap' ? source.expected(p) : ['historical', 'Rendimenti medi presi dal passato, che gode del senno di poi.'], ...(method === 't' ? [['assumed', `Code grasse con ${f.df} gradi di libertà${observed ? `; le settimane osservate ne suggeriscono circa ${observed.nu}` : ''}.`] as ['assumed', string]] : [])]}
+      notes={[...limits(p), 'Sono stime condizionate alle ipotesi, non previsioni: l’errore campionario misura solo il numero di percorsi, non l’errore del modello.']}
+      method={<>
         <p className="formula">rₜ = m + L z √((ν − 2) ÷ χ²ᵥ), LLᵀ = Σ ÷ 52, m = (1 + μ)^(1/52) − 1</p>
         <p>I 24 strumenti sono estratti insieme. Un solo χ² per settimana: condividono le settimane cattive. Il rendimento annuo diventa settimanale componendo, non dividendo per 52. Il bootstrap ripesca blocchi di settimane vere e non presume alcuna distribuzione. Costi: {num(p.slippage, 0)} punti base per scambio, {pct(p.fee, 2)} l’anno. <b>Errore campionario</b>: metà intervallo di Wilson al 95%.</p>
-        {r && <Scroll><table className="tbl"><thead><tr><th>Percentile</th>{PCTS.map((q) => <th key={q} className="num">P{q}</th>)}</tr></thead><tbody><tr><td>Valore</td>{r.finals.map((x, i) => <td key={i} className="num">{eurM(x)}</td>)}</tr><tr><td>Rendimento</td>{r.finals.map((x, i) => <td key={i} className="num">{rel(x)}</td>)}</tr></tbody></table></Scroll>}
-        <Scroll><table className="tbl"><thead><tr><th>Pubblicato nel report</th><th className="num">Anni</th><th className="num">P5</th><th className="num">Mediana</th><th className="num">P95</th><th className="num">CVaR 95%</th></tr></thead><tbody>{PUBLISHED_MC.map((x) => <tr key={x.model + x.years}><td>{x.model}</td><td className="num">{x.years}</td><td className="num">{pct(x.p5, 1, true)}</td><td className="num">{pct(x.median, 1, true)}</td><td className="num">{pct(x.p95, 1, true)}</td><td className="num">{pct(x.cvar, 1, true)}</td></tr>)}</tbody></table></Scroll>
-        <button type="button" className="btn" disabled={!fresh} onClick={save}>Percentili in CSV</button>
       </>}>
       {problem && <Notice tone="warn">{problem}{r && ' Le cifre qui sotto sono dell’ultimo calcolo riuscito.'}</Notice>}
       {error && <Notice tone="error">{error}</Notice>}
-      {r && <div className={`view ${fresh ? '' : 'stale'}`}>
-        <Keep on={[r, target, show]}><div className="split wide">
-          <Card title="Valore nel tempo" kind="simulated"><Fan r={r} height={410} bandsOnly target={want} /></Card>
-          <Card title="Valore finale" kind="simulated"><Histogram r={r} height={330} marks={[{ at: r.finals[3], name: 'Mediana', color: '#10243a' }, { at: want, name: 'Obiettivo', color: INK.gold }]} />{!show && <p className="hint">Fuori dal grafico lo 0,2% peggiore e l’1% migliore. Percorso peggiore: {eurM(r.worst)}. Drawdown mediano lungo il percorso: {frac(-r.ddMedian)}; uno su venti oltre {frac(-r.dd95, 0)}.</p>}</Card>
-        </div></Keep>
-        {!show && <Card title="Lo stesso portafoglio con tre modelli" kind="simulated" right={!sideFresh && (side.busy ? <span className="text-muted"><Working progress={side.progress} /></span> : <button type="button" className="btn" disabled={!fresh} onClick={compare}>Calcola gli altri modelli</button>)}>
-          <Scroll><Table caption="Confronto dei tre modelli a parità di orizzonte, percorsi e seme" head={['', ...METHODS.map((x) => x.label)]} rows={MODEL_ROWS.map((row) => ({ key: row.label, cells: [row.label, ...METHODS.map((x) => { const q = model(x.id); return q ? row.of(q, target) : x.id === 'bootstrap' && !p.panel ? 'servono i prezzi' : '…'; })] }))} /></Scroll>
-          {side.error && <p className="hint text-loss">{side.error}</p>}
-        </Card>}
-      </div>}
+      {r ? <div className={`view ${fresh ? '' : 'stale'}`}><Keep on={[r, target, show]}><Fan r={r} height={400} bandsOnly ends target={want} /></Keep></div> : <div className="empty" />}
     </Frame>
   );
 }

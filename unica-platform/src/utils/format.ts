@@ -19,7 +19,12 @@ export const num = (x: number | null | undefined, d = 2) => (x === null || x ===
 /** A difference between two decimals, in percentage points. */
 export const points = (x: number, d = 1) => `${num(x * 100, d)} p.p.`;
 export const eur = (x: number) => it(Math.round(x) || 0) + '\u00a0€';
-export const eurM = (x: number, d = 2) => (Math.abs(x) >= 1e9 ? num(x / 1e9, d) + '\u00a0mld\u00a0€' : num(x / 1e6, d) + '\u00a0mln\u00a0€');
+/** Large amounts in millions or billions; under a million in full, because “0,0 mln” says nothing. */
+export const eurM = (x: number, d = 2) => (Math.abs(x) >= 1e9 ? num(x / 1e9, d) + '\u00a0mld\u00a0€' : Math.abs(x) >= 1e6 ? num(x / 1e6, d) + '\u00a0mln\u00a0€' : eur(x));
+/** The capital: one decimal is enough for ten millions, not for one. */
+export const eurC = (x: number) => eurM(x, x >= 1e7 ? 1 : 2);
+/** Two amounts in one breath: the unit is said once when it is the same. */
+export const both = (a: string, b: string, join: string) => { const unit = (s: string) => s.replace(/^\S+/, ''); return (unit(a) === unit(b) ? a.replace(/\s.*/, '') : a) + join + b; };
 /** Ingestion messages carry ISO dates and decimal points; readers get Italian ones. */
 export const itText = (s: string) => s.replace(/(\d)\.(\d)/g, '$1,$2').replace(/\b\d{4}-\d\d-\d\d\b/g, (d) => day(d)).replace(/(^|\s)-(?=\d)/g, '$1−');
 export const day = (iso: string) => new Date(iso).toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: 'numeric' });

@@ -7,7 +7,7 @@ import type { PillarId } from '../data/types';
 import { buildModel } from '../engine/model';
 import { analyse, isReconciled, normalise, pillarWeight, scalePillar, totalWeight, type Analysis, type Weights } from '../engine/portfolio';
 import { runStress, SCENARIOS, type Shock } from '../engine/stress';
-import { csv, day, download, eurM, frac, num, pct, stamp } from '../utils/format';
+import { csv, day, download, eurC, eurM, frac, num, pct, stamp } from '../utils/format';
 import { deleteScenario, openScenario, resetPortfolio, saveScenario, setState, usePortfolio } from '../utils/store';
 
 const COLORS = ['#6d49b8', '#17a0bf', '#8f3f63', '#5b6b82'];
@@ -77,7 +77,7 @@ export function ScenarioLab() {
             {!p.scenarios.length ? <p className="text-muted">Non hai ancora salvato nulla. Cambia qualcosa, poi salvalo.</p>
               : <ul>{p.scenarios.map((s) => (
                 <li key={s.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-line py-2 last:border-0">
-                  <label className="flex min-w-0 items-baseline gap-2"><input type="checkbox" checked={sel.includes(s.id)} disabled={!sel.includes(s.id) && sel.length >= 4} onChange={(e) => setPicked(e.target.checked ? [...sel, s.id] : sel.filter((x) => x !== s.id))} /><span className="min-w-0 break-words">{s.name}<span className="block text-[0.82rem] text-muted">{day(s.savedAt)}, {eurM(s.capital, 1)}</span></span></label>
+                  <label className="flex min-w-0 items-baseline gap-2"><input type="checkbox" checked={sel.includes(s.id)} disabled={!sel.includes(s.id) && sel.length >= 4} onChange={(e) => setPicked(e.target.checked ? [...sel, s.id] : sel.filter((x) => x !== s.id))} /><span className="min-w-0 break-words">{s.name}<span className="block text-[0.82rem] text-muted">{day(s.savedAt)}, {eurC(s.capital)}</span></span></label>
                   {ask === s.id ? <span className="flex gap-2"><button type="button" className="btn text-loss" onClick={() => { deleteScenario(s.id); setAsk(null); }}>Elimina davvero</button><button type="button" className="btn" onClick={() => setAsk(null)}>Mantieni</button></span>
                     : <span className="flex gap-2"><button type="button" className="btn" onClick={() => openScenario(s)}>Carica</button><button type="button" className="btn" onClick={() => setAsk(s.id)}>Elimina</button></span>}
                 </li>))}</ul>}
