@@ -4,6 +4,7 @@
  *   npm run check                       everything, three pages at a time
  *   npm run check -- --only monte       only the checks whose name contains "monte"
  *   npm run check -- --in other.html    another build
+ *   npm run check -- --firefox /path/to/firefox    the same checks in Firefox
  *
  * The expected figures come from tests/validation.json (independent recalculation), not from the page itself.
  */
@@ -13,7 +14,7 @@ import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { launch } from './browser.mjs';
 
-const { values: o } = parseArgs({ options: { in: { type: 'string' }, only: { type: 'string' } } });
+const { values: o } = parseArgs({ options: { in: { type: 'string' }, only: { type: 'string' }, firefox: { type: 'string' } } });
 const file = resolve(o.in ?? 'UNICA.html');
 if (!existsSync(file)) { console.error(`Manca ${file}: esegui prima npm run build:giuria.`); process.exit(1); }
 const url = pathToFileURL(file).href, ref = JSON.parse(readFileSync(new URL('../tests/validation.json', import.meta.url), 'utf8'));
@@ -32,7 +33,9 @@ function user(page) {
     note: (label) => seen(page.locator('.kpi').filter({ has: page.getByText(label, { exact: typeof label === 'string' }) })).locator('.kpi-sub').innerText(),
     /** A row of a visible table, as text cells. */
     row: async (first) => (await seen(page.locator('tr').filter({ has: page.locator('td:first-child, th:first-child').getByText(first, { exact: true }) })).locator('td, th').allInnerTexts()).map((x) => x.trim()),
-    async set(label, value) { const i = seen(page.getByLabel(`${label}, valore`, { exact: true })); await i.fill(String(value)); },
+    async set(label, value) { const i = seen(page.getByLabel(`${label}, valore`, { exact: true })); await u.write(i, value); },
+    /** Replaces what a box contains. In an ordinary Firefox, Playwright's `fill` leaves the old digits: there the keys are pressed. */
+    async write(box, value) { if (!o.firefox) return box.fill(String(value)); await box.click(); await box.press('ControlOrMeta+A'); await (value === '' ? box.press('Delete') : box.pressSequentially(String(value))); },
     /** Waits for a condition instead of guessing how long a calculation takes. */
     async until(f, ms = 20_000) { const end = Date.now() + ms; for (;;) { const x = await f().catch(() => false); if (x) return x; if (Date.now() > end) return false; await page.waitForTimeout(60); } },
     changed: (f, old, ms) => u.until(async () => { const x = await f(); return x !== old && x; }, ms),
@@ -120,9 +123,9 @@ check('una modifica arriva in ogni sezione, con le stesse cifre', async (u, ok) 
 check('struttura: fette, righe, pesi, ordine', async (u, ok) => {
   await u.page.locator('.share').filter({ hasText: 'Difensivi' }).click(); ok('un pilastro filtra i suoi strumenti', (await u.page.locator('tr[id^=riga-]').count()) === 7); await u.button('Mostra tutti').click(); ok('di nuovo tutti', (await u.page.locator('tr[id^=riga-]').count()) === 24);
   await seenSeg(u, 'Raggruppa per', 'Classi'); ok('per classe', /Obbligazioni/.test(await u.page.locator('.shares').innerText())); await u.button('Rischio').click(); const list = await u.page.locator('tr[id^=riga-] td:last-child').allInnerTexts(), n = list.map((x) => Number(x.replace(',', '.').replace('%', ''))); ok('ordinato per rischio', n.every((x, i) => !i || x <= n[i - 1]));
-  const enel = u.page.getByLabel('Peso di Enel, in percentuale'); await enel.fill('10'); await u.page.waitForTimeout(150); ok('un peso oltre il limite è segnalato', /oltre di 4,0/.test(await u.page.locator('.limits').innerText()) && /almeno un limite/.test(await u.text())); ok('gli altri compensano', !(await u.page.getByText('I pesi sommano a').count()));
-  await u.page.getByLabel('Gli altri pesi compensano').uncheck(); await enel.fill('30'); await u.page.waitForTimeout(150); ok('senza compensazione avvisa', await u.page.getByText(/I pesi sommano a 120/).isVisible()); ok('niente cifre su pesi sbagliati', !/%/.test(await u.kpi('Volatilità attesa'))); await u.button('Riporta a 100%').click(); ok('riporta a 100', !(await u.page.getByText('I pesi sommano a').count()));
-  await enel.fill('abc'.replace(/\D/g, '')); ok('casella vuota non rompe nulla', (await enel.getAttribute('aria-invalid')) === 'true' && /%/.test(await u.kpi('Volatilità attesa')));
+  const enel = u.page.getByLabel('Peso di Enel, in percentuale'); await u.write(enel, 10); await u.page.waitForTimeout(150); ok('un peso oltre il limite è segnalato', /oltre di 4,0/.test(await u.page.locator('.limits').innerText()) && /almeno un limite/.test(await u.text())); ok('gli altri compensano', !(await u.page.getByText('I pesi sommano a').count()));
+  await u.page.getByLabel('Gli altri pesi compensano').uncheck(); await u.write(enel, 30); await u.page.waitForTimeout(150); ok('senza compensazione avvisa', await u.page.getByText(/I pesi sommano a 120/).isVisible()); ok('niente cifre su pesi sbagliati', !/%/.test(await u.kpi('Volatilità attesa'))); await u.button('Riporta a 100%').click(); ok('riporta a 100', !(await u.page.getByText('I pesi sommano a').count()));
+  await u.write(enel, ''); ok('casella vuota non rompe nulla', (await enel.getAttribute('aria-invalid')) === 'true' && /%/.test(await u.kpi('Volatilità attesa')));
   await u.page.locator('.recharts-sector').nth(1).click(); ok('la fetta si seleziona', (await u.page.locator('.share[aria-pressed=true]').count()) === 1);
 });
 
@@ -156,7 +159,7 @@ check('black-litterman: view, sensibilità, applica, ripristina', async (u, ok) 
 
 check('monte carlo: seme, modelli, obiettivo, orizzonte', async (u, ok) => {
   await u.go('mc'); await u.simulated(); const all = async () => (await u.page.locator('.kpi').locator('visible=true').allInnerTexts()).join('|').replace(/\n/g, ' '), a = await all(), after = async (act) => { const x = await all(); await act(); await u.changed(all, x); await u.simulated(); return all(); };
-  const b = await after(() => u.page.getByLabel('Seme').fill('7')); ok('un altro seme dà altri numeri', a !== b); ok('lo stesso seme dà gli stessi', (await after(() => u.page.getByLabel('Seme').fill('42'))) === a);
+  const b = await after(() => u.write(u.page.getByLabel('Seme'), 7)); ok('un altro seme dà altri numeri', a !== b); ok('lo stesso seme dà gli stessi', (await after(() => u.write(u.page.getByLabel('Seme'), 42))) === a);
   const mean = Number((await u.kpi('Valore atteso')).replace(/[^\d,]/g, '').replace(',', '.')); ok('la media è vicina alla formula esatta', Math.abs(mean / 10 - ref.simulatedMean['3']) < 0.02, `${mean / 10} e ${ref.simulatedMean['3']}`);
   const t = await u.kpi(/^Obiettivo/); await u.set('Obiettivo', 50); ok('un obiettivo più alto è meno probabile', Number((await u.changed(() => u.kpi(/^Obiettivo/), t)).replace(',', '.').slice(0, -1)) < Number(t.replace(',', '.').slice(0, -1))); await u.set('Obiettivo', 0); await u.page.waitForTimeout(200); const g = [await u.kpi(/^Obiettivo/), await u.kpi('Probabilità di perdita')].map((x) => Number(x.replace(',', '.').slice(0, -1))); ok('non perdere = obiettivo zero', Math.abs(g[0] + g[1] - 100) < 0.11, g.join(' + '));
   ok('tabella dei tre modelli', !!(await u.until(async () => { const r = await u.row('Mediana'); return r.length === 4 && r.every((x) => x !== '…'); }))); const med = (await u.row('Mediana')).slice(1);
@@ -190,7 +193,7 @@ check('black swan: soglia, settimane tolte, mille anni, put', async (u, ok) => {
 
 check('scenari: salva, confronta, esporta, carica, elimina', async (u, ok) => {
   await u.set('Reddito e liquidità', 30); await u.go('matrice'); await u.set('Verso 1', 40); await u.go('struttura'); const vol = await u.kpi('Volatilità attesa');
-  await u.button('Scenari').click(); await u.page.getByLabel('Nome della configurazione').fill('Più prudente'); await u.button('Salva la configurazione attuale').click(); await u.page.waitForTimeout(200); ok('salvato e in uso', /Più prudente[\s\S]*in uso/.test(await u.page.locator('.compare thead').innerText()));
+  await u.button('Scenari').click(); await u.write(u.page.getByLabel('Nome della configurazione'), 'Più prudente'); await u.button('Salva la configurazione attuale').click(); await u.page.waitForTimeout(200); ok('salvato e in uso', /Più prudente[\s\S]*in uso/.test(await u.page.locator('.compare thead').innerText()));
   await seenSeg(u, 'Mostra', 'Differenze dall’originale'); ok('differenze con il segno', /^−/.test((await u.row('Volatilità attesa'))[2]), (await u.row('Volatilità attesa')).join()); await seenSeg(u, 'Mostra', 'Valori');
   const table = await download(u, () => u.button('Confronto in CSV').click()), line = table.split('\r\n').find((x) => /Volatilità attesa/.test(x)).split(';'); ok('CSV del confronto uguale allo schermo', pct(Number(line[2].replace(',', '.'))) === vol, `${line} ${vol}`); const w = await download(u, () => u.button('Pesi in CSV').click()), cells = w.replace('\uFEFF', '').trim().split('\r\n').slice(1).map((x) => x.split(';')); ok('CSV dei pesi: 24 righe, 100%', cells.length === 24 && Math.abs(cells.reduce((t, x) => t + Number(x[4].replace(',', '.')), 0) - 100) < 0.01);
   await u.page.keyboard.press('Escape'); await u.button('Ripristina').click(); await u.page.waitForTimeout(150); ok('ripristinato', (await u.kpi('Volatilità attesa')) === pct(ref.portfolio.vol)); await u.page.reload(); await u.button('Scenari').click(); await u.button('Carica').click(); await u.page.waitForTimeout(250); ok('carica dopo la riapertura', (await u.kpi('Volatilità attesa')) === vol); await u.go('matrice'); ok('con lo shock di correlazione salvato', (await u.page.getByLabel('Verso 1, valore').inputValue()) === '40');
@@ -215,8 +218,8 @@ check('rischio calibrato sul report', async (u, ok) => {
 
 check('valori estremi: nessuna cifra impossibile', async (u, ok) => {
   const all = async (what) => { for (const v of VIEWS) { await u.go(v); if (v === 'mc') await u.simulated(); await u.page.waitForTimeout(200); const f = await u.faults(); ok(`${what}: ${v}`, !f.length, f.join()); } await u.go('struttura'); };
-  await u.page.getByLabel('Peso di Oro (Invesco), in percentuale').fill('100'); await u.page.waitForTimeout(150); ok('tutto in uno strumento', /^1,0 posizioni/.test(await u.note('Nei primi cinque strumenti'))); await all('solo oro'); await u.button('Ripristina').click();
-  await u.page.getByLabel('Capitale (€)').fill('1000'); await all('mille euro'); ok('mille euro si leggono', !/0,00? mln/.test(await u.kpi('Capitale')), await u.kpi('Capitale')); await u.page.getByLabel('Capitale (€)').fill('100000000000'); await all('cento miliardi'); await u.button('Ripristina').click();
+  await u.write(u.page.getByLabel('Peso di Oro (Invesco), in percentuale'), 100); await u.page.waitForTimeout(150); ok('tutto in uno strumento', /^1,0 posizioni/.test(await u.note('Nei primi cinque strumenti'))); await all('solo oro'); await u.button('Ripristina').click();
+  await u.write(u.page.getByLabel('Capitale (€)'), 1000); await all('mille euro'); ok('mille euro si leggono', !/0,00? mln/.test(await u.kpi('Capitale')), await u.kpi('Capitale')); await u.write(u.page.getByLabel('Capitale (€)'), 100000000000); await all('cento miliardi'); await u.button('Ripristina').click();
   await u.go('matrice'); await u.set('Verso 1', 100); await u.go('stress'); await seenSeg(u, 'Tipo di stress', 'Scenari'); await u.button(/^Grave crisi/, false).click(); await u.set('Intensità', 2.5); await u.go('swan/protezione'); await u.set('Copertura', 300); await u.set('Strike', 100); await u.set('Volatilità implicita', 60); await u.go('mc'); await u.set('Orizzonte', 0.25); await u.set('Versamento mensile', -5000000); await u.go('struttura'); await all('shock massimi');
 });
 
@@ -237,11 +240,11 @@ check('tastiera e indirizzi', async (u, ok) => {
 
 check('dossier con un portafoglio modificato', async (u, ok) => {
   const open = async () => { await u.page.evaluate(() => { location.hash = '#dossier'; }); await u.page.waitForSelector('html.dossier-ready', { timeout: 60_000 }); return u.page.evaluate(() => ({ n: document.querySelectorAll('.sheet').length, tall: [...document.querySelectorAll('.sheet-body')].flatMap((b, i) => (b.scrollHeight > b.clientHeight + 1 ? [`${i + 1}: ${b.scrollHeight - b.clientHeight} px`] : [])), bad: /NaN|undefined|Infinity/.exec(document.querySelector('.sheets').innerText)?.[0], text: document.querySelector('.sheets').innerText })); };
-  await u.set('AI di qualità', 25); await u.button('Scenari').click(); for (const x of ['Più AI', 'Una configurazione con un nome lungo lungo']) { await u.page.getByLabel('Nome della configurazione').fill(x); await u.button('Salva la configurazione attuale').click(); } await u.page.keyboard.press('Escape'); const d = await open(); ok('una pagina in più per il confronto', d.n === 23, String(d.n)); ok('nessuna pagina trabocca', !d.tall.length, d.tall.join(', ')); ok('cifre valide', !d.bad, d.bad); ok('dice che è modificato', /modificato rispetto al report/.test(d.text) && /Configurazioni a confronto/.test(d.text)); await u.page.keyboard.press('Escape'); ok('Esc torna alle sezioni', await u.until(() => u.seen(u.page.locator('#t-struttura')).isVisible(), 3000));
+  await u.set('AI di qualità', 25); await u.button('Scenari').click(); for (const x of ['Più AI', 'Una configurazione con un nome lungo lungo']) { await u.write(u.page.getByLabel('Nome della configurazione'), x); await u.button('Salva la configurazione attuale').click(); } await u.page.keyboard.press('Escape'); const d = await open(); ok('una pagina in più per il confronto', d.n === 23, String(d.n)); ok('nessuna pagina trabocca', !d.tall.length, d.tall.join(', ')); ok('cifre valide', !d.bad, d.bad); ok('dice che è modificato', /modificato rispetto al report/.test(d.text) && /Configurazioni a confronto/.test(d.text)); await u.page.keyboard.press('Escape'); ok('Esc torna alle sezioni', await u.until(() => u.seen(u.page.locator('#t-struttura')).isVisible(), 3000));
 });
 
 // The longest first, so that no page is left working alone at the end.
-const LONG = /^(monte carlo|valori estremi|prezzi importati)/, list = checks.filter((c) => !o.only || c.name.includes(o.only)).sort((a, b) => LONG.test(b.name) - LONG.test(a.name)), browser = await launch(), failed = []; let done = 0; const began = Date.now();
+const LONG = /^(monte carlo|valori estremi|prezzi importati)/, list = checks.filter((c) => !o.only || c.name.includes(o.only)).sort((a, b) => LONG.test(b.name) - LONG.test(a.name)), browser = await launch('', o.firefox), failed = []; let done = 0; const began = Date.now();
 await Promise.all([0, 1, 2].map(async () => {
   for (let c; (c = list.shift());) {
     const lines = [], from = Date.now(), context = await browser.newContext({ viewport: c.options.viewport ?? DESK, reducedMotion: 'reduce', locale: 'it-IT', acceptDownloads: true, hasTouch: (c.options.viewport?.width ?? 1440) < 900 }), page = await context.newPage(), noise = [];

@@ -92,7 +92,9 @@
   .dossier .wrap { max-width: none; margin: 0; padding: 0; }
   .dossier .sheets-fit { height: auto !important; overflow: visible; }
   .dossier .sheets { transform: none !important; margin: 0; }
-  .sheet { margin: 0; break-after: page; }
+  /* A4 is 793.7 px high. A sheet even a fraction taller makes Firefox add a blank page after each one. */
+  .sheet { height: 793px; margin: 0; break-after: page; }
+  .sheet.is-cover { box-shadow: 0 2px 0 #00203f; }
   .sheet:last-child { break-after: auto; }
   /* The browser menu cannot be intercepted: say where the printable version is, rather than print empty charts. */
   html:not(.dossier-ready) body > * { display: none; }

@@ -103,7 +103,7 @@ export function Lines({ data, series: all, fmt, xFmt, height = 280, label, numer
   const move = useMove(), { z, ax } = useAx();
   const own = useSeries(all), series = hidden ? all.filter((s) => !hidden.includes(s.key)) : own.shown;
   const [drag, setDrag] = useState<[string | number, string | number] | null>(null);
-  const ticks = useMemo(() => roundTicks([...refs.flatMap((q) => (q.y === undefined ? [] : [q.y])), ...series.flatMap((s) => data.map((d) => d[s.key] as number | null))]), [data, series.map((s) => s.key).join(), refs.map((q) => q.y).join()]);
+  const ticks = useMemo(() => roundTicks([...refs.flatMap((q) => (q.y === undefined ? [] : [q.y])), ...series.flatMap((s) => data.map((d) => d[s.key] as number | null))], Math.floor((height - 40) / 16)), [data, height, series.map((s) => s.key).join(), refs.map((q) => q.y).join()]);
   const xs = numericX ? data.map((d) => Number(d.x)) : [], x0 = Math.min(...xs), x1 = Math.max(...xs);
   // A vertical line carries its name on the side with more room.
   const early = (x: number | string) => (numericX ? (Number(x) - x0) / (x1 - x0) : data.findIndex((d) => d.x === x) / data.length) < 0.5;

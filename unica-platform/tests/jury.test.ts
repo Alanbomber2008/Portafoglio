@@ -36,6 +36,8 @@ it('gli assi hanno tacche tonde che coprono i dati', () => {
   expect(roundTicks([95, 475])).toEqual([0, 100, 200, 300, 400, 500]);
   expect(roundTicks([-18.8, 0])).toEqual([-20, -15, -10, -5, 0]);
   expect(roundTicks([0.32, 0.73])).toEqual([0.2, 0.4, 0.6, 0.8]);
+  // Low charts hold fewer labels.
+  expect(roundTicks([92, 101])).toEqual([90, 95, 100, 105]); expect(roundTicks([0.34, 0.72], 3)).toEqual([0.2, 0.4, 0.6, 0.8]); expect(roundTicks([0.34, 0.72], 2)).toEqual([0, 0.5, 1]);
   for (const v of [[], [null], [5, 5], [0], [1e-9, 2e-9], [-6.7, -0.8]]) { const t = roundTicks(v); expect(t.length).toBeGreaterThan(1); expect(t.length).toBeLessThan(8); for (const x of v) if (x !== null && v.length) { expect(t[0]).toBeLessThanOrEqual(x); expect(t[t.length - 1]).toBeGreaterThanOrEqual(x); } }
 });
 it('la media settimanale composta per un anno dà il rendimento annuo', () => {
