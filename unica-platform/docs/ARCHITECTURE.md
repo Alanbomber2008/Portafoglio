@@ -67,10 +67,12 @@ Expected returns never come from past prices: they are the ones implied by the r
 
 **Long calculations.** `simulations/perform.ts` cuts a task into pieces and `utils/useTask.ts` hands them to at most four workers. Each path has its own random stream, so the result does not depend on the number of pieces or workers. Where a browser forbids workers, the same pieces run one after the other in the page.
 
-**Presentation.** Each section is a grid as tall as the window, and the root font size scales with it. Charts take the space that is left; what does not fit on a slide is left out, never cut.
+**One frame for seven sections.** `src/jury/kit.tsx` holds `Frame`: title and thesis, `figures` (three at most) or the `chain` of Black-Litterman, the lead view with its `controls`, then `panels`. A panel has a title, an answer in one line and a `body` that is a function, called only while the row is open: nothing hidden is calculated or drawn. “Fonti e metodo” is always the last row; whatever changes the reading of the figures right now (`alerts` in `shared.ts`) stands above the rows and is never folded.
+
+**Presentation.** The same frame shows one view at a time: the lead view or one of its panels, unless the panel is marked `quiet` because it is too detailed for a screen. A section is a column as tall as the window and the root font size scales with it, so charts take the space that is left.
 
 **Print.** The dossier is a separate set of fixed sheets, not the screen on paper. `scripts/pdf.mjs` stops when something is cut, overlapping, empty or outside its sheet.
 
-**Checks.** `npm test` compares the engine with the Python recalculation. `npm run check` uses the built page like a person would and compares what it shows with the same figures.
+**Checks.** `npm test` compares the engine with the Python recalculation. `npm run check` uses the built page like a person would and compares what it shows with the same figures. It also guards the simplicity of the page: no more than three figures, one view, everything else closed, each section within one screen.
 
 To try the page with test prices, set `MARKET_FILE` and `OUT_FILE`; such a build cannot write `UNICA.html`.

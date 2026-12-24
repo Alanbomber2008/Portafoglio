@@ -14,7 +14,7 @@ npm test               # engine tests
 npm run build          # type check and production build, into dist/
 npm run preview        # serve the production build locally
 npm run build:giuria   # rebuild UNICA.html, the single-file version
-npm run check          # use UNICA.html in a real browser and check it (needs Playwright)
+npm run check          # use UNICA.html in a real browser and check it (needs Playwright; -- --firefox <path> for Firefox)
 npm run pdf            # UNICA.html to UNICA-dossier.pdf, checked (needs Playwright)
 npm run validate       # recalculate the reference figures in Python (needs NumPy, SciPy, scikit-learn)
 npm run data           # refresh the real prices (needs network)
@@ -24,10 +24,11 @@ npm run data           # refresh the real prices (needs network)
 
 `UNICA.html` is the version to present and hand in: one file, seven sections, no server or network needed. Its source is `src/jury/`; engine and charts are shared with the full site. Do not edit `UNICA.html` by hand.
 
+- **One question, one screen.** Each section shows up to three figures (five steps for Black-Litterman) and one main view with its controls. Further questions are rows: each gives its answer in one line and opens to the table, chart or formula behind it.
 - **One state.** A change to weights, views, assumptions, prices or shocks reaches every section and the PDF. “Ripristina” takes everything back and can be undone.
 - **Scenari** (`S`) saves whole setups and compares them with the original: return, volatility, Sharpe, VaR, CVaR, stress losses, risk by pillar, limits.
 - **Dati** (`M`) shows sources, dates, gaps and the quality log, sets the covariance and the costs, and imports your own prices.
-- **Presenta** (`P`) fits each section to one screen. `←` `→` or `K` `J` change section.
+- **Presenta** (`P`) shows one view at a time, as large as the screen. `←` `→` or `K` `J` change section, `↑` `↓` change view.
 
 **PDF:** press “PDF” in the page or `Ctrl+P`, or run `npm run pdf`. The dossier has 22 fixed A4 sheets, plus one that compares setups when the portfolio is changed or scenarios are saved. It prints the settings chosen in the sections. Names for the cover: `npm run pdf -- --autori "…" --corso "…"`.
 

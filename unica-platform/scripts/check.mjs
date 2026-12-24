@@ -37,6 +37,8 @@ function user(page) {
     answer: (question) => ask(question).locator('.ask-answer').innerText(),
     async open(question) { const d = ask(question); await d.waitFor(); if (!(await d.evaluate((e) => e.open))) await d.locator('summary').click(); await d.locator('.ask-body').waitFor(); return d.locator('.ask-body'); },
     /** Opens everything folded in the section, one click at a time, and says how much there was. */
+    /** Commands under 24 px, the least that a pointer or a finger can hit without trouble. The cells of the matrix are read by row and by arrow keys too. */
+    small: () => page.evaluate(() => [...document.querySelectorAll('.bar :is(a, button, select), main :is(button, select, summary, input:not([type=range], [type=file]))')].filter((e) => e.getClientRects().length && !e.closest('.cells')).filter((e) => { const b = ((e.type === 'checkbox' && e.closest('label')) || e).getBoundingClientRect(); return Math.min(b.width, b.height) < 23.5; }).map((e) => (e.getAttribute('aria-label') || e.innerText || e.type).slice(0, 40))),
     async unfold() { let n = 0; for (const shut = page.locator('main details:not([open]) > summary').locator('visible=true'); n < 20 && (await shut.count()); n++) await shut.first().click(); await page.waitForTimeout(150); return n; },
     /** A row of a visible table, as text cells. */
     row: async (first) => (await seen(page.locator('tr').filter({ has: page.locator('td:first-child, th:first-child').getByText(first, { exact: true }) })).locator('td, th').allInnerTexts()).map((x) => x.trim()),
@@ -82,11 +84,11 @@ for (const [name, width, height] of [['computer', 1440, 900], ['schermo piccolo'
     for (const v of VIEWS) {
       await u.go(v); if (v === 'mc') await u.simulated(); await u.page.waitForTimeout(350); const f = await u.faults(); ok(v, !f.length, f.join('; '));
       await u.unfold(); const n = await u.page.locator('.ask-body').locator('visible=true').count(), g = await u.faults(); ok(`${v}: con tutto aperto`, n > 0 && !g.length, `${n} aperti; ${g.join('; ')}`);
+      const small = await u.small(); ok(`${v}: comandi abbastanza grandi`, !small.length, small.join(', '));
     }
     await u.go('struttura'); for (const x of ['Classi', 'Strumenti']) { await seenSeg(u, 'Dettaglio', x); await u.page.waitForTimeout(200); const f = await u.faults(); ok(`struttura per ${x.toLowerCase()}`, !f.length, f.join('; ')); }
     await u.go('stress'); for (const x of ['Scenari', 'Su misura']) { await seenSeg(u, 'Tipo di stress', x); await u.page.waitForTimeout(200); const f = await u.faults(); ok(`stress ${x}`, !f.length, f.join('; ')); }
-    const boxes = await u.page.evaluate(() => { document.querySelector('main').scrollIntoView(); return [...document.querySelectorAll('.bar a, .bar button')].filter((e) => e.getClientRects().length && e.getBoundingClientRect().height < 24).map((e) => e.innerText); });
-    ok('comandi abbastanza grandi', !boxes.length, boxes.join(', '));
+    await u.go('matrice'); await seenSeg(u, 'Dettaglio', 'Pilastri'); await u.page.waitForTimeout(200); const f = await u.faults(), hidden = await u.seen(u.page.locator('.cells')).evaluate((e) => e.scrollWidth - e.parentElement.clientWidth); ok('matrice per pilastri intera', !f.length && hidden <= 1, `${f.join('; ')} ${hidden} px nascosti`);
   }, { viewport: { width, height } });
 const seenSeg = (u, group, option) => u.seen(u.page.getByRole('group', { name: group, exact: true })).getByRole('button', { name: option, exact: true }).click();
 
@@ -274,7 +276,7 @@ check('presentazione: una vista alla volta', async (u, ok) => {
   const on = async () => (await u.page.getByRole('group', { name: 'Che cosa mostrare' }).locator('visible=true').locator('[aria-pressed=true]').innerText()).trim(), key = (k) => u.page.keyboard.press(k), choice = (g) => u.page.getByRole('group', { name: g, exact: true }).locator('visible=true').count(), table = () => u.seen(u.page.locator('.lead table')).innerText();
   await u.go('rischio?presenta'); ok('parte dalla vista principale', (await on()) === 'Andamento storico', await on()); await key('ArrowDown'); ok('↓ mostra la seconda', (await on()) === 'Perdite possibili'); await key('ArrowUp'); await key('ArrowUp'); ok('↑ si ferma alla prima', (await on()) === 'Andamento storico'); for (let i = 0; i < 6; i++) await key('ArrowDown'); ok('↓ si ferma all’ultima', (await on()) === 'Cadute peggiori');
   const falls = await table(); await seenSeg(u, 'Periodo', '1 anno'); ok('il periodo agisce anche sulle altre viste', !!(await u.changed(table, falls)));
-  await key('ArrowRight'); await key('ArrowLeft'); ok('andando e tornando la vista resta', (await on()) === 'Cadute peggiori'); await key('Escape'); await u.seen(u.page.locator('.asks')).waitFor(); await key('p'); ok('uscendo si riparte dalla principale', await u.until(async () => (await on()) === 'Andamento storico', 3000), await on());
+  await key('ArrowRight'); await key('ArrowLeft'); ok('andando e tornando la vista resta', await u.until(async () => (await on()) === 'Cadute peggiori', 3000), await on()); await key('Escape'); await u.seen(u.page.locator('.asks')).waitFor(); await key('p'); ok('uscendo si riparte dalla principale', await u.until(async () => (await on()) === 'Andamento storico', 3000), await on());
   for (const [v, group] of [['struttura', 'Dettaglio'], ['matrice', 'Dettaglio'], ['bl', 'Dettaglio']]) { await u.go(`${v}?presenta`); await tabs(u).first().waitFor(); const had = await choice(group); await tabs(u).nth(1).click(); ok(`${v}: niente selettore dove non ha effetto`, had === 1 && (await choice(group)) === 0); }
   await u.go('swan?presenta'); await seenSeg(u, 'Vista', 'Protezione'); ok('le viste del Black Swan restano a portata', await u.until(async () => (await on()) === 'Rendimento annuo con e senza put', 3000), await on());
 });
@@ -291,17 +293,17 @@ check('dossier con un portafoglio modificato', async (u, ok) => {
   await u.set('AI di qualità', 25); await u.button('Scenari').click(); for (const x of ['Più AI', 'Una configurazione con un nome lungo lungo']) { await u.write(u.page.getByLabel('Nome della configurazione'), x); await u.button('Salva la configurazione attuale').click(); } await u.page.keyboard.press('Escape'); const d = await open(); ok('una pagina in più per il confronto', d.n === 23, String(d.n)); ok('nessuna pagina trabocca', !d.tall.length, d.tall.join(', ')); ok('cifre valide', !d.bad, d.bad); ok('dice che è modificato', /modificato rispetto al report/.test(d.text) && /Configurazioni a confronto/.test(d.text)); await u.page.keyboard.press('Escape'); ok('Esc torna alle sezioni', await u.until(() => u.seen(u.page.locator('#t-struttura')).isVisible(), 3000));
 });
 
-// The longest first, so that no page is left working alone at the end.
-const LONG = /^(monte carlo|valori estremi|prezzi importati)/, list = checks.filter((c) => !o.only || c.name.includes(o.only)).sort((a, b) => LONG.test(b.name) - LONG.test(a.name)), browser = await launch('', o.firefox), failed = []; let done = 0; const began = Date.now();
-await Promise.all([0, 1, 2, 3].map(async () => {
+// The longest first, so that no page is left working alone at the end. Firefox gives the keyboard to one window at a time: there each lane has its own.
+const LONG = /^(monte carlo|valori estremi|prezzi importati)/, list = checks.filter((c) => !o.only || c.name.includes(o.only)).sort((a, b) => LONG.test(b.name) - LONG.test(a.name)), browsers = await Promise.all(Array.from({ length: o.firefox && !o.only ? 4 : 1 }, () => launch('', o.firefox))), failed = []; let done = 0; const began = Date.now();
+await Promise.all((o.firefox && o.only ? [0] : [0, 1, 2, 3]).map(async (lane) => {
   for (let c; (c = list.shift());) {
-    const lines = [], from = Date.now(), context = await browser.newContext({ viewport: c.options.viewport ?? DESK, reducedMotion: 'reduce', locale: 'it-IT', acceptDownloads: true, hasTouch: (c.options.viewport?.width ?? 1440) < 900 }), page = await context.newPage(), noise = [];
+    const lines = [], from = Date.now(), context = await browsers[lane % browsers.length].newContext({ viewport: c.options.viewport ?? DESK, reducedMotion: 'reduce', locale: 'it-IT', acceptDownloads: true, hasTouch: (c.options.viewport?.width ?? 1440) < 900 }), page = await context.newPage(), noise = [];
     page.setDefaultTimeout(10_000); page.on('pageerror', (e) => noise.push(e.message)); page.on('console', (m) => ['error', 'warning'].includes(m.type()) && noise.push(m.text())); if (c.options.init) await page.addInitScript(c.options.init);
     const ok = (what, passed, detail = '') => { done++; if (!passed) lines.push(`  NO ${what}${detail ? `: ${String(detail).slice(0, 300)}` : ''}`); };
     try { await page.goto(url); await page.locator('#t-struttura').waitFor(); await c.run(user(page), ok); } catch (e) { ok('completato', false, e.message.split('\n').slice(0, 4).join(' ')); }
     ok('console pulita', !noise.length, [...new Set(noise)].join(' | ')); console.log(`${lines.length ? 'NO' : 'ok'} ${c.name} (${((Date.now() - from) / 1000).toFixed(1)} s)${lines.length ? `\n${lines.join('\n')}` : ''}`); failed.push(...lines); await context.close();
   }
 }));
-await browser.close();
+await Promise.all(browsers.map((b) => b.close()));
 console.log(failed.length ? `${failed.length} controlli falliti su ${done}` : `${done} controlli superati in ${Math.round((Date.now() - began) / 1000)} s`);
 process.exit(failed.length ? 1 : 0);

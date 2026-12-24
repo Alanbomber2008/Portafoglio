@@ -130,7 +130,8 @@ input[type='range']::-moz-range-thumb { width: 14px; height: 14px; }
 /* Black-Litterman: one line per view, opened to edit it. */
 .views > div { border-top: 1px solid var(--color-line); }
 .view-row { display: flex; align-items: center; gap: 0.5rem; }
-.view-row input { width: 1.05rem; height: 1.05rem; flex: none; }
+.view-row label { display: grid; place-items: center; min-width: 1.5rem; min-height: 1.5rem; margin-inline: -0.22rem; flex: none; }
+.view-row input { width: 1.05rem; height: 1.05rem; }
 .view-row .row { flex: 1; min-width: 0; display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; padding: 0.32rem 0; text-align: left; font-size: 0.86rem; line-height: 1.25; }
 .view-row .row:hover span { text-decoration: underline; }
 .view-row b { font-weight: 600; white-space: nowrap; }
@@ -145,16 +146,18 @@ input[type='range']::-moz-range-thumb { width: 14px; height: 14px; }
 .tbl { font-size: 0.86rem; }
 .tbl th { font-size: 0.82rem; padding: 0.25rem 0.5rem; }
 .tbl td { padding: 0.25rem 0.5rem; }
+.tbl th button { min-height: 1.5rem; }
 .tbl th:first-child, .tbl td:first-child { padding-left: 0; }
 .tbl th:last-child, .tbl td:last-child { padding-right: 0; }
 .tbl.stick thead th { position: sticky; top: 0; background: var(--color-paper); z-index: 5; }
-.tbl .row { display: inline-flex; align-items: baseline; text-align: left; line-height: 1.3; padding: 0.1rem 0; }
+.tbl .row { display: inline-flex; align-items: center; text-align: left; line-height: 1.3; min-height: 1.5rem; }
 .tbl .row:hover { text-decoration: underline; }
 .tbl .is-open td { background: var(--color-ivory); border-bottom-color: transparent; }
 .tbl .is-open + .is-open td { padding: 0.2rem 0 0.8rem; border-bottom-color: var(--color-line); }
 .tbl .is-total td { font-weight: 600; }
 .tbl .is-now td { background: var(--color-goldwash); }
 .link { color: var(--color-navy); text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); text-underline-offset: 3px; }
+button.link { min-height: 1.5rem; }
 .link:hover { text-decoration-color: currentColor; }
 .cell { display: inline-block; width: 68px; }
 .facts-row { display: flex; flex-wrap: wrap; gap: 0.3rem 1.8rem; font-size: 0.88rem; }
@@ -249,7 +252,7 @@ tfoot .shift > span { background: none; }
 .dates { display: inline-flex; align-items: center; gap: 0.35rem; }
 .dates .field { width: 8.7rem; }
 .tall { max-height: 460px; overflow: auto; }
-.heat .grid button { min-height: 1.02rem; }
+.heat .grid:not(.digits) button { min-height: 1.02rem; }
 .heat .grid .sticky { line-height: 1.25; }
 .heat .col-name { max-height: 108px; }
 .axis { font: 550 0.84rem/1.3 var(--font-sans); color: var(--color-muted); }
@@ -263,7 +266,7 @@ tfoot .shift > span { background: none; }
 .basis .kind { justify-self: start; margin: 0; }
 .basis b { font-weight: 600; font-size: 0.82rem; color: var(--color-golddeep); padding-left: 0.5rem; }
 .kind { font-size: 0.78rem; padding: 0 0.5rem; }
-summary { cursor: pointer; font-weight: 550; font-size: 0.88rem; }
+summary { cursor: pointer; font-weight: 550; font-size: 0.88rem; padding-block: 0.15rem; }
 .ask-body p { font-size: 0.88rem; }
 .ask-body .hint { font-size: 0.82rem; margin: 0; }
 .ask-body .formula, .formula { font-family: var(--font-serif); font-size: 1rem; }
@@ -328,7 +331,9 @@ kbd, code { font: 550 0.82rem/1 var(--font-sans); background: var(--color-ivory)
 @media (max-width: 1290px) {
   .mods, .count { display: none; }
   .jump { flex: 1; }
-  .pick-slide { display: block; min-width: 0; flex: 0 1 230px; background: rgb(255 255 255 / 0.14); color: #fff; border-radius: 7px; padding: 0.35rem 0.5rem; font-weight: 550; font-size: 1rem; }
+  .pick-slide { display: block; min-width: 0; flex: 0 1 230px; color: #fff; border-radius: 7px; padding: 0.35rem 1.7rem 0.35rem 0.6rem; font-weight: 550; font-size: 1rem;
+    /* Drawn here, arrow included: some browsers paint their own pale menu under the white text. */
+    appearance: none; background: linear-gradient(45deg, transparent 50%, currentColor 50%) right 0.95rem center / 0.36rem 0.36rem no-repeat, linear-gradient(135deg, currentColor 50%, transparent 50%) right 0.6rem center / 0.36rem 0.36rem no-repeat, rgb(255 255 255 / 0.14); }
 }
 /* On a small screen the view comes first, then its controls. */
 @media (max-width: 999px) {
@@ -408,9 +413,10 @@ kbd, code { font: 550 0.82rem/1 var(--font-sans); background: var(--color-ivory)
   .btn, .seg button, .chip { display: inline-flex; align-items: center; }
   .jump .step { min-width: 2.75rem; }
   .field { min-height: 2.4rem; font-size: 1rem; }
-  .tbl .row, .tbl th button, [aria-label='Mostra o nascondi'] button { min-height: 2.2rem; }
+  .tbl .row, .tbl th button, button.link, [aria-label='Mostra o nascondi'] button { min-height: 2.2rem; }
   .check { min-height: 2.4rem; }
   .view-row .row { min-height: 2.5rem; }
+  .view-row label { min-width: 2.2rem; min-height: 2.5rem; margin-inline: -0.45rem; }
   .view-row input { width: 1.3rem; height: 1.3rem; }
   .cell { width: 62px; }
 }
@@ -473,7 +479,7 @@ kbd, code { font: 550 0.82rem/1 var(--font-sans); background: var(--color-ivory)
   .presenting .cells { flex: 1 1 auto; grid-template-rows: repeat(var(--rows), minmax(0.72rem, 1fr)) auto; }
   .presenting .heat .cells button { min-height: 0; }
   .presenting .heat .cells .sticky { line-height: 1; align-self: center; }
-  .presenting .col-name { max-height: 4rem; }
+  .presenting .col-name { max-height: 6.4rem; }
   .presenting .flow-box { flex: 1 1 0; min-height: 20rem; position: relative; }
   .presenting .flow-box svg { position: absolute; inset: 0; }
   .presenting .years canvas { flex: 1 1 0; height: auto; min-height: 12rem; }
