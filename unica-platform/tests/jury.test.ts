@@ -48,7 +48,7 @@ it('con i parametri iniziali Black-Litterman ritrova i pesi del report', () => {
   const base = buildModel({ volOverrides: {}, muOverrides: {}, imported: null }).model!, s = blSetup(base, BL_DEFAULT);
   expect(blUntouched(BL_DEFAULT)).toBe(true);
   expect(blUntouched({ ...BL_DEFAULT, tau: 0.1 })).toBe(false);
-  const r = optimise(blProblem(base, s.mu, true), { type: 'riskAversion', value: s.lambda }, 1);
+  const r = optimise(blProblem(s.cov, s.mu, true), { type: 'riskAversion', value: s.lambda }, 1);
   if (!r.ok) throw new Error(r.reason);
   r.best.w.forEach((x, i) => expect(x).toBeCloseTo(ORIGINAL_VEC[i], 4));
   expect(Object.values(roundWeights(r.best.w)).reduce((a, b) => a + b, 0)).toBeCloseTo(100, 9);

@@ -68,7 +68,7 @@ export function analyse(weights: Weights, m: RiskModel): Analysis | null {
   };
 }
 
-export interface Check { id: string; label: string; ok: boolean; detail: string }
+export interface Check { id: string; label: string; ok: boolean; detail: string; /** Percent. `lo` is null for a plain ceiling. */ value: number | null; lo: number | null; hi: number; /** Distance from the nearest limit, percentage points; negative when it is broken. */ room: number | null }
 const f = pct;
 
 /** The mandate limits, applied to any set of weights. */
@@ -76,14 +76,16 @@ export function checkLimits(w: Weights, vol: number | null): Check[] {
   const band = (c: AssetClass, label: string): Check => {
     const x = classWeight(w, c);
     const [lo, hi] = LIMITS[c];
-    return { id: c, label: `${label} ${lo}–${hi}%`, ok: x >= lo - TOLERANCE && x <= hi + TOLERANCE, detail: f(x) };
+    return { id: c, label: `${label} ${lo}–${hi}%`, ok: x >= lo - TOLERANCE && x <= hi + TOLERANCE, detail: f(x), value: x, lo, hi, room: Math.min(x - lo, hi - x) };
   };
   const stock = HOLDINGS.filter((h) => h.assetClass === 'Equity').reduce((a, h) => ((w[h.id] ?? 0) > (w[a.id] ?? 0) ? h : a));
   const theme = Math.max(pillarWeight(w, 'ai'), pillarWeight(w, 'pqs'));
+  const upTo = (id: string, label: string, x: number | null, hi: number, detail: string): Check => ({ id, label: `${label} fino al ${hi}%`, ok: x !== null && x <= hi + TOLERANCE, detail, value: x, lo: null, hi, room: x === null ? null : hi - x });
+  const top = w[stock.id] ?? 0;
   return [
-    { id: 'vol', label: `Volatilità fino al ${LIMITS.vol}%`, ok: vol !== null && vol * 100 <= LIMITS.vol + TOLERANCE, detail: vol === null ? 'Non calcolabile' : f(vol * 100) },
-    { id: 'stock', label: `Singola azione fino al ${LIMITS.stock}%`, ok: (w[stock.id] ?? 0) <= LIMITS.stock + TOLERANCE, detail: `${stock.name} ${f(w[stock.id] ?? 0)}` },
-    { id: 'theme', label: `Singolo tema fino al ${LIMITS.theme}%`, ok: theme <= LIMITS.theme + TOLERANCE, detail: `Massimo ${f(theme)}` },
+    upTo('vol', 'Volatilità', vol === null ? null : vol * 100, LIMITS.vol, vol === null ? 'Non calcolabile' : f(vol * 100)),
+    upTo('stock', 'Singola azione', top, LIMITS.stock, `${stock.name} ${f(top)}`),
+    upTo('theme', 'Singolo tema', theme, LIMITS.theme, `Massimo ${f(theme)}`),
     band('Equity', 'Azioni'), band('Bond', 'Obbligazioni'), band('Commodity', 'Materie prime'),
   ];
 }

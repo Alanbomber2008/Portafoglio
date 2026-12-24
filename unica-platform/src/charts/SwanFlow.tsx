@@ -7,9 +7,9 @@ import { tailProbability } from '../engine/risk';
 import { runStress, SCENARIOS } from '../engine/stress';
 import { every, ON_DARK } from '../pages/shared';
 import { eur, frac, pct } from '../utils/format';
-import { setState, type Portfolio } from '../utils/store';
+import { setShock, type Portfolio } from '../utils/store';
 
-const setSwan = (id: string, k = 1) => { const s = SCENARIOS.find((x) => x.id === id)!; setState({ shock: k === 1 ? s.shock : scaleShock(s.shock, k), shockName: swanName(s.name, k) }); };
+const setSwan = (id: string, k = 1) => { const s = SCENARIOS.find((x) => x.id === id)!; setShock(k === 1 ? s.shock : scaleShock(s.shock, k), swanName(s.name, k)); };
 export const pickSwan = setSwan;
 
 /** One event, followed through the pillars to each holding. Ribbon width is money lost or gained. */

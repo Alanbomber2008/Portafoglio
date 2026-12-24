@@ -103,7 +103,7 @@ export function Optimizer() {
             <>
               {backToOriginal && <Notice>È il portafoglio originale, con uno scarto massimo dell’1% per strumento. È normale con questi rendimenti e limiti.</Notice>}
               <Panel title="Frontiera efficiente" kind="hypothetical" note="Ogni punto è il portafoglio meno rischioso per il suo rendimento atteso, entro i tuoi limiti. È incerto quanto i dati di partenza.">
-                <RiskReturn line={out.frontier} dots={[{ name: 'Originale', x: o.risk.vol, y: o.ret, color: INK.gold }, { name: 'Ottimizzato', x: best.risk.vol, y: best.ret, color: INK.navy }, ...(p.modified && p.current ? [{ name: 'Attuale', x: p.current.risk.vol, y: p.current.ret, color: '#7a4fb5' }] : [])]} />
+                <RiskReturn line={out.frontier} dots={[{ name: 'Originale', x: o.risk.vol, y: o.ret, color: INK.gold }, { name: 'Ottimizzato', x: best.risk.vol, y: best.ret, color: INK.navy }, ...(p.modified && p.current ? [{ name: 'Attuale', x: p.current.risk.vol, y: p.current.ret, color: '#6d49b8' }] : [])]} />
               </Panel>
               <Panel title="Originale e ottimizzato" kind="hypothetical" right={<div className="flex flex-wrap gap-2"><button type="button" className="btn" onClick={() => { setState({ weights }); saveScenario(`Ottimizzato: ${GOALS.find((g) => g.id === goal)!.label}`); go('scenarios'); }}>Salva come scenario</button><button type="button" className="btn btn-primary" onClick={() => { setState({ weights }); go('allocation'); }}>{dense ? 'Applica e apri i pesi' : 'Apri in Allocazione'}</button></div>}>
                 <CompareTable a={o} b={best} bn="Ottimizzato" />

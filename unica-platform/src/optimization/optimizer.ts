@@ -79,6 +79,10 @@ export function optimise(p: Problem, objective: Objective, points = 24): Outcome
   const point = (x: Vec): Point => { const w = clean(x); return { w, ret: dot(w, p.mu), vol: Math.sqrt(quad(p.cov, w)) }; };
   const infeasible = { ok: false as const, reason: 'Nessun portafoglio rispetta tutti questi limiti insieme. Allentane uno e riprova.' };
 
+  // A single trade-off needs neither end of the frontier: one problem instead of three.
+  const tradeOff = (aversion: number) => { const x = solveQP(P, p.mu.map((m) => (m * scale) / aversion), rows, 1e-9); return x && point(x); };
+  if (objective.type === 'riskAversion' && points <= 1) { const best = tradeOff(objective.value); return best ? { ok: true, best, frontier: [] } : infeasible; }
+
   const minX = solveQP(P, zero, rows);
   if (!minX) return infeasible;
   const lowest = point(minX);
@@ -103,10 +107,7 @@ export function optimise(p: Problem, objective: Objective, points = 24): Outcome
     case 'targetReturn':
       if (objective.value > highest.ret + 1e-6) return { ok: false, reason: `Il rendimento più alto consentito da questi limiti è ${pct(highest.ret * 100)}. Abbassa l’obiettivo o allenta un limite.` };
       return done(objective.value <= lowest.ret ? lowest : atReturn(objective.value));
-    case 'riskAversion': {
-      const x = solveQP(P, p.mu.map((m) => (m * scale) / objective.value), rows, 1e-9);
-      return done(x && point(x));
-    }
+    case 'riskAversion': return done(tradeOff(objective.value));
     case 'volCap': {
       if (lowest.vol > objective.value + 1e-6) return { ok: false, reason: `La volatilità più bassa consentita da questi limiti è ${pct(lowest.vol * 100)}. Alza il tetto o allenta un limite.` };
       if (highest.vol <= objective.value) return done(highest);

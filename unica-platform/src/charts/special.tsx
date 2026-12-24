@@ -1,28 +1,40 @@
-import { useState } from 'react';
+import { Fragment, useMemo, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { num } from '../utils/format';
 
-
 const mix = (a: number[], b: number[], t: number) => `rgb(${a.map((x, i) => Math.round(x + (b[i] - x) * t)).join(',')})`;
-/** Grey at zero, navy for positive, brick for negative. */
-export const corrColor = (v: number) => (v >= 0 ? mix([242, 243, 245], [23, 48, 90], Math.min(1, v)) : mix([242, 243, 245], [165, 56, 47], Math.min(1, -v * 1.6)));
+/** Grey at zero, navy for positive, gold for negative: red and green are kept for losses and gains. */
+export const corrColor = (v: number) => (v >= 0 ? mix([242, 243, 245], [23, 48, 90], Math.min(1, v)) : mix([242, 243, 245], [176, 120, 10], Math.min(1, -v * 1.6)));
 
-export function Heatmap({ labels, matrix, onPick, selected, digits }: { labels: string[]; matrix: (number | null)[][]; onPick?: (i: number, j: number) => void; selected?: [number, number] | null; digits?: boolean }) {
+const cellOf = (e: MouseEvent): [number, number] | null => { const d = ((e.target as Element).closest?.('[data-c]') as HTMLElement | null)?.dataset.c?.split('-').map(Number); return d ? [d[0], d[1]] : null; };
+/**
+ * A correlation matrix. One listener serves every cell and the cells are redrawn only when the figures change, so
+ * moving the pointer never repaints the grid. From the keyboard, the arrows move the selected pair.
+ */
+export function Heatmap({ labels, matrix, onPick, selected, digits, onLabel, focus = null, splits = [] }: { labels: string[]; matrix: (number | null)[][]; onPick?: (i: number, j: number) => void; selected?: [number, number] | null; digits?: boolean;
+  /** Picks a whole row. */ onLabel?: (i: number) => void; focus?: number | null; /** Positions after which a group ends. */ splits?: number[] }) {
   const [at, setAt] = useState<[number, number] | null>(null);
-  const cur = at ?? selected ?? null;
+  const cur = at ?? selected ?? null, n = labels.length;
   const v = cur ? matrix[cur[0]]?.[cur[1]] : null;
-  const cell = digits ? 'minmax(44px,1fr)' : 'minmax(17px,1fr)';
+  const cell = digits ? 'minmax(44px,1fr)' : 'minmax(17px,1fr)', [s0, s1] = selected ?? [-1, -1], cuts = splits.join();
+  const cells = useMemo(() => matrix.map((row, i) => row.map((x, j) => (
+    <button key={i + '-' + j} type="button" tabIndex={-1} data-c={`${i}-${j}`} aria-label={`${labels[i]} e ${labels[j]}: ${x === null ? 'non calcolabile' : num(x)}`}
+      className={`min-h-[1.5rem] ${(s0 === i && s1 === j) || (s0 === j && s1 === i) ? 'relative z-[1] outline-2 outline-gold' : ''}`} style={{ background: x === null ? '#fff' : corrColor(x), color: x !== null && x > 0.45 ? '#fff' : '#15233b', marginRight: splits.includes(j) ? 3 : undefined, marginBottom: splits.includes(i) ? 3 : undefined }}>{digits ? num(x) : ''}</button>))), [matrix, labels, digits, s0, s1, cuts]);
+  const key = (e: KeyboardEvent) => {
+    const d = ({ ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] } as Record<string, [number, number]>)[e.key];
+    if (!d || !onPick) return;
+    e.preventDefault();
+    const [i, j] = selected ?? [0, 1], a = Math.min(n - 1, Math.max(0, i + d[0])), b = Math.min(n - 1, Math.max(0, j + d[1]));
+    // The diagonal is always 1, so the arrows step over it.
+    if (a !== b) onPick(a, b); else if (a + d[0] >= 0 && a + d[0] < n && b + d[1] >= 0 && b + d[1] < n) onPick(a + d[0], b + d[1]);
+  };
   return (
     <div>
       <p className="mb-2 min-h-[1.5rem] text-[0.94rem]" aria-live="polite">{cur && v !== undefined ? <><strong className="font-semibold">{labels[cur[0]]}</strong> e <strong className="font-semibold">{labels[cur[1]]}</strong>: {v === null ? 'non calcolabile' : num(v)}</> : <span className="text-muted">Passa sopra una cella o selezionala per leggerla.</span>}</p>
-      <div className="overflow-x-auto" tabIndex={0}>
-        <div className="grid min-w-max gap-px text-[0.82rem] sm:min-w-0" style={{ gridTemplateColumns: `minmax(92px,150px) repeat(${labels.length}, ${cell})` }} onMouseLeave={() => setAt(null)}>
-          {matrix.map((row, i) => [
-            <div key={'l' + i} className={`sticky left-0 z-10 truncate bg-paper pr-2 text-right leading-[1.9] ${cur?.[0] === i ? 'font-semibold' : ''}`}>{labels[i]}</div>,
-            ...row.map((x, j) => (
-              <button key={i + '-' + j} type="button" tabIndex={-1} aria-label={`${labels[i]} e ${labels[j]}: ${x === null ? 'non calcolabile' : num(x)}`} onMouseEnter={() => setAt([i, j])} onClick={() => onPick?.(i, j)}
-                className={`min-h-[1.5rem] ${selected && ((selected[0] === i && selected[1] === j) || (selected[0] === j && selected[1] === i)) ? 'outline-2 outline-gold' : ''}`} style={{ background: x === null ? '#fff' : corrColor(x), color: x !== null && x > 0.45 ? '#fff' : '#15233b' }}>{digits ? num(x) : ''}</button>
-            )),
-          ])}
+      <div className="overflow-x-auto" tabIndex={0} role={onPick ? 'application' : undefined} aria-label={onPick ? 'Matrice di correlazione: le frecce spostano la coppia scelta' : undefined} onKeyDown={key}>
+        <div className="grid min-w-max gap-px text-[0.82rem] sm:min-w-0" style={{ gridTemplateColumns: `minmax(92px,150px) repeat(${n}, ${cell})` }}
+          onMouseOver={(e) => { const c = cellOf(e); if (c && (c[0] !== at?.[0] || c[1] !== at[1])) setAt(c); }} onMouseLeave={() => setAt(null)} onClick={(e) => { const c = cellOf(e); if (c) onPick?.(...c); }}>
+          {labels.map((l, i) => { const cls = `sticky left-0 z-10 truncate bg-paper pr-2 text-right leading-[1.9] ${cur?.[0] === i || focus === i ? 'font-semibold' : ''}`;
+            return <Fragment key={l}>{onLabel ? <button type="button" className={`${cls} hover:underline`} aria-pressed={focus === i} onClick={() => onLabel(i)}>{l}</button> : <div className={cls}>{l}</div>}{cells[i]}</Fragment>; })}
           <div />
           {labels.map((l, j) => <div key={l} className={`flex justify-center pt-1 ${cur?.[1] === j ? 'font-semibold' : ''}`}>{digits ? <span className="px-0.5 text-center leading-tight">{l}</span> : <span className="max-h-[110px] truncate [writing-mode:vertical-rl] rotate-180">{l}</span>}</div>)}
         </div>

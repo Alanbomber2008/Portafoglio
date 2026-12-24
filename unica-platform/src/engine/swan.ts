@@ -30,6 +30,12 @@ export function rebalancePillar(w: Weights, id: PillarId, target: number): Weigh
   return next;
 }
 
+/** The same for one holding: the other 23 keep their proportions and give or take the difference. */
+export function rebalanceHolding(w: Weights, id: string, target: number): Weights {
+  const others = HOLDINGS.filter((h) => h.id !== id), rest = others.reduce((s, h) => s + (w[h.id] ?? 0), 0), base = others.reduce((s, h) => s + h.weight, 0);
+  return { ...Object.fromEntries(others.map((h) => [h.id, ((rest > 1e-9 ? w[h.id] ?? 0 : h.weight) * (100 - target)) / (rest > 1e-9 ? rest : base)])), [id]: target };
+}
+
 /** Growth of 1 over the years that are kept. */
 export const compound = (years: { value: number }[]) => years.reduce((g, y) => g * (1 + y.value / 100), 1);
 
@@ -41,6 +47,35 @@ export function putPrice(strike: number, vol: number, rate: number) {
 /** Portfolio return once a premium has been paid for `cover` puts per unit of capital. */
 export function protectedReturn(r: number, cover: number, strike: number, vol: number, rate: number) {
   return (1 - cover * putPrice(strike, vol, rate)) * (1 + r) + cover * Math.max(0, strike - (1 + r)) - 1;
+}
+
+/** Evenly spaced quantiles of a Student-t with 5 degrees of freedom and unit variance. Worked out on first use. */
+let grid: Float64Array | null = null;
+function t5Grid(n = 4000): Float64Array {
+  if (grid) return grid;
+  grid = new Float64Array(n);
+  for (let k = 0; k < n / 2; k++) {
+    const p = (k + 0.5) / n;
+    let lo = -60, hi = 0;
+    for (let i = 0; i < 50; i++) { const m = (lo + hi) / 2; if (tailProbability(m, 't5') < p) lo = m; else hi = m; }
+    grid[k] = lo; grid[n - 1 - k] = -lo;
+  }
+  return grid;
+}
+/**
+ * Mean, VaR and CVaR of a year whose return goes through `f`, such as a put. The loss of the average bad year is not
+ * the average of the losses: the whole distribution has to be transformed and ranked again. No year loses more than all.
+ */
+export function yearThrough(mu: number, vol: number, f: (r: number) => number) {
+  const y = t5Grid().map((z) => f(Math.max(-1, mu + vol * z))).sort(), tail = y.length / 20;
+  return { mean: y.reduce((s, x) => s + x, 0) / y.length, var95: y[tail], cvar95: y.subarray(0, tail).reduce((s, x) => s + x, 0) / tail };
+}
+
+/** Growth of 1 when the best (or the worst) weeks are left out, one more each time. */
+export function withoutExtremes(rets: number[], upTo: number) {
+  const s = [...rets].sort((a, b) => a - b), all = s.reduce((g, r) => g * (1 + r), 1);
+  const drop = (list: number[]) => { let g = all; return [all, ...list.slice(0, upTo).map((r) => (g /= 1 + r))]; };
+  return { best: drop([...s].reverse()), worst: drop(s) };
 }
 
 export const shortName = (id: string) => HOLDINGS.find((h) => h.id === id)!.name.replace(' (iShares)', '').replace(' (Invesco)', '').replace(' (ADR)', '').replace('EUR Inflation-Linked Govt', 'EUR Inflazione').replace('EUR Govt Bond', 'EUR Govt').replace(' Networks', '').replace(' Hathaway B', '').replace(' Electric', '');

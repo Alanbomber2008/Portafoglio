@@ -1,5 +1,5 @@
 import { IDS } from '../engine/model';
-import { corrFrom, type Mat, type Vec } from '../engine/linalg';
+import type { Mat, Vec } from '../engine/linalg';
 import { quantile } from '../simulations/montecarlo';
 
 /** A user-supplied price table. Dates are ISO; prices[k] is aligned with dates. Never interpolated. */
@@ -8,8 +8,9 @@ export interface PriceTable { name: string; dates: string[]; prices: Record<stri
 export const BENCHMARK = 'benchmark';
 export const csvTemplate = () => ['date', ...IDS, BENCHMARK].join(';') + '\n';
 
-/** Reads `date,<holding id>,…,benchmark`. Rows with any missing price are dropped, not filled. */
-export function parsePrices(text: string, name: string): { table: PriceTable; notes: string[] } | { error: string } {
+/** Columns of a CSV as written: a missing or invalid price is null, never a guess. */
+export interface RawPrices { ids: string[]; rows: { d: string; v: (number | null)[] }[]; /** Cells that hold something other than a positive number. */ invalid: number }
+export function readPrices(text: string): RawPrices | { error: string } {
   const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter((l) => l.trim());
   if (lines.length < 2) return { error: 'Il file non contiene righe di dati.' };
   const sep = lines[0].includes(';') ? ';' : ',';
@@ -19,26 +20,32 @@ export function parsePrices(text: string, name: string): { table: PriceTable; no
   const known = head.map((c, i) => ({ c, i })).filter(({ c }) => c === BENCHMARK || IDS.includes(c));
   if (new Set(known.map((k) => k.c)).size !== known.length) return { error: 'Un nome di colonna compare due volte.' };
   if (known.filter((k) => k.c !== BENCHMARK).length < 2) return { error: 'Almeno due colonne devono avere i nomi degli strumenti usati nel modello.' };
+  let invalid = 0;
   // With semicolons, a comma is the decimal separator.
-  const num = (s: string | undefined) => (s === undefined || s === '' ? NaN : Number(sep === ';' ? s.replace(',', '.') : s));
-  const rows: { d: string; v: number[] }[] = [];
-  let dropped = 0;
+  const num = (s: string | undefined) => { if (!s) return null; const x = Number(sep === ';' ? s.replace(',', '.') : s); if (x > 0 && Number.isFinite(x)) return x; invalid++; return null; };
+  const rows: RawPrices['rows'] = [];
   for (const l of lines.slice(1)) {
     const c = cells(l);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(c[0]) || Number.isNaN(Date.parse(c[0]))) return { error: `“${c[0].slice(0, 20)}” non è una data nel formato 2026-12-31.` };
-    const v = known.map(({ i }) => num(c[i]));
-    if (v.some((x) => !(x > 0) || !Number.isFinite(x))) dropped++;
-    else rows.push({ d: c[0], v });
+    rows.push({ d: c[0], v: known.map(({ i }) => num(c[i])) });
   }
   rows.sort((a, b) => (a.d < b.d ? -1 : 1));
   if (rows.some((r, i) => i && r.d === rows[i - 1].d)) return { error: 'Una data compare due volte.' };
+  return { ids: known.map((k) => k.c), rows, invalid };
+}
+
+/** Reads `date,<holding id>,…,benchmark`. Rows with any missing price are dropped, not filled. */
+export function parsePrices(text: string, name: string): { table: PriceTable; notes: string[] } | { error: string } {
+  const raw = readPrices(text);
+  if ('error' in raw) return raw;
+  const rows = raw.rows.filter((r) => r.v.every((x) => x !== null)) as { d: string; v: number[] }[], dropped = raw.rows.length - rows.length;
   if (rows.length < 13) return { error: `Solo ${rows.length} righe complete. Ne servono almeno 13.` };
   const gaps = rows.slice(1).map((r, i) => (Date.parse(r.d) - Date.parse(rows[i].d)) / 864e5).sort((a, b) => a - b);
   const gap = quantile(gaps, 0.5);
   const periodsPerYear = gap <= 4 ? 252 : gap <= 10 ? 52 : gap <= 45 ? 12 : gap <= 120 ? 4 : 1;
   const prices: Record<string, number[]> = {};
   let benchmark: number[] | null = null;
-  known.forEach(({ c }, k) => { const col = rows.map((r) => r.v[k]); if (c === BENCHMARK) benchmark = col; else prices[c] = col; });
+  raw.ids.forEach((c, k) => { const col = rows.map((r) => r.v[k]); if (c === BENCHMARK) benchmark = col; else prices[c] = col; });
   const notes: string[] = [];
   if (dropped) notes.push(`Righe escluse perché con un prezzo mancante o non valido: ${dropped}.`);
   const missing = IDS.filter((id) => !prices[id]);
@@ -54,6 +61,20 @@ export function drawdowns(ret: Vec): { path: Vec; max: number } {
   let v = 1, peak = 1;
   const path = [0, ...ret.map((r) => { v *= 1 + r; peak = Math.max(peak, v); return v / peak - 1; })];
   return { path, max: Math.min(...path) };
+}
+
+export interface Episode { /** Positions along the path: last peak, lowest point, first return to the peak (null while still below). */ from: number; low: number; to: number | null; /** Signed. */ depth: number }
+/** Every fall below a previous peak, deepest first. A peak is matched again only when the value reaches it. */
+export function episodes(path: Vec): Episode[] {
+  const out: Episode[] = [];
+  let peak = 0, low = 0;
+  for (let k = 1; k <= path.length; k++) {
+    if (k === path.length || path[k] >= path[peak]) {
+      if (low > peak) out.push({ from: peak, low, to: k < path.length ? k : null, depth: path[low] / path[peak] - 1 });
+      peak = low = k;
+    } else if (path[k] < path[low] || low === peak) low = k;
+  }
+  return out.sort((a, b) => a.depth - b.depth);
 }
 
 /** Loss at the given confidence from observed returns, as positive fractions. */
@@ -89,16 +110,6 @@ export function ewma(rets: Mat, lambda = 0.97): Mat {
   return x.map((a) => x.map((b) => a.reduce((s, v, k) => s + wts[k] * v * b[k], 0) / t));
 }
 
-/** The deck's recipe: half Ledoit–Wolf, half EWMA with λ 0.97, annualised. Needs a column for every holding. */
-export function covarianceFrom(t: PriceTable): { cov: Mat; corr: Mat; vols: Vec } | null {
-  if (IDS.some((id) => !t.prices[id])) return null;
-  const rets = IDS.map((id) => toReturns(t.prices[id]));
-  const a = ledoitWolf(rets).cov;
-  const b = ewma(rets);
-  const cov = a.map((r, i) => r.map((v, j) => ((v + b[i][j]) / 2) * t.periodsPerYear));
-  return { cov, corr: corrFrom(cov), vols: cov.map((r, i) => Math.sqrt(r[i])) };
-}
-
 /** Portfolio returns with weights reset every period. Null when a held instrument has no prices. */
 export function portfolioReturns(t: PriceTable, w: Record<string, number>): Vec | null {
   const held = IDS.filter((id) => (w[id] ?? 0) > 0);
@@ -107,14 +118,19 @@ export function portfolioReturns(t: PriceTable, w: Record<string, number>): Vec 
   return rets[0].map((_, k) => held.reduce((s, id, i) => s + (w[id] / 100) * rets[i][k], 0));
 }
 
+/**
+ * `annual` is the compound yearly return, the one an investor earns. Sharpe and Sortino use the average return
+ * times the periods in a year, as in Sharpe (1994) and like the information ratio below: mixing the two would
+ * make ratios of the same portfolio incomparable.
+ */
 export function summary(ret: Vec, ppy: number, rf: number) {
   const growth = ret.reduce((v, r) => v * (1 + r), 1);
   const years = ret.length / ppy;
-  const annual = growth ** (1 / years) - 1;
+  const annual = growth ** (1 / years) - 1, excess = mean(ret) * ppy - rf;
   const vol = stdev(ret) * Math.sqrt(ppy);
   const down = Math.sqrt(ret.reduce((s, r) => s + Math.min(0, r - rf / ppy) ** 2, 0) / ret.length) * Math.sqrt(ppy);
   const dd = drawdowns(ret);
-  return { cumulative: growth - 1, annual, vol, sharpe: vol ? (annual - rf) / vol : NaN, sortino: down ? (annual - rf) / down : NaN, calmar: dd.max ? annual / -dd.max : NaN, maxDD: dd.max, years, var95: historicalVar(ret, 95), var99: historicalVar(ret, 99) };
+  return { cumulative: growth - 1, annual, vol, sharpe: vol ? excess / vol : NaN, sortino: down ? excess / down : NaN, calmar: dd.max ? annual / -dd.max : NaN, maxDD: dd.max, years, var95: historicalVar(ret, 95), var99: historicalVar(ret, 99) };
 }
 
 export function versus(ret: Vec, bench: Vec, ppy: number) {

@@ -33,7 +33,7 @@ export const PILLARS: Pillar[] = [
     viewIds: ['gold', 'copper', 'energy'],
   },
   {
-    id: 'ai', name: 'AI di qualità', color: '#7a4fb5', weight: 16.5, riskShare: 20.3,
+    id: 'ai', name: 'AI di qualità', color: '#6d49b8', weight: 16.5, riskShare: 20.3,
     tagline: 'Piattaforme e chip.',
     thesis: 'Crescita strutturale a valutazioni tornate più basse. NVIDIA è assente per scelta.',
     drivers: ['Crescita strutturale delle piattaforme di AI', 'Domanda di chip avanzati e dei macchinari per produrli'],
@@ -42,7 +42,7 @@ export const PILLARS: Pillar[] = [
     viewIds: ['ai', 'nvda'],
   },
   {
-    id: 'pqs', name: 'Post-Quantum Security', color: '#0a8f70', weight: 15, riskShare: 25.7,
+    id: 'pqs', name: 'Post-Quantum Security', color: '#17a0bf', weight: 15, riskShare: 25.7,
     tagline: 'Sicurezza pronta per i computer quantistici.',
     thesis: 'Il motore di crescita distintivo. La migrazione alla crittografia post-quantistica tocca chiavi, certificati e dispositivi; le autorità la impongono e richiederà anni.',
     drivers: ['Il 2 dicembre 2026, secondo la fonte, la NSA ha chiesto ai sistemi di sicurezza nazionale di accelerare la migrazione post-quantistica', 'Scadenze normative che non dipendono da quando arriverà un computer quantistico'],
@@ -51,7 +51,7 @@ export const PILLARS: Pillar[] = [
     viewIds: ['pqs'],
   },
   {
-    id: 'income', name: 'Reddito e liquidità', color: '#c2502e', weight: 15, riskShare: 1.4,
+    id: 'income', name: 'Reddito e liquidità', color: '#8f3f63', weight: 15, riskShare: 1.4,
     tagline: 'Obbligazioni brevi e indicizzate all’inflazione.',
     thesis: 'Carry, protezione dall’inflazione e una riserva per il ribilanciamento. Non ci sono titoli di Stato nominali a lunga scadenza.',
     drivers: ['Carry di circa il 2,6% sui titoli di Stato a 1–3 anni', 'Protezione se l’inflazione dell’area euro resta vicina al 3,8%'],

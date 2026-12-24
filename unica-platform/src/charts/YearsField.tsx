@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { KindTag, Seg } from '../components/ui';
 import { sampler } from '../simulations/montecarlo';
-import { eurM, pct } from '../utils/format';
+import { tailProbability } from '../engine/risk';
+import { eurM, num, pct } from '../utils/format';
 
 const N = 1000, AXIS = 28, TOP = 14;
 type Shape = 'normal' | 't5';
@@ -86,8 +87,7 @@ export function YearsField({ mu, vol, capital, fixed }: { mu: number; vol: numbe
 
   const value = (e: React.PointerEvent) => { const b = cv.current!.getBoundingClientRect(); return lay.lo + ((e.clientX - b.left) / b.width) * (lay.hi - lay.lo); };
   const place = (r: number) => setCut(Math.round(Math.min(0, Math.max(-60, r))));
-  const count = (s: Shape) => years[s].filter((r) => r <= cut).length;
-  const n = count(shape), other = count(shape === 't5' ? 'normal' : 't5');
+  const n = years[shape].filter((r) => r <= cut).length, usual = (s: Shape) => num(tailProbability((cut / 100 - mu) / vol, s) * N, 1);
   return (
     <div>
       <canvas ref={cv} className="block h-[300px] w-full cursor-ew-resize touch-pan-y sm:h-[340px]" role="img" aria-label={`${n} anni simulati su 1.000 chiudono a ${pct(cut, 0)} o peggio`}
@@ -96,7 +96,7 @@ export function YearsField({ mu, vol, capital, fixed }: { mu: number; vol: numbe
         onPointerMove={(e) => { const r = value(e); if (drag.current) place(r); const b = Math.floor(r / lay.bin); const from = b * lay.bin, to = from + lay.bin; const c = years[shape].filter((q) => q >= from && q < to).length; if (!at || at.from !== from || at.n !== c) setAt({ from, to, n: c }); }} />
       {!fixed && <p className="mt-1 min-h-6 text-center text-[0.9rem] text-muted">{at ? `Da ${pct(at.from, lay.bin % 1 ? 1 : 0)} a ${pct(at.to, lay.bin % 1 ? 1 : 0)}: ${at.n} ${at.n === 1 ? 'anno' : 'anni'}` : 'Ogni punto è un anno simulato. Trascina la linea dorata.'}</p>}
       <div className="years-read mt-6 grid items-center gap-x-12 gap-y-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <p className="big-text font-serif text-[1.5rem] leading-snug" aria-live="polite"><strong className="font-medium text-[#e6bf66]">{n} su 1.000</strong> anni perdono il {pct(-cut, 0)} o più, cioè almeno {eurM((-cut * capital) / 100, 1)}. Con {shape === 't5' ? 'una curva a campana' : 'le code grasse'} sarebbero {other}.</p>
+        <p className="big-text font-serif text-[1.5rem] leading-snug" aria-live="polite"><strong className="font-medium text-[#e6bf66]">{n} su 1.000</strong> anni perdono il {pct(-cut, 0)} o più, cioè almeno {eurM((-cut * capital) / 100, 1)}. Ripetendo l’estrazione molte volte sarebbero in media {usual('t5')} con le code grasse e {usual('normal')} con una curva a campana.</p>
         {!fixed && <div>
           <label className="block"><span className="mb-1 block text-[0.9rem] text-muted">Un anno così negativo: {pct(cut, 0)}</span><input type="range" className="w-full" min={-60} max={0} value={cut} onChange={(e) => setCut(Number(e.target.value))} /></label>
           <div className="mt-4 flex flex-wrap items-center gap-3"><Seg label="Forma della distribuzione" value={shape} onChange={setShape} options={[{ id: 't5', label: 'Code grasse' }, { id: 'normal', label: 'Curva a campana' }]} /><button type="button" className="btn" onClick={() => setSeed((s) => s + 1)}>Nuova estrazione</button><KindTag kind="simulated" /></div>

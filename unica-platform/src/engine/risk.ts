@@ -45,7 +45,7 @@ export type Confidence = 95 | 99;
 // Quantiles, and expected shortfall in units of σ. The t values are rescaled by √(3/5) to unit variance.
 const TAIL: Record<Tail, Record<Confidence, { z: number; es: number }>> = {
   normal: { 95: { z: 1.644854, es: 2.062713 }, 99: { z: 2.326348, es: 2.665214 } },
-  t5: { 95: { z: 2.015048 * Math.sqrt(0.6), es: 2.890114 * Math.sqrt(0.6) }, 99: { z: 3.36493 * Math.sqrt(0.6), es: 4.452438 * Math.sqrt(0.6) } },
+  t5: { 95: { z: 2.015048 * Math.sqrt(0.6), es: 2.890129 * Math.sqrt(0.6) }, 99: { z: 3.36493 * Math.sqrt(0.6), es: 4.452429 * Math.sqrt(0.6) } },
 };
 
 /** Parametric loss as positive fractions of capital, over `years`. Never below zero. */

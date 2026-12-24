@@ -4,6 +4,8 @@ import TaskWorker from '../simulations/tasks.worker?worker&inline';
 
 /** Some previews and in-app browsers forbid workers. Found out once, then remembered. */
 let background = true;
+/** False once the browser has refused a worker: long extra calculations then wait for a click instead of freezing the page. */
+export const inBackground = () => background;
 const PATIENCE = 1500;
 
 /**

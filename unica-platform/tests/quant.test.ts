@@ -4,7 +4,7 @@ import { MARKET, type Market } from '../src/data/market';
 import { ORIGINAL_WEIGHTS, PUBLISHED } from '../src/data/portfolio';
 import { omega, posterior, PUBLISHED_VIEWS, reconstructPrior, trackingError, VIEW_ROWS } from '../src/engine/bl';
 import { cholesky, dot, eigenvalues, type Mat } from '../src/engine/linalg';
-import { backtest, completeWeeks, ensurePD, estimate, logReturns, panel, PANEL, rebound, replay, rollingCorrelation, sampleCov, shrinkCorrelation, shape } from '../src/engine/market';
+import { backtest, completeWeeks, ensurePD, estimate, panel, PANEL, rebound, replay, rollingCorrelation, sampleCov, shrinkCorrelation, shape } from '../src/engine/market';
 import { buildModel, IDS, ORIGINAL_VEC } from '../src/engine/model';
 import { sampler } from '../src/simulations/montecarlo';
 import { simulateMany, validateMv, weekSampler, type MvInput } from '../src/simulations/multivariate';
@@ -50,7 +50,6 @@ describe('covariance', () => {
     expect(eigenvalues([[2, 1], [1, 2]]).map((x) => +x.toFixed(10))).toEqual([1, 3]);
     expect(eigenvalues(model.cov).reduce((a, b) => a + b, 0)).toBeCloseTo(model.cov.reduce((s, r, i) => s + r[i], 0), 10);
   });
-  it('log and simple returns agree', () => { const p = [100, 110, 99]; expect(Math.exp(logReturns(p).reduce((a, b) => a + b, 0))).toBeCloseTo(0.99, 12); });
 });
 
 describe('Black-Litterman', () => {

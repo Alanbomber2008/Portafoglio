@@ -46,7 +46,20 @@ export interface MvResult {
   probRuin: number;
   /** The single worst final value of all paths. */
   worst: number;
+  /** Average final value: the expected one, always above the median when results are skewed. */
+  mean: number;
+  /** Every final value, ascending: any target can be checked without simulating again. */
+  sorted: Float64Array;
 }
+
+/** Share of paths that end at or above a value. */
+export function reaching(r: Pick<MvResult, 'sorted'>, target: number): number {
+  let lo = 0, hi = r.sorted.length;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (r.sorted[m] < target) lo = m + 1; else hi = m; }
+  return 1 - lo / r.sorted.length;
+}
+/** Half-width of the 95% interval that the number of paths leaves around a probability (Wilson). */
+export const samplingError = (p: number, n: number) => { const z = 1.96, d = 1 + (z * z) / n; return ((z / d) * Math.sqrt((p * (1 - p)) / n + (z * z) / (4 * n * n))); };
 
 export const MAX_WEEKS = 520;
 export function validateMv(i: MvInput): string | null {
@@ -153,6 +166,6 @@ export function simulateMany(i: MvInput): MvResult {
     bands: sorted.map((g, k) => ({ t: markAt[k] / 52, q: PCTS.map((q) => quantile(g, q / 100)) })), finals: PCTS.map((q) => quantile(fin, q / 100)),
     probLoss: fin.reduce((c, x) => c + (x < invested ? 1 : 0), 0) / i.sims,
     var95: (quantile(fin, 0.05) - invested) / paidIn, cvar95: (fin.subarray(0, tail).reduce((a, b) => a + b, 0) / tail - invested) / paidIn,
-    ddMedian: quantile(dds, 0.5), dd95: quantile(dds, 0.95), probDD20: dds.reduce((c, x) => c + (x > 0.2 ? 1 : 0), 0) / i.sims, probRuin: ruin / i.sims, worst: fin[0],
+    ddMedian: quantile(dds, 0.5), dd95: quantile(dds, 0.95), probDD20: dds.reduce((c, x) => c + (x > 0.2 ? 1 : 0), 0) / i.sims, probRuin: ruin / i.sims, worst: fin[0], mean: fin.reduce((s, x) => s + x, 0) / i.sims, sorted: fin,
   };
 }

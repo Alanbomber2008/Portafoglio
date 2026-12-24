@@ -1,14 +1,11 @@
-import { ewma, ledoitWolf, mean, stdev, toReturns } from '../analytics/series';
+import { ewma, ledoitWolf, mean, stdev, toReturns, type PriceTable } from '../analytics/series';
 import { MARKET, type Market } from '../data/market';
-import { quantile } from '../simulations/montecarlo';
 import { cholesky, corrFrom, eigenvalues, type Mat, type Vec } from './linalg';
 import { IDS } from './model';
 
 export const WEEKS = 52;
 export type CovMethod = 'mix' | 'lw' | 'sample';
 export const COV_NAME: Record<CovMethod, string> = { mix: '½ Ledoit-Wolf + ½ EWMA (0,97)', lw: 'Ledoit-Wolf', sample: 'Campionaria' };
-
-export const logReturns = (p: Vec): Vec => p.slice(1).map((x, i) => Math.log(x / p[i]));
 
 /** Weeks in which every listed series has a price, from the first such week on. Weeks with a gap are left out. */
 export function completeWeeks(m: Market, ids: string[]): number[] {
@@ -26,7 +23,15 @@ export function panel(m: Market | null): Panel | null {
   const pick = (id: string) => toReturns(ks.map((k) => m.series[id][k] as number));
   return { dates: ks.map((k) => m.dates[k]), rets: IDS.map(pick), bench: withBench ? pick('benchmark') : null };
 }
-export const PANEL = panel(MARKET);
+const panels = new WeakMap<Market, Panel | null>();
+/** The same, worked out once per set of prices. */
+export function panelOf(m: Market | null): Panel | null {
+  if (!m) return null;
+  if (!panels.has(m)) panels.set(m, panel(m));
+  return panels.get(m)!;
+}
+/** The prices inside this file. Screens read the active ones from `usePortfolio()`, which may be the user's own. */
+export const PANEL = panelOf(MARKET);
 
 export function sampleCov(rets: Mat): Mat {
   const x = rets.map((r) => { const m = mean(r); return r.map((v) => v - m); }), n = x[0].length - 1;
@@ -41,7 +46,6 @@ export function ensurePD(cov: Mat): { cov: Mat; ridge: number } {
   throw new Error('La covarianza non si può regolarizzare.');
 }
 
-/** Annualised covariance of weekly returns. */
 /**
  * Ledoit-Wolf on standardised returns: it corrects the correlations and keeps each observed volatility.
  * On raw returns the target is the average variance, which would make a 1-3 year bond look two to three times as volatile as it is.
@@ -53,31 +57,45 @@ export function shrinkCorrelation(rets: Mat): { cov: Mat; shrinkage: number } {
   return { shrinkage, cov: cov.map((r, i) => r.map((v, j) => (v / (d[i] * d[j])) * s[i] * s[j])) };
 }
 
-export function estimate(rets: Mat, method: CovMethod) {
+/** Annualised covariance of periodic returns, with the figures that say how far it can be trusted. */
+export function estimate(rets: Mat, method: CovMethod, periodsPerYear = WEEKS) {
   const lw = method === 'sample' ? null : shrinkCorrelation(rets);
   const e = method === 'mix' ? ewma(rets) : null;
   const weekly = !lw ? sampleCov(rets) : !e ? lw.cov : lw.cov.map((r, i) => r.map((v, j) => (v + e[i][j]) / 2));
-  const { cov, ridge } = ensurePD(weekly.map((r, i) => r.map((_, j) => ((weekly[i][j] + weekly[j][i]) / 2) * WEEKS)));
+  const { cov, ridge } = ensurePD(weekly.map((r, i) => r.map((_, j) => ((weekly[i][j] + weekly[j][i]) / 2) * periodsPerYear)));
   // Conditioning is judged on the correlations: on the covariance it mostly reflects that bonds move less than shares.
   const corr = corrFrom(cov), ev = eigenvalues(corr);
   return { cov, corr, vols: cov.map((r, i) => Math.sqrt(r[i])), ridge, shrinkage: lw?.shrinkage ?? 0, minEigen: ev[0], condition: ev[ev.length - 1] / ev[0] };
 }
-const cache = new Map<CovMethod, ReturnType<typeof estimate> & { label: string }>();
-/** The measured risk model, or null when real prices are missing: callers then use the report's calibration. */
-export function marketModel(method: CovMethod) {
-  if (!PANEL) return null;
-  if (!cache.has(method)) cache.set(method, { ...estimate(PANEL.rets, method), label: `Prezzi reali, ${COV_NAME[method]}` });
-  return cache.get(method)!;
+export type Estimate = ReturnType<typeof estimate> & { label: string };
+const models = new WeakMap<Panel, Map<CovMethod, Estimate>>();
+/** The measured risk model of a panel, or null without prices: callers then use the report's calibration. */
+export function modelOf(p: Panel | null, method: CovMethod, label = 'Prezzi reali'): Estimate | null {
+  if (!p) return null;
+  const known = models.get(p) ?? new Map<CovMethod, Estimate>();
+  models.set(p, known);
+  if (!known.has(method)) known.set(method, { ...estimate(p.rets, method), label: `${label}, ${COV_NAME[method]}` });
+  return known.get(method)!;
+}
+export const marketModel = (method: CovMethod) => modelOf(PANEL, method);
+/** The full site's own price file, at whatever frequency it has. Needs a column for every holding. */
+export const covarianceFrom = (t: PriceTable) => (IDS.some((id) => !t.prices[id]) ? null : estimate(IDS.map((id) => toReturns(t.prices[id])), 'mix', t.periodsPerYear));
+
+/** Slope of each holding's weekly return on the benchmark's. */
+export function betas(p: Panel): Vec | null {
+  if (!p.bench) return null;
+  const b = p.bench, mb = mean(b), vb = b.reduce((s, x) => s + (x - mb) ** 2, 0);
+  return p.rets.map((r) => { const m = mean(r); return r.reduce((s, x, k) => s + (x - m) * (b[k] - mb), 0) / vb; });
 }
 
 export type Rebalance = 'weekly' | 'quarterly' | 'never';
-/** Value of 1 invested at `w`, week by week, net of trading cost (fraction of each euro traded). */
-export function backtest(rets: Mat, w: Vec, rebalance: Rebalance, cost = 0): Vec {
-  const n = rets[0]?.length ?? 0, h = w.slice(), path = [1];
+/** Value of 1 invested at `w`, week by week, net of trading cost (fraction of each euro traded) and yearly fee. */
+export function backtest(rets: Mat, w: Vec, rebalance: Rebalance, cost = 0, fee = 0): Vec {
+  const n = rets[0]?.length ?? 0, h = w.slice(), path = [1], keep = (1 - fee) ** (1 / WEEKS);
   let v = 1;
   for (let k = 0; k < n; k++) {
     v = 0;
-    for (let i = 0; i < h.length; i++) { h[i] *= 1 + rets[i][k]; v += h[i]; }
+    for (let i = 0; i < h.length; i++) { h[i] *= (1 + rets[i][k]) * keep; v += h[i]; }
     if (rebalance === 'weekly' || (rebalance === 'quarterly' && (k + 1) % 13 === 0)) {
       const traded = h.reduce((s, x, i) => s + Math.abs(x - w[i] * v), 0);
       v -= traded * cost;
@@ -164,4 +182,3 @@ export function rebound(w: Vec, moves: Vec, back: number, cost = 0) {
 export function rollingCorrelation(a: Vec, b: Vec, n = WEEKS): Vec {
   return a.slice(n - 1).map((_, k) => { const x = a.slice(k, k + n), y = b.slice(k, k + n), mx = mean(x), my = mean(y); return x.reduce((s, v, i) => s + (v - mx) * (y[i] - my), 0) / ((n - 1) * stdev(x) * stdev(y)); });
 }
-export const tailLoss = (x: Vec, q: number) => { const s = [...x].sort((a, b) => a - b), v = quantile(s, q); const t = s.filter((r) => r <= v); return { var: -v, cvar: -mean(t) }; };

@@ -108,7 +108,7 @@ export function NumField({ value, onChange, label, min = -Infinity, max = Infini
 
 export function Notice({ tone = 'info', title, children }: { tone?: 'info' | 'warn' | 'error'; title?: string; children: ReactNode }) {
   const c = tone === 'error' ? 'bg-[#fbecea]' : tone === 'warn' ? 'bg-goldwash' : 'bg-[#e4eef8]';
-  return <div role={tone === 'error' ? 'alert' : undefined} className={`rounded-[14px] px-5 py-4 text-[0.96rem] text-[#10243a] ${c}`}>{title && <strong className="mb-0.5 block font-semibold">{title}</strong>}{children}</div>;
+  return <div role={tone === 'error' ? 'alert' : undefined} className={`notice rounded-[14px] px-5 py-4 text-[0.96rem] text-[#10243a] ${c}`}>{title && <strong className="mb-0.5 block font-semibold">{title}</strong>}{children}</div>;
 }
 
 export function CheckRow({ ok, label, detail }: { ok: boolean; label: string; detail: string }) {

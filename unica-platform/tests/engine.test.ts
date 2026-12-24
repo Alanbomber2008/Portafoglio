@@ -9,7 +9,9 @@ import { decompose, meanCorrelation, parametricVar, stressCorrelation, tailProba
 import { instrumentMoves, propagate, runStress, SCENARIOS, ZERO_SHOCK } from '../src/engine/stress';
 import { optimise, type Problem } from '../src/optimization/optimizer';
 import { sampler, simulate, validateMc, type McInput } from '../src/simulations/montecarlo';
-import { covarianceFrom, csvTemplate, drawdowns, historicalVar, ledoitWolf, monthly, parsePrices, portfolioReturns, summary } from '../src/analytics/series';
+import { csvTemplate, drawdowns, historicalVar, ledoitWolf, monthly, parsePrices, portfolioReturns, summary } from '../src/analytics/series';
+
+import { covarianceFrom } from '../src/engine/market';
 import { validate } from '../src/engine/validation';
 import ref from './reference.json';
 

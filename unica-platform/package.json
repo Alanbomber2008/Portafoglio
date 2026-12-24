@@ -7,6 +7,7 @@
     "dev": "vite",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "validate": "python3 scripts/validate.py",
     "build": "tsc --noEmit && vite build",
     "build:giuria": "tsc --noEmit && vite build --config vite.giuria.config.ts",
     "pdf": "node scripts/pdf.mjs",

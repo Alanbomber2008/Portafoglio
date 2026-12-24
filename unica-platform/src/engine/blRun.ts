@@ -1,27 +1,27 @@
 import { HOLDINGS, LIMITS, PUBLISHED, VIEWS } from '../data/portfolio';
 import { CLASSES } from '../pages/shared';
 import type { Problem } from '../optimization/optimizer';
-import { equilibrium, impliedAversion, posterior, PUBLISHED_VIEWS, reconstructPrior, trackingError, type ViewSet } from './bl';
-import { dot, matVec, type Vec } from './linalg';
+import { equilibrium, impliedAversion, posterior, predictiveCov, PUBLISHED_VIEWS, reconstructPrior, trackingError, type ViewSet } from './bl';
+import { dot, matVec, type Mat, type Vec } from './linalg';
 import { IDS, ORIGINAL_VEC, type RiskModel } from './model';
 
-export interface BlInput { views: ViewSet; prior: 'report' | 'equal'; tau: number; aversion: number | null; mandate: boolean }
-export const BL_DEFAULT: BlInput = { views: PUBLISHED_VIEWS, prior: 'report', tau: PUBLISHED.tau, aversion: null, mandate: true };
+export interface BlInput { views: ViewSet; prior: 'report' | 'equal'; tau: number; aversion: number | null; mandate: boolean; /** Adds the uncertainty of the mean to the risk: Σ + M in place of Σ. The report does not. */ uncertain: boolean }
+export const BL_DEFAULT: BlInput = { views: PUBLISHED_VIEWS, prior: 'report', tau: PUBLISHED.tau, aversion: null, mandate: true, uncertain: false };
 const EQUAL = IDS.map(() => 1 / IDS.length);
 
-export const blUntouched = (x: BlInput) => x.aversion === null && x.mandate && x.prior === 'report' && x.tau === PUBLISHED.tau
+export const blUntouched = (x: BlInput) => x.aversion === null && x.mandate && !x.uncertain && x.prior === 'report' && x.tau === PUBLISHED.tau
   && VIEWS.every((v) => { const a = x.views[v.id], b = PUBLISHED_VIEWS[v.id]; return a.on === b.on && a.q === b.q && a.confidence === b.confidence; });
 
 /** Prior, posterior and the optimisation that turns the posterior into weights. */
 export function blSetup(base: RiskModel, x: BlInput) {
   const lambda = x.aversion ?? impliedAversion(base);
   const prior = x.prior === 'report' ? reconstructPrior(base.cov, base.mu) : equilibrium(base.cov, EQUAL, lambda);
-  return { lambda, prior, mu: posterior(base.cov, prior, x.views, x.tau) };
+  return { lambda, prior, mu: posterior(base.cov, prior, x.views, x.tau), cov: x.uncertain ? predictiveCov(base.cov, x.views, x.tau) : base.cov };
 }
-export function blProblem(base: RiskModel, mu: Vec, mandate: boolean): Problem {
+export function blProblem(cov: Mat, mu: Vec, mandate: boolean): Problem {
   const row = (f: (h: (typeof HOLDINGS)[number]) => boolean, lo: number, hi: number) => ({ a: HOLDINGS.map((h) => (f(h) ? 1 : 0)), lo: lo / 100, hi: hi / 100 });
   return {
-    cov: base.cov, mu, rf: PUBLISHED.riskFree / 100, lo: HOLDINGS.map(() => 0), hi: HOLDINGS.map((h) => (!mandate ? 1 : h.assetClass === 'Equity' ? LIMITS.stock / 100 : 0.1)),
+    cov, mu, rf: PUBLISHED.riskFree / 100, lo: HOLDINGS.map(() => 0), hi: HOLDINGS.map((h) => (!mandate ? 1 : h.assetClass === 'Equity' ? LIMITS.stock / 100 : 0.1)),
     groups: mandate ? [...CLASSES.map((c) => row((h) => h.assetClass === c.id, LIMITS[c.id][0], LIMITS[c.id][1])), ...(['ai', 'pqs'] as const).map((t) => row((h) => h.pillar === t, 0, LIMITS.theme))] : [],
   };
 }
@@ -31,7 +31,16 @@ export function roundWeights(w: Vec): Record<string, number> {
   r[big] = +(r[big] + 100 - r.reduce((a, b) => a + b, 0)).toFixed(2);
   return Object.fromEntries(IDS.map((id, i) => [id, r[i]]));
 }
-export function blStats(base: RiskModel, mu: Vec, w: Vec) {
-  const ret = dot(w, mu), vol = Math.sqrt(dot(w, matVec(base.cov, w)));
-  return { ret, vol, sharpe: (ret - PUBLISHED.riskFree / 100) / vol, te: trackingError(base.cov, w, ORIGINAL_VEC), traded: w.reduce((s, x, i) => s + Math.abs(x - ORIGINAL_VEC[i]), 0) };
+/** `traded` adds purchases and sales; one-way turnover is half of it. */
+export function blStats(cov: Mat, mu: Vec, w: Vec) {
+  const ret = dot(w, mu), vol = Math.sqrt(dot(w, matVec(cov, w)));
+  return { ret, vol, sharpe: (ret - PUBLISHED.riskFree / 100) / vol, te: trackingError(cov, w, ORIGINAL_VEC), traded: w.reduce((s, x, i) => s + Math.abs(x - ORIGINAL_VEC[i]), 0) };
+}
+
+/** The same optimisation with one view (or all of them) moved from no confidence at all upwards. */
+export const SWEEP = Array.from({ length: 11 }, (_, k) => k * 10);
+/** For a single view the step is its confidence; for all views it is the share of each one's confidence that is kept. */
+export const atConfidence = (views: ViewSet, id: string | 'all', x: number): ViewSet => Object.fromEntries(Object.entries(views).map(([k, v]) => [k, id === 'all' ? { ...v, confidence: (v.confidence * x) / 100 } : k === id ? { ...v, confidence: x, on: true } : v]));
+export function sweepProblems(base: RiskModel, x: BlInput, id: string | 'all') {
+  return SWEEP.map((c) => { const s = blSetup(base, { ...x, views: atConfidence(x.views, id, c) }); return { problem: blProblem(s.cov, s.mu, x.mandate), aversion: s.lambda }; });
 }

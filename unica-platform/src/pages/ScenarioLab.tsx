@@ -10,7 +10,7 @@ import { runStress, SCENARIOS, type Shock } from '../engine/stress';
 import { csv, day, download, eurM, frac, num, pct, stamp } from '../utils/format';
 import { deleteScenario, openScenario, resetPortfolio, saveScenario, setState, usePortfolio } from '../utils/store';
 
-const COLORS = ['#7a4fb5', '#0a8f70', '#c2502e', '#5b6b82'];
+const COLORS = ['#6d49b8', '#17a0bf', '#8f3f63', '#5b6b82'];
 interface Col { id: string; name: string; weights: Weights; capital: number; a: Analysis; shock: number; shockName: string; color: string }
 
 export function ScenarioLab() {

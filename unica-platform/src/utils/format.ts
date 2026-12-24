@@ -16,6 +16,8 @@ export const pct = (x: number | null | undefined, d = 1, signed = false) => {
 /** x is a decimal fraction. */
 export const frac = (x: number | null | undefined, d = 1, signed = false) => pct(x === null || x === undefined ? null : x * 100, d, signed);
 export const num = (x: number | null | undefined, d = 2) => (x === null || x === undefined || !Number.isFinite(x) ? '–' : comma(minus(x.toFixed(d))));
+/** A difference between two decimals, in percentage points. */
+export const points = (x: number, d = 1) => `${num(x * 100, d)} p.p.`;
 export const eur = (x: number) => it(Math.round(x) || 0) + '\u00a0€';
 export const eurM = (x: number, d = 2) => (Math.abs(x) >= 1e9 ? num(x / 1e9, d) + '\u00a0mld\u00a0€' : num(x / 1e6, d) + '\u00a0mln\u00a0€');
 /** Ingestion messages carry ISO dates and decimal points; readers get Italian ones. */

@@ -55,6 +55,16 @@ export function posterior(cov: Mat, prior: Vec, views: ViewSet, tau: number = PU
 }
 
 /**
+ * Covariance of the returns once the mean is admitted to be uncertain: Σ + M, where M = [(τΣ)⁻¹ + PᵀΩ⁻¹P]⁻¹ is the
+ * posterior covariance of the mean. Written without inverting Σ: M = τΣ − τk · ΣPᵀ(kPΣPᵀ + ω′)⁻¹PΣ, ω′ = Ω ÷ τ₀.
+ */
+export function predictiveCov(cov: Mat, views: ViewSet, tau: number = PUBLISHED.tau): Mat {
+  const k = tau / PUBLISHED.tau, { ids, SP, L } = gain(cov, views, k);
+  const X = L ? cov.map((_, b) => cholSolve(L, ids.map((_, i) => SP[i][b]))) : null;
+  return cov.map((r, a) => r.map((v, b) => v * (1 + tau) - (X ? tau * k * SP.reduce((s, p, i) => s + p[a] * X[b][i], 0) : 0)));
+}
+
+/**
  * The prior is not published. This finds the one from which the ten published views lead exactly to the
  * returns the platform already uses (those that reproduce the published 8.3%). Only the views' own
  * combinations P·Π are unknown, so it is a small linear system: (I − A·M⁻¹)·PΠ = Pμ − A·M⁻¹·q, A = PΣPᵀ.
