@@ -1,7 +1,7 @@
 # Audit tecnico e quantitativo
 
-Stato esaminato: commit `b32733a`, 24 dicembre 2026. L'audit è stato scritto prima di modificare il codice.
-La colonna «Esito» è stata compilata dopo gli interventi.
+Stato esaminato: commit `b32733a`. Le sezioni da 1 a 4 sono state scritte il 24 dicembre 2026, prima di modificare il codice.
+La colonna «Esito» e le sezioni da 5 a 7 sono state aggiunte dopo gli interventi.
 
 ## 1. Che cosa è stato esaminato
 
@@ -33,16 +33,16 @@ Le formule implementate sono quindi corrette. I problemi trovati sono di **defin
 
 | # | Problema | Effetto misurato | Esito |
 |---|---|---|---|
-| Q1 | Sharpe e Sortino storici usavano il rendimento composto (28,0%), l'information ratio la media aritmetica | Sharpe 2,06 invece di 1,87; Sortino 3,40 invece di 3,09 | |
-| Q2 | Con prezzi importati, Ledoit-Wolf era applicato ai rendimenti grezzi: il bersaglio è la varianza media | Titoli di Stato 1–3 anni al 7,6% di volatilità invece dell'1,4% | |
-| Q3 | I prezzi importati aggiornavano solo la covarianza: storia, crisi, bootstrap e code restavano sui prezzi incorporati | Due basi diverse nello stesso schermo, senza avviso | |
-| Q4 | Il «CVaR con protezione» era il rendimento protetto calcolato nel punto del CVaR, non la media della coda protetta | −21,0% invece di −19,2% (copertura 100%, strike 80%) | |
-| Q5 | L'«anno atteso» con la put ignorava il valore atteso dell'opzione | 6,9% invece di 7,2% | |
-| Q6 | La commissione annua entrava nel Monte Carlo ma non nella simulazione storica | Nessuno con la commissione iniziale (0%); incoerente appena cambia | |
-| Q7 | La covarianza a posteriori di Black-Litterman non era calcolata | Con Σ + M la volatilità sale dal 14,1% al 14,3% | |
-| Q8 | VaR storico settimanale accanto a VaR parametrico annuale | Due orizzonti e due metodi nella stessa riga: confronto fuorviante | |
-| Q9 | «Da scambiare» somma acquisti e vendite senza dirlo | Il doppio della rotazione a una via usata da molti gestori | |
-| Q10 | La curtosi osservata implica ν ≈ 7, il modello usa ν = 5 | Scelta prudente ma non dichiarata | |
+| Q1 | Sharpe e Sortino storici usavano il rendimento composto (28,0%), l'information ratio la media aritmetica | Sharpe 2,06 invece di 1,87; Sortino 3,40 invece di 3,09 | Corretto: media aritmetica in tutti e tre, 1,87 e 3,09. Il rendimento composto resta, mostrato da solo |
+| Q2 | Con prezzi importati, Ledoit-Wolf era applicato ai rendimenti grezzi: il bersaglio è la varianza media | Titoli di Stato 1–3 anni al 7,6% di volatilità invece dell'1,4% | Corretto: anche i prezzi importati sono standardizzati prima della stima |
+| Q3 | I prezzi importati aggiornavano solo la covarianza: storia, crisi, bootstrap e code restavano sui prezzi incorporati | Due basi diverse nello stesso schermo, senza avviso | Corretto: il file importato sostituisce i prezzi in ogni sezione e nel PDF; la base attiva è scritta sotto i grafici |
+| Q4 | Il «CVaR con protezione» era il rendimento protetto calcolato nel punto del CVaR, non la media della coda protetta | −21,0% invece di −19,1% (copertura 100%, strike 80%) | Corretto: l'intera distribuzione attraversa la put e viene riordinata |
+| Q5 | L'«anno atteso» con la put ignorava il valore atteso dell'opzione | 6,9% invece di 7,2% | Corretto: stesso metodo di Q4 |
+| Q6 | La commissione annua entrava nel Monte Carlo ma non nella simulazione storica | Nessuno con la commissione iniziale (0%); incoerente appena cambia | Corretto: stessa commissione settimanale nella storia e nella simulazione |
+| Q7 | La covarianza a posteriori di Black-Litterman non era calcolata | Con Σ + M la volatilità sale dal 14,1% al 14,3% | Aggiunto come scelta tra i parametri; spento all'inizio, perché il report usa Σ |
+| Q8 | VaR storico settimanale accanto a VaR parametrico annuale | Due orizzonti e due metodi nella stessa riga: confronto fuorviante | Corretto: una tabella con una riga per orizzonte e metodo, VaR e CVaR al 95% e al 99% |
+| Q9 | «Da scambiare» somma acquisti e vendite senza dirlo | Il doppio della rotazione a una via usata da molti gestori | Corretto: «Rotazione» è a una via; dove si sommano acquisti e vendite è scritto |
+| Q10 | La curtosi osservata implica ν ≈ 7, il modello usa ν = 5 | Scelta prudente ma non dichiarata | Dichiarato accanto al modello e nel dossier; i gradi di libertà si possono cambiare |
 
 ### Un caso in cui i dati non dicono ciò che sembra
 
@@ -87,3 +87,59 @@ La correlazione media campionaria è 0,23 nelle settimane turbolente e 0,13 in q
 - La provenienza dei dati è solo nel pannello laterale.
 - Verde e arancio-rosso dei pilastri si confondono con guadagni e perdite; per chi non distingue rosso e verde la distanza tra i due è la più bassa della tavolozza (ΔE 9,2).
 - La versione in un solo file non permette di importare prezzi.
+
+## 5. Che cosa è cambiato
+
+| Sezione | Interventi |
+|---|---|
+| 01 Struttura | Capitale e rischio affiancati per ogni pilastro. Limiti del mandato sempre visibili, con il margine. Concentrazione: primi cinque strumenti e posizioni equivalenti. Ogni riga si apre su beta, contributo marginale e crollo COVID |
+| 02 Rischio | Valore e drawdown sullo stesso asse dei tempi. Periodo da pulsanti, date o trascinando sul grafico: tutte le misure si ricalcolano. Le cadute peggiori con minimo, recupero e settimane. Beta, tracking error e information ratio in tabella |
+| 03 Correlazioni | Volatilità al salire delle correlazioni, con il punto in cui si supera il 16%. Coppie più legate e capitale che vi pesa. Settimane calme e turbolente, con il valore atteso a legami invariati. Ordine per somiglianza |
+| 04 Black-Litterman | Percorso prior → view → fiducia → posterior → portafoglio. Una view aperta alla volta. Effetto su pesi, rischio, rotazione e costo. Sensibilità alla fiducia, di una view o di tutte. «Applica» porta i pesi in ogni sezione |
+| 05 Monte Carlo | Valore atteso accanto alla mediana, probabilità di un obiettivo scelto, errore campionario. Solo bande, niente percorsi singoli. Tre modelli a confronto con lo stesso seme. CSV con tutti i parametri del calcolo |
+| 06 Stress | Crisi reali, scenari ipotetici e shock su misura in tre viste distinte. Cascata delle perdite, per pilastro e per strumento. Otto fattori: azioni, tassi, inflazione, spread, liquidità, tecnologia, geopolitica, EUR/USD |
+| 07 Black Swan | Curva a campana, Student-t e settimane osservate insieme. Cinque settimane peggiori e migliori, e il loro peso sul risultato. Put separata dal portafoglio, con tasso modificabile. Oltre il 100% di copertura è descritta come scommessa a leva |
+
+**Sistema unico.** Pesi, ipotesi, view, prezzi e shock stanno in un solo stato: una modifica arriva a tutte le sezioni e al PDF. «Scenari» salva configurazioni complete e le confronta su rendimento, volatilità, Sharpe, VaR, CVaR, stress, quota di rischio, concentrazione e limiti. «Ripristina» riporta tutto all'inizio e si può annullare.
+
+**Trasparenza.** Ogni grafico è etichettato come storico, stimato, ipotizzato, simulato o ipotetico. Sotto ogni sezione ci sono fonte, date, metodo e avvertenze.
+
+**Presentazione.** Ogni sezione riempie una sola schermata, da 1024×768 a 1920×1080.
+
+**Prestazioni.** Le simulazioni si dividono tra più processi, con risultati identici bit per bit a quelli di un calcolo unico.
+
+| Monte Carlo | Prima | Dopo |
+|---|---|---|
+| 3 anni, 5.000 percorsi | 2,1 s | 1,1 s |
+| 3 anni, 20.000 percorsi | 9,2 s | 2,5 s |
+| 10 anni, 20.000 percorsi | 31,2 s | 8,1 s |
+
+Tempi in Chromium su una macchina con 4 processori.
+
+**Scelte dichiarate.**
+- Il diagramma «Eventi» del Black Swan usa gli stessi shock ipotetici dello Stress: resta perché mostra quanto ciascuno sarebbe raro per i due modelli.
+- Il rosso e il verde indicano solo perdite e guadagni. I pilastri hanno una tavolozza nuova, leggibile anche da chi non distingue rosso e verde.
+
+## 6. Controlli
+
+| Comando | Che cosa verifica | Esito |
+|---|---|---|
+| `npm test` | 129 prove su motore, casi limite e confronto con il ricalcolo in Python | tutte superate |
+| `npm run validate` | Rigenera i riferimenti dai prezzi grezzi | invariati |
+| `npm run check` | 378 controlli in Chromium: cifre uguali al ricalcolo, comandi, importazione, valori estremi, dati salvati rovinati, presentazione, telefono, console | tutti superati |
+| `npm run pdf` | 22 fogli senza tagli, sovrapposizioni o grafici vuoti | superato |
+| `npm run build:giuria` | Due build consecutive danno lo stesso file, byte per byte | superato |
+
+Sono stati misurati anche il contrasto dei testi, compresi quelli nei grafici (tutti almeno 4,5:1), i nomi dei comandi per i lettori di schermo e una build senza prezzi: le parti storiche si spengono e lo dicono.
+
+## 7. Limiti rimasti
+
+- **Senno di poi.** Gli strumenti sono stati scelti conoscendo i risultati: il 28% annuo storico non è una previsione.
+- **Rendimenti attesi.** Vengono dall'8,3% del report, non dai prezzi. Il prior di Black-Litterman non è pubblicato: è ricostruito, quindi ritrovare i pesi originali è coerenza, non conferma.
+- **Storia comune dal 2 ottobre 2020**, quando si quota Siemens Energy. Il crollo COVID si vede solo negli stress, senza quel titolo.
+- **Code.** 324 settimane sono poche: una sola osservazione spiega il 30% della curtosi. Su più anni la Student-t settimanale si avvicina alla normale.
+- **Ribilanciare al minimo** è possibile solo a posteriori. Dopo uno shock ipotetico conviene per costruzione, perché ogni prezzo recupera la stessa quota.
+- **Shock su misura.** I fattori si sovrappongono: sommarne molti conta due volte una parte del danno.
+- **Put.** Prezzo di Black-Scholes, con una sola volatilità per ogni strike: sul mercato costerebbe di solito di più.
+- **Argento, rame e Alphabet** usano sostituti dichiarati, perché il report non indica il prodotto o la classe.
+- **Browser.** Provato in Chromium. Safari e Firefox non sono stati provati.

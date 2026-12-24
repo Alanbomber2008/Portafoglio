@@ -1,4 +1,6 @@
-# Audit della versione per la giuria
+# Audit della prima versione in un solo file
+
+Storico, 23 dicembre 2026. La versione attuale è descritta in [AUDIT-ISTITUZIONALE.md](AUDIT-ISTITUZIONALE.md).
 
 Cosa appesantiva la versione precedente di `UNICA.html` (5 moduli, 18 viste annidate) e cosa la sostituisce.
 
@@ -14,5 +16,5 @@ Cosa appesantiva la versione precedente di `UNICA.html` (5 moduli, 18 viste anni
 | `#stress` | Tre viste con la stessa perdita | Schede degli episodi | Crisi reali e shock ipotetici, con e senza ribilanciamento |
 | `#swan` | Sei viste, glossario e testi | Racconto del tacchino, glossario, verdetti | Code osservate contro curva a campana |
 
-Spiegazioni e formule stanno in «Dettagli e formule»; dati, valute, costi e avvertenze nel pannello «Metodologia & Dati».
-Restano solo nel sito completo: relazione PDF, importazione di prezzi, volatilità e rendimenti manuali.
+Spiegazioni e formule stanno in «Metodo e formule»; dati, valute, costi e avvertenze nel pannello «Dati e metodo».
+Allora mancavano, e ora ci sono: dossier PDF, importazione di prezzi, volatilità e rendimenti modificabili, confronto tra scenari.

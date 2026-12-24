@@ -1,6 +1,8 @@
 # Audit di UNICA.html e del PDF per l'università
 
-Misure in Chromium su desktop (1440 px), tablet e telefono, e in stampa A4. «Prima» è la versione precedente a questo intervento.
+Storico, 23 dicembre 2026: dossier di 20 fogli. Oggi i fogli sono 22 e le sezioni sono state riviste, come descritto in [AUDIT-ISTITUZIONALE.md](AUDIT-ISTITUZIONALE.md). La sezione 5 è aggiornata.
+
+Misure in Chromium su desktop (1440 px), tablet e telefono, e in stampa A4. «Prima» è la versione precedente a quell’intervento.
 
 ## 1. Inventario
 
@@ -72,6 +74,7 @@ Gli `!important` rimasti servono: movimento ridotto e fogli in stampa.
 
 ```sh
 npm run build:giuria    # sorgenti in src/jury → UNICA.html, file unico
+npm run check           # UNICA.html in un browser vero: cifre, comandi, console
 npm run pdf             # UNICA.html → UNICA-dossier.pdf, con controlli
 npm run pdf -- --autori "…" --corso "…" --docente "…" --data "…"
 ```

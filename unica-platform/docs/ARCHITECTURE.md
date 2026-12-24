@@ -5,18 +5,20 @@ React 19, TypeScript, Vite, Tailwind CSS and Recharts. PDF reports use jsPDF. Th
 | Folder | Holds |
 | --- | --- |
 | `src/data` | The one data model: holdings, pillars, published figures, sources, known gaps, and the correlation matrix |
-| `src/engine` | Risk model, portfolio analysis, stress tests and live validation. No interface code |
+| `src/engine` | Risk model, portfolio analysis, history, stress tests, comparison and live validation. No interface code |
 | `src/analytics` | Price import and everything calculated from a return series |
-| `src/simulations` | Monte Carlo, and the web worker that runs long calculations |
+| `src/simulations` | Monte Carlo, and how long calculations are divided and run in web workers |
 | `src/optimization` | Mean-variance optimizer |
 | `src/research` | External references, kept apart from the deck’s content |
-| `src/charts`, `src/components`, `src/pages`, `src/styles` | Interface |
+| `src/jury` | The single-file version: seven sections, two side panels, the printable dossier |
+| `src/charts`, `src/components`, `src/pages`, `src/styles` | Charts, shared controls, and the full site’s pages |
 | `src/utils` | State and browser storage, routes, formatting, CSV and PDF export |
-| `tests` | Engine tests, with reference values from SciPy and scikit-learn |
+| `tests` | Engine tests. `validation.json` holds the figures recalculated by `scripts/validate.py` |
+| `scripts` | Price download, independent recalculation, browser check, PDF |
 
 Data flows one way: `data` → `engine` → `pages`. State holds only what a visitor can change (weights, capital, assumption overrides, shock, saved scenarios, price file). Everything else is recalculated from it, so two pages cannot disagree.
 
-## How the site is organised
+## How the full site is organised
 
 The overview is one long page that tells the story: 1,000 simulated years, key figures, capital against risk, Black Swans, track record, your own mix. The tools sit behind it in six menu groups. The second bar links the parts of a long page, or the pages of a group.
 
@@ -44,19 +46,31 @@ The source publishes portfolio results, not the data behind them. The platform r
 
 Any of these can be replaced by the visitor, or by a price file: covariance is then half Ledoit–Wolf and half EWMA (λ 0.97), as in the deck. Past average returns are never used as expected returns.
 
-## Real-price engine (jury version)
+## The single-file version
+
+It starts on real prices. The user’s own file, once imported, replaces them everywhere; the report calibration stays available. The basis in use is written under every section.
 
 | File | Job |
 |---|---|
-| `scripts/instruments.mjs` | Tickers, expected names and declared proxies |
-| `scripts/ingest.mjs`, `ingest-lib.mjs` | Download, checks, conversion to euro, log |
-| `src/engine/market.ts` | Returns, covariance (sample, Ledoit-Wolf, half Ledoit-Wolf and half EWMA), positive-definite check, historical runs, crises |
-| `src/engine/bl.ts` | Prior, views, Ω, posterior, tracking error |
-| `src/engine/blRun.ts` | One Black-Litterman run, shared by the slide and the dossier |
-| `src/jury/shared.ts` | Slide settings that the dossier must reproduce |
-| `src/jury/Dossier.tsx`, `print.css` | Printable A4 sheets |
-| `scripts/pdf.mjs` | Dossier to PDF, with layout checks |
-| `src/simulations/multivariate.ts` | Monte Carlo on all 24 instruments: Cholesky with normal or Student-t, or block bootstrap |
+| `scripts/instruments.mjs`, `ingest.mjs`, `ingest-lib.mjs` | Tickers and declared proxies; download, checks, conversion to euro, log |
+| `src/engine/dataset.ts` | Turns a user’s CSV into the same weekly shape, or refuses it with the reason |
+| `src/engine/market.ts` | Returns, covariance (sample, Ledoit-Wolf, half Ledoit-Wolf and half EWMA), positive-definite check, historical runs, real crises |
+| `src/engine/regimes.ts` | Correlations in calm and turbulent weeks, with the value expected if nothing had changed; similarity order |
+| `src/engine/bl.ts`, `blRun.ts` | Prior, views, Ω, posterior, Σ + M, tracking error; one complete run and its sensitivity to confidence |
+| `src/engine/stress.ts`, `swan.ts` | Hypothetical shocks, the eight-factor shock, size of an event, the put and the year seen through it |
+| `src/engine/compare.ts` | The same measures for every setup, on shared prices, shock and costs |
+| `src/simulations/multivariate.ts` | Monte Carlo on all 24 instruments: normal, Student-t or block bootstrap |
+| `src/utils/store.ts`, `src/jury/shared.ts` | Portfolio state; settings of the sections. Both are checked when read back from the browser |
+| `src/jury/sheets.tsx`, `Dossier.tsx`, `print.css` | The A4 sheets, their shell and print styles |
 
-Expected returns never come from past prices: they are the ones implied by the report's 8.3%. Prices only drive risk, history, crises and the bootstrap.
+Expected returns never come from past prices: they are the ones implied by the report’s 8.3%. Prices only drive risk, history, crises, tails and the bootstrap.
+
+**Long calculations.** `simulations/perform.ts` cuts a task into pieces and `utils/useTask.ts` hands them to at most four workers. Each path has its own random stream, so the result does not depend on the number of pieces or workers. Where a browser forbids workers, the same pieces run one after the other in the page.
+
+**Presentation.** Each section is a grid as tall as the window, and the root font size scales with it. Charts take the space that is left; what does not fit on a slide is left out, never cut.
+
+**Print.** The dossier is a separate set of fixed sheets, not the screen on paper. `scripts/pdf.mjs` stops when something is cut, overlapping, empty or outside its sheet.
+
+**Checks.** `npm test` compares the engine with the Python recalculation. `npm run check` uses the built page like a person would and compares what it shows with the same figures.
+
 To try the page with test prices, set `MARKET_FILE` and `OUT_FILE`; such a build cannot write `UNICA.html`.
