@@ -63,15 +63,15 @@ function Hole({ children }: { children: ReactNode }) {
 export const Core = ({ value, name, more }: { value: ReactNode; name: ReactNode; more?: ReactNode }) => <><b>{value}</b><span>{name}</span>{more && <small>{more}</small>}</>;
 
 export interface Slice { id: string; name: string; value: number; color: string }
-export function Donut({ data, center, onPick, selected, size = 220 }: { data: Slice[]; center: ReactNode; onPick?: (id: string) => void; /** Stays lit until something else is picked. */ selected?: string | null; /** The widest it gets. */ size?: number }) {
+export function Donut({ data, center, onPick, onHover, selected, size = 220 }: { data: Slice[]; center: ReactNode; onPick?: (id: string) => void; /** Told which slice the pointer is on, to light the same thing elsewhere. */ onHover?: (id: string | null) => void; /** Stays lit until something else is picked. */ selected?: string | null; /** The widest it gets. */ size?: number }) {
   const { f: z } = useAx();
   const [at, setAt] = useState<number | null>(null);
   const cur = at === null ? null : data[at], lit = cur?.id ?? selected ?? null;
   return (
-    <div className="donut" data-hole={HOLE} style={{ maxWidth: size * z }} onMouseLeave={() => setAt(null)}>
+    <div className="donut" data-hole={HOLE} style={{ maxWidth: size * z }} onMouseLeave={() => { setAt(null); onHover?.(null); }}>
       <Box h={size * z} label={data.map((d) => `${d.name} ${pct(d.value)}`).join(', ')}>
         <PieChart margin={{ top: 0, right: 0, bottom: 0, left: 0 }}>
-          <Pie data={data} dataKey="value" nameKey="name" innerRadius={`${HOLE * 100}%`} outerRadius="100%" stroke="#fff" strokeWidth={2} startAngle={90} endAngle={-270} isAnimationActive={false} onMouseEnter={(_, i) => setAt(i)}
+          <Pie data={data} dataKey="value" nameKey="name" innerRadius={`${HOLE * 100}%`} outerRadius="100%" stroke="#fff" strokeWidth={2} startAngle={90} endAngle={-270} isAnimationActive={false} onMouseEnter={(_, i) => { setAt(i); onHover?.(data[i].id); }}
             onClick={(_, i) => onPick?.(data[i].id)} className={onPick ? 'cursor-pointer' : ''}>
             {data.map((d) => <Cell key={d.id} fill={d.color} fillOpacity={lit === null || lit === d.id ? 1 : 0.3} />)}
           </Pie>

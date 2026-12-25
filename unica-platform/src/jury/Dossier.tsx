@@ -59,7 +59,7 @@ export function Dossier({ p }: { p: Portfolio }) {
   const covid = p.market && a ? replay(p.market, CRISES[0], a.w, p.slippage / 1e4, 26) : null, risk = a ? pillarRisk(a) : [], alone = a && p.model ? dot(a.w, p.model.vols) : 0, breach = a && p.model ? shockAt(a.w, p.model.vols, a.risk.vol, LIMITS.vol / 100) : null;
   const top = PILLARS.map((x, i) => ({ x, r: risk[i] })).sort((u, v) => v.r - u.r).slice(0, 3);
   const Sheet = (n: number, section: string, content: ReactNode, cls = '') => (
-    <section key={n} className={`sheet ${cls}`} aria-label={`Pagina ${n}: ${section}`}><header className="sheet-top"><span>UNICA, Resilient Growth</span><span>{section}</span></header><div className="sheet-body">{content}</div><footer className="sheet-foot"><span>{DISCLAIMER}</span><span>{n} / {total}</span></footer></section>
+    <section key={n} className={`sheet ${cls}`} aria-label={`Pagina ${n}: ${section}`}><header className="sheet-top"><span>Resilient Growth</span><span>{section}</span></header><div className="sheet-body">{content}</div><footer className="sheet-foot"><span>{DISCLAIMER}</span><span>{n} / {total}</span></footer></section>
   );
   /** Share of the capital that changes hands in one of the Black-Litterman cases. */
   const half = (name: string) => (lab?.sens.find((x) => x.name === name)?.traded ?? 0) / 2;

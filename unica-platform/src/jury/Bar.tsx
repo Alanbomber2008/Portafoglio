@@ -5,7 +5,7 @@ import { dossier, href, SLIDES, step, type Place, type SlideId } from './routes'
 import { restoreAll, useChanged } from './shared';
 
 /** What stands beside the menu, from the fullest arrangement to the barest. */
-const SHAPES = [['brand', 'names', 'mode'], ['brand', 'pick', 'mode'], ['brand', 'pick'], ['pick']];
+const SHAPES = [['names', 'mode'], ['pick', 'mode'], ['pick']];
 /**
  * The fullest arrangement that fits on one line, so that nothing in the bar can wrap, touch or leave the screen. The pieces are
  * measured as they come out, on a copy that nobody sees: a phone can enlarge the letters alone, and no width written in the
@@ -69,7 +69,6 @@ export function Bar({ at, p, go, open }: { at: Place; p: Portfolio; go: (id: Sli
   const real = p.basis === 'market' && !!p.market && !!p.imported;
   const here = at.doc ? 'Dossier PDF' : SLIDES[n].short, labels = [...SLIDES.map((s) => s.short as string), 'Dossier PDF'];
   const pieces: Record<string, ReactNode> = {
-    brand: <strong className="brand">UNICA</strong>,
     names: <nav aria-label="Sezioni" className="mods">{SLIDES.map((s) => <a key={s.id} href={href(s.id, at.show)} aria-current={s.id === at.id && !at.doc ? 'page' : undefined}>{s.short}</a>)}</nav>,
     // The list is the one of the device. Over it stands the name alone, in a space as wide as the longest: the arrows never move.
     pick: <div className="pick">

@@ -1,4 +1,4 @@
-import { Activity, Component, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Activity, Component, startTransition, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Swell, Zoom } from '../charts/charts';
 import { DenseMode, Notice } from '../components/ui';
 import { isReconciled, normalise, totalWeight } from '../engine/portfolio';
@@ -36,6 +36,14 @@ export function App() {
   const n = SLIDES.findIndex((s) => s.id === at.id);
   const go = useCallback((id: SlideId, show: boolean) => { location.hash = href(id, show); }, []);
   const first = useRef(true);
+  // The next section is prepared while nobody is doing anything, so that turning the page finds it ready.
+  // Not the history: its four long charts cannot be measured unseen, and coming to light all at once they would hold back even the title.
+  useEffect(() => {
+    const id = SLIDES[n + 1]?.id;
+    if (!id || id === 'rischio' || at.doc) return;
+    const t = setTimeout(() => startTransition(() => setSubs((x) => (id in x ? x : { ...x, [id]: '' }))), 900);
+    return () => clearTimeout(t);
+  }, [n, at.doc]);
 
   useEffect(() => {
     document.title = at.doc ? 'UNICA – Dossier quantitativo' : `${SLIDES[n].title} – UNICA`;
@@ -65,6 +73,19 @@ export function App() {
     window.addEventListener('keydown', print);
     return () => window.removeEventListener('keydown', print);
   }, []);
+  // On a touch screen a wide, flat swipe turns the section, unless it starts on something that itself moves sideways.
+  useEffect(() => {
+    let from: { x: number; y: number; t: number } | null = null;
+    const down = (e: TouchEvent) => { const t = e.touches[0], own = (e.target as Element).closest?.('input, select, canvas, dialog, .bar, .chart, .scroll-x, [role=application]'); from = e.touches.length === 1 && !own && !drawer ? { x: t.clientX, y: t.clientY, t: e.timeStamp } : null; };
+    const up = (e: TouchEvent) => {
+      const t = e.changedTouches[0], dx = from ? t.clientX - from.x : 0, dy = from ? Math.abs(t.clientY - from.y) : 0, { id, show, doc } = parse(location.hash);
+      if (from && !doc && Math.abs(dx) > 70 && dy < Math.abs(dx) / 3 && e.timeStamp - from.t < 600) go(step(id, dx < 0 ? 1 : -1), show);
+      from = null;
+    };
+    document.addEventListener('touchstart', down, { passive: true });
+    document.addEventListener('touchend', up, { passive: true });
+    return () => { document.removeEventListener('touchstart', down); document.removeEventListener('touchend', up); };
+  }, [go, drawer]);
   const scale = useScale(at.show), [swell, probe] = useSwell();
   useLayoutEffect(() => { const page = document.documentElement; page.classList.toggle('presenting', at.show); page.style.fontSize = scale === 1 ? '' : `${16 * scale}px`; }, [at.show, scale]);
   useEffect(() => {

@@ -3,7 +3,7 @@ import { Lines } from '../charts/charts';
 import { Shifts } from '../charts/Shifts';
 import { Notice, Scroll, Seg, Swatch } from '../components/ui';
 import { HOLDINGS, LIMITS, ORIGINAL_WEIGHTS, PILLAR, PILLARS, PUBLISHED, VIEWS } from '../data/portfolio';
-import { omega, PUBLISHED_VIEWS, VIEW_ROWS, type ViewSet } from '../engine/bl';
+import { omega, posterior, PUBLISHED_VIEWS, VIEW_ROWS, type ViewSet } from '../engine/bl';
 import { BL_DEFAULT, blProblem, blSetup, blStats, blUntouched, roundWeights, SWEEP, sweepProblems } from '../engine/blRun';
 import { over } from '../engine/compare';
 import { dot } from '../engine/linalg';
@@ -69,6 +69,12 @@ export function BlackLitterman() {
   const label = (h: (typeof HOLDINGS)[number]) => shortName(h.id);
   const pull = (id: string) => views[id].on && views[id].confidence > 0;
   const names = by === 'view' ? HELD.map((v) => ({ id: v.id, name: show && pull(v.id) ? `${ABOUT[v.id].name}, fiducia ${pct(views[v.id].confidence, 0)}` : ABOUT[v.id].name, color: PILLAR[ABOUT[v.id].pillar].color })) : by === 'pillar' ? PILLARS : HOLDINGS.map((h) => ({ id: h.id, name: label(h), color: PILLAR[h.pillar].color }));
+  // Each view against what the others, alone, would do to the same combination of holdings.
+  const pulls = on.length < 2 ? [] : on.map((v) => {
+    const row = VIEW_ROWS[v.id], q = views[v.id].q, from = dot(row, prior) * 100, to = dot(row, mu) * 100;
+    return { id: v.id, name: ABOUT[v.id].name, q, from, to, others: dot(row, posterior(base.cov, prior, { ...views, [v.id]: { ...views[v.id], on: false } }, tau)) * 100, away: Math.abs(to - q) - Math.abs(from - q) };
+  });
+  const against = pulls.reduce<(typeof pulls)[number] | null>((a, x) => (x.away > Math.max(0.05, a?.away ?? 0) ? x : a), null);
   const returns = (by === 'view' ? HELD.map((v) => [dot(VIEW_ROWS[v.id], prior) * 100, dot(VIEW_ROWS[v.id], mu) * 100]) : by === 'pillar' ? PILLARS.map((x) => [inPillar(x.id, prior), inPillar(x.id, mu)]) : HOLDINGS.map((_, i) => [prior[i] * 100, mu[i] * 100])) as [number, number][];
   const shares = (by === 'pillar' ? PILLARS.map((x) => [x.weight, over(w, (h) => h.pillar === x.id) * 100]) : HOLDINGS.map((h, i) => [h.weight, w[i] * 100])) as [number, number][];
   const set = (id: string, patch: Partial<ViewSet[string]>) => setViews((s) => ({ ...s, [id]: { ...s[id], ...patch } }));
@@ -88,7 +94,7 @@ export function BlackLitterman() {
         { label: 'View', value: `${on.length} su ${VIEWS.length}`, sub: edited ? `${edited} ${edited === 1 ? 'modificata' : 'modificate'} da te` : 'opinioni del team', hint: 'Opinioni sui rendimenti a 12 mesi. Due di quelle pubblicate riguardano strumenti che il portafoglio non ha' },
         { label: 'Fiducia media', value: pct(trust, 0), sub: on.length ? `da ${num(Math.min(...on.map((v) => views[v.id].confidence)), 0)} a ${pct(Math.max(...on.map((v) => views[v.id].confidence)), 0)}` : 'nessuna view attiva', hint: `La fiducia di ogni view decide quanto il prior si sposta verso di essa (τ ${num(tau, tau < 0.01 ? 3 : 2)})` },
         { label: 'Posterior', value: frac(o.ret), sub: untouched ? 'il rendimento del report' : 'rendimento dopo le view', hint: `Rendimento atteso dei pesi originali dopo le view: ${signed(o.ret - start.ret, points(o.ret - start.ret))} sul prior` },
-        { label: 'Portafoglio ottimo', value: untouched ? '0%' : frac(n.traded / 2), sub: untouched ? 'da spostare, per costruzione' : 'del capitale da spostare', hint: `Quanto capitale passerebbe da uno strumento all’altro. Rendimento atteso dei pesi ottimi ${frac(n.ret)}, Sharpe ${num(n.sharpe)}` },
+        { label: 'Portafoglio ottimo', value: untouched ? '0%' : frac(n.traded / 2), sub: untouched ? 'da spostare' : 'del capitale da spostare', hint: `Quanto capitale passerebbe da uno strumento all’altro.${untouched ? ' Zero per costruzione: il prior è ricavato da questi pesi.' : ''} Rendimento atteso dei pesi ottimi ${frac(n.ret)}, Sharpe ${num(n.sharpe)}` },
       ]}
       title="Dalle view ai pesi" kind="estimated" pickFor="lead" pick={<Seg label="Dettaglio" value={by} onChange={setBy} options={[{ id: 'view', label: 'View' }, { id: 'pillar', label: 'Pilastri' }, { id: 'holding', label: 'Strumenti' }]} />}
       controls={<>
@@ -115,6 +121,8 @@ export function BlackLitterman() {
             { key: 't', cells: ['Tracking error sull’originale', '–', frac(n.te), ''] }, { key: 'q', cells: ['Capitale da spostare', '–', frac(n.traded / 2), eur((n.traded / 2) * p.capital)] }, { key: 'c', cells: ['Costo degli scambi', '–', eur(cost * p.capital), `${num(cost * 1e4, 1)} punti base`] }]} /></Scroll>
             <p className="hint">Capitale da spostare: metà di acquisti più vendite. Il costo si applica a entrambi.</p>
             {!show && <Scroll><table className="tbl"><caption className="sr-only">Gli strumenti che cambiano peso, dal più scambiato</caption><thead><tr><th>Che cosa si scambia</th><th className="num">Peso originale</th><th className="num">Peso ottimo</th><th className="num">Differenza</th><th className="num">In euro</th></tr></thead><tbody>{trades.map(({ h, i, d }) => <tr key={h.id}><td><Swatch color={PILLAR[h.pillar].color} />{label(h)}</td><td className="num">{pct(h.weight, 2)}</td><td className="num">{pct(w[i] * 100, 2)}</td><td className="num">{signed(d, num(d))}</td><td className="num">{signed(d, eur((d * p.capital) / 100))}</td></tr>)}</tbody></table></Scroll>}</> }]),
+        ...(pulls.length ? [{ id: 'trascino', title: 'Effetto tra view', kind: 'estimated' as const, answer: against ? `${against.name}: view ${pct(against.q)}, ma le altre lo portano da ${pct(against.from)} a ${pct(against.others)}; insieme ${pct(against.to)}.` : 'Ogni rendimento si avvicina alla propria view.',
+          body: () => <><Scroll><Table caption="Rendimento atteso con le sole altre view, e poi aggiungendo la propria" head={['', 'Prior', 'Con le altre view', 'Propria view', 'Posterior']} rows={pulls.map((x) => ({ key: x.id, cells: [x.name, pct(x.from), pct(x.others), pct(x.q), pct(x.to)] }))} /></Scroll><p className="hint">Una view sposta anche gli strumenti che si muovono insieme al suo. Aggiungere la propria avvicina sempre il risultato a quell’opinione, ma non sempre rispetto al prior.</p></> }] : []),
         { id: 'fiducia', title: 'Se la fiducia fosse un’altra', kind: 'hypothetical', answer: sweep.error ?? (none === null || half === null ? busy : moved === 'all' ? `Senza view si sposterebbe ${the('il', frac(none))} del capitale; con fiducia dimezzata ${the('il', frac(half))}.` : `Con fiducia al 50% in «${HELD.find((v) => v.id === moved)!.label}» si sposterebbe ${the('il', frac(half))} del capitale.`),
           body: () => <>{!show && <select className="field w-auto" aria-label="Fiducia da variare" value={moved} onChange={(e) => setMoved(e.target.value)}><option value="all">In tutte le view</option>{HELD.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}</select>}
             <div className={`plot ${swept ? '' : 'stale'}`}>{path ? <Keep on={[path, show, moved]}><Named y="Peso ottimo dei pilastri" x={moved === 'all' ? 'Quota mantenuta di ogni fiducia' : 'Fiducia di questa view'}><Lines numericX height={250} label="Peso ottimo dei pilastri al variare della fiducia" data={path} series={PILLARS.map((x) => ({ key: x.id, name: x.name, color: x.color }))} fmt={(v) => pct(v, v % 1 ? 1 : 0)} xFmt={(x) => pct(Number(x), 0)} /></Named></Keep> : <div className="empty">{sweep.error ?? busy}</div>}</div>

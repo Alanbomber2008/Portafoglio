@@ -16,6 +16,13 @@ const solve = (mu: number[]) => {
 };
 
 describe('Black-Litterman', () => {
+  it('adding a view always brings its own combination closer to it, by no more than the whole way', () => {
+    for (const [id, v] of Object.entries(PUBLISHED_VIEWS)) if (VIEW_ROWS[id]) {
+      const at = (views: typeof PUBLISHED_VIEWS) => dot(VIEW_ROWS[id], posterior(m.cov, prior, views)) - v.q / 100;
+      const without = at({ ...PUBLISHED_VIEWS, [id]: { ...v, on: false } }), share = at(PUBLISHED_VIEWS) / without;
+      expect(share, id).toBeGreaterThanOrEqual(0); expect(share, id).toBeLessThan(1);
+    }
+  });
   it('returns the published portfolio at the published views', () => {
     posterior(m.cov, prior, PUBLISHED_VIEWS).forEach((x, i) => expect(x).toBeCloseTo(m.mu[i], 10));
     solve(posterior(m.cov, prior, PUBLISHED_VIEWS)).forEach((w, i) => expect(w * 100).toBeCloseTo(HOLDINGS[i].weight, 1));

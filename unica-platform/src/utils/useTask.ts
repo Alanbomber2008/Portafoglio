@@ -27,14 +27,15 @@ export function useTask<R>() {
   const run = useCallback((task: Task) => {
     stop();
     set((s) => ({ ...s, busy: true, progress: 0, error: null }));
-    const { parts, join } = divide(task), crew = new Set<Worker>();
+    const { parts, join, last } = divide(task), crew = new Set<Worker>();
     let got: unknown[] = [], next = 0, left = parts.length, timer = 0;
     const leave = () => { clearTimeout(timer); crew.forEach((w) => w.terminate()); crew.clear(); };
     cancel.current = leave;
     const finish = (r: Reply) => { leave(); cancel.current = () => {}; set({ busy: false, progress: 0, result: r.ok ? (r.result as R) : null, error: r.ok ? null : r.error, done: task }); };
-    // Files one piece. True while others are missing.
-    const keep = (k: number, r: Reply) => {
+    // Files one piece. True while others are missing. The worker that brings the last one also joins them all.
+    const keep = (k: number, r: Reply, w?: Worker) => {
       if (r.ok) got[k] = r.result;
+      if (r.ok && left === 1 && w && last) { left = 0; crew.add(w); w.onmessage = (e: MessageEvent<Reply>) => { crew.delete(w); finish(e.data); rest(w); }; w.postMessage(last(got)); return null; }
       if (!r.ok || !--left) { finish(r.ok ? attempt(() => join(got)) : r); return false; }
       const progress = Math.floor(100 * (1 - left / parts.length));
       set((s) => (s.progress === progress ? s : { ...s, progress }));
@@ -52,7 +53,7 @@ export function useTask<R>() {
       if (next >= parts.length) return rest(w);
       const k = next++;
       crew.add(w);
-      w.onmessage = (e: MessageEvent<Reply>) => { crew.delete(w); if (keep(k, e.data)) feed(w); else rest(w); };
+      w.onmessage = (e: MessageEvent<Reply>) => { crew.delete(w); const more = keep(k, e.data, w); if (more) feed(w); else if (more === false) rest(w); };
       w.onerror = (e) => { e.preventDefault?.(); give(); };
       w.postMessage(parts[k]);
     };

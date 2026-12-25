@@ -163,7 +163,8 @@ Un revisore ha ricalcolato le cifre nuove sulla pagina finita, con codice propri
 
 ## 6. Che cosa resta aperto
 
-- **Mandato e cursori (alta).** Con «Mantieni il totale al 100%» quasi ogni spostamento di un pilastro supera un limite, perché tre sono già al massimo. Il sito lo segnala in ogni sezione, ma non propone il portafoglio ammesso più vicino.
+- **Mandato e cursori: risolto.** Quasi ogni spostamento di un pilastro supera un limite. Ora il titolo di Struttura dice quali, e «Riporta nei limiti» trova i pesi più vicini (minima somma dei quadrati delle differenze) che rispettano tutti e sei i limiti, volatilità compresa. Prove in `tests/nearest.test.ts`.
+- **View che si trascinano: spiegato.** Il rendimento del rame sale (6,5% → 6,8%) pur con una view del 5%, perché le altre view da sole lo porterebbero al 7,9%. Non è un errore del modello; Black-Litterman ora lo mostra in «Effetto tra view».
 - **Prior di mercato (alta).** Con pesi di mercato al posto del prior ricostruito l'ottimo si allontana dai pesi del team. Il sito offre solo «Pesi uguali» come alternativa.
 - **Scenari ipotetici (alta).** Restano ipotesi del progetto; alcuni sono più miti di crisi avvenute (petrolio e difesa nel COVID).
 - **Scelta degli strumenti (alta).** È stata fatta conoscendo i risultati. Nessun calcolo può correggerlo.

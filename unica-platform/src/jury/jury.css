@@ -27,7 +27,8 @@ html:not(.presenting, .dossier) { overflow-y: scroll; }
 /* One line, always: Bar.tsx measures the pieces and shows the fullest arrangement that fits. */
 .bar-row { display: flex; align-items: center; gap: 0.75rem; min-height: 46px; }
 .bar :focus-visible, .pick-name:has(:focus-visible) { outline: 2px solid #fff; outline-offset: -2px; }
-.brand { font: 500 1.15rem/1 var(--font-serif); padding-right: 0.35rem; }
+/* The first name lines up with the titles below. */
+.at-names { margin-left: -0.65rem; }
 .mods { display: flex; }
 .mods a { padding: 0.8rem 0.65rem; color: #c3d3e4; text-decoration: none; white-space: nowrap; font-weight: 550; font-size: 0.88rem; }
 .mods a:hover, .mods a[aria-current] { color: #fff; }
@@ -388,7 +389,7 @@ kbd, code { font: 550 0.82rem/1 var(--font-sans); background: var(--color-ivory)
   .stage.with-controls { grid-template: 'controls lead' auto 'controls alerts' auto 'controls asks' 1fr / 300px minmax(0, 1fr); }
   .with-controls > .controls { grid-area: controls; align-self: start; position: sticky; top: 60px; max-height: calc(100dvh - 72px); overflow-y: auto; }
   /* The ring stands level with the rows it sums up, and stays there when a line below is opened. */
-  .with-controls > .controls:has(.donut) { min-height: min(100dvh - 11.1rem, 38rem + var(--asks) * 2.43rem); align-content: safe center; }
+  .with-controls > .controls:has(.donut) { --tall: min(100dvh - 11.1rem, 38rem + var(--asks) * 2.43rem); min-height: var(--tall); /* Counted from the top, so that it does not move when buttons appear below it. */ padding-top: max(0.85rem, (var(--tall) - 26rem) / 2); }
   .controls .donut { margin-bottom: 0.9rem; }
   .with-controls > .lead { grid-area: lead; }
   .with-controls > .alerts { grid-area: alerts; }
@@ -667,3 +668,10 @@ kbd, code { font: 550 0.82rem/1 var(--font-sans); background: var(--color-ivory)
 .bar .fine { flex: 1 1 0; min-width: 0; text-align: right; color: #c3d3e4; font-size: 0.82rem; white-space: nowrap; }
 .bar .fine + .tools { margin-left: 0.5rem; }
 @media (max-width: 999px) { .bar .fine { display: none; } }
+/* A section arrives softly; the shared rule for reduced motion switches this off. */
+.topic { animation: arrive 0.18s ease-out; }
+@keyframes arrive { from { opacity: 0.3; } }
+.book > ul > li { transition: opacity 0.15s; }
+.book.has-hot > ul > li:not(.is-hot) { opacity: 0.45; }
+.controls .fix { display: grid; gap: 0.4rem; }
+.controls .fix .btn { justify-content: center; }

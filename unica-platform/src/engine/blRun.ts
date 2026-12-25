@@ -1,6 +1,6 @@
 import { HOLDINGS, LIMITS, PUBLISHED, VIEWS } from '../data/portfolio';
 import { CLASSES } from '../pages/shared';
-import type { Problem } from '../optimization/optimizer';
+import { optimise, type Problem } from '../optimization/optimizer';
 import { equilibrium, impliedAversion, posterior, predictiveCov, PUBLISHED_VIEWS, reconstructPrior, trackingError, type ViewSet } from './bl';
 import { dot, matVec, type Mat, type Vec } from './linalg';
 import { IDS, ORIGINAL_VEC, type RiskModel } from './model';
@@ -30,6 +30,22 @@ export function roundWeights(w: Vec): Record<string, number> {
   const r = w.map((x) => Math.round(x * 1e6) / 1e4), big = r.indexOf(Math.max(...r));
   r[big] = +(r[big] + 100 - r.reduce((a, b) => a + b, 0)).toFixed(4);
   return Object.fromEntries(IDS.map((id, i) => [id, r[i]]));
+}
+/**
+ * The closest weights that respect every limit of the mandate, volatility included: the least sum of squared changes.
+ * Closeness alone fixes the weights; when volatility is still too high, risk is given just enough say to bring it back. Null when nothing fits.
+ */
+export function nearestWithin(w: Vec, cov: Mat): Vec | null {
+  // A hair inside the limit, so that rounding the weights cannot cross it.
+  const cap = LIMITS.vol / 100 - 1e-5;
+  const at = (k: number) => { const r = optimise(blProblem(cov.map((row, i) => row.map((x, j) => k * x + (i === j ? 1 : 0))), w, true), { type: 'riskAversion', value: 1 }, 1); return r.ok ? r.best.w : null; };
+  const vol = (x: Vec) => Math.sqrt(dot(x, matVec(cov, x)));
+  let best = at(0);
+  if (!best || vol(best) <= cap) return best;
+  let lo = 0, hi = 1;
+  for (best = at(hi); best && vol(best) > cap; best = at(hi)) { lo = hi; hi *= 4; if (hi > 1e4) return null; }
+  for (let i = 0; i < 14 && best; i++) { const mid = (lo + hi) / 2, x = at(mid); if (!x) return null; if (vol(x) > cap) lo = mid; else { hi = mid; best = x; } }
+  return best;
 }
 /** `traded` adds purchases and sales; one-way turnover is half of it. */
 export function blStats(cov: Mat, mu: Vec, w: Vec) {
