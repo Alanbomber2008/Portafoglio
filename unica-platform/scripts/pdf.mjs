@@ -4,7 +4,7 @@
  *   npm run pdf                                   the dossier with the report's own settings
  *   npm run pdf -- --autori "…" --corso "…" --docente "…" --data "…"      names on the cover
  *
- * Needs Playwright (see browser.mjs). Without it, open UNICA.html, press "PDF" and save from the browser: the sheets are the same.
+ * Needs Playwright (see browser.mjs). Without it, open UNICA.html, choose Menu, then "Dossier PDF", and save from the browser: the sheets are the same.
  */
 import { existsSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -16,7 +16,7 @@ const { values: o } = parseArgs({ options: Object.fromEntries(['autori', 'corso'
 const from = resolve(o.in ?? 'UNICA.html'), to = resolve(o.out ?? 'UNICA-dossier.pdf');
 if (!existsSync(from)) { console.error(`Manca ${from}: esegui prima npm run build:giuria.`); process.exit(1); }
 
-const browser = await launch('In alternativa usa il pulsante PDF nella pagina.');
+const browser = await launch('In alternativa scegli Menu, poi Dossier PDF, nella pagina.');
 const faults = [];
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce', locale: 'it-IT', deviceScaleFactor: 2 });

@@ -99,5 +99,5 @@
   .sheet:last-child { break-after: auto; }
   /* The browser menu cannot be intercepted: say where the printable version is, rather than print empty charts. */
   html:not(.dossier-ready) body > * { display: none; }
-  html:not(.dossier-ready) body::before { content: 'Per stampare o salvare in PDF premi il pulsante PDF in alto nella pagina: prepara il dossier completo.\A Progetto didattico, non consulenza finanziaria.'; white-space: pre-line; display: block; padding: 25mm; font: 500 18px/1.6 var(--font-sans); }
+  html:not(.dossier-ready) body::before { content: 'Per stampare o salvare in PDF apri il Menu in alto nella pagina e scegli Dossier PDF: prepara il dossier completo.\A Progetto didattico, non consulenza finanziaria.'; white-space: pre-line; display: block; padding: 25mm; font: 500 18px/1.6 var(--font-sans); }
 }

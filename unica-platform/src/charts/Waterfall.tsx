@@ -15,7 +15,7 @@ export function Waterfall({ steps, total, totalName = 'Totale', fmt, open, onOpe
   return (
     <ul className="falls">
       {rows.map((r) => <Fragment key={r.id}>
-        <li>{r.items.length && onOpen ? <button type="button" className="fall" aria-expanded={open === r.id} onClick={() => onOpen(open === r.id ? null : r.id)}><span><Swatch color={r.color} />{r.name}</span>{bar(r.from, r.to, tone(r.value), true)}<b>{fmt(r.value)}</b></button> : <div className="fall"><span><Swatch color={r.color} />{r.name}</span>{bar(r.from, r.to, tone(r.value), true)}<b>{fmt(r.value)}</b></div>}</li>
+        <li>{r.items.length && onOpen ? <button type="button" className="fall" aria-expanded={open === r.id} onClick={() => onOpen(open === r.id ? null : r.id)}><span><Swatch color={r.color} />{r.name}</span>{/* Opened, its parts carry the thread down to the next step. */ bar(r.from, r.to, tone(r.value), open !== r.id)}<b>{fmt(r.value)}</b></button> : <div className="fall"><span><Swatch color={r.color} />{r.name}</span>{bar(r.from, r.to, tone(r.value), true)}<b>{fmt(r.value)}</b></div>}</li>
         {open === r.id && r.items.map((q) => <li key={q.id}><div className="fall fall-item"><span>{q.name}{q.note && <small>{q.note}</small>}</span>{bar(q.from, q.to, tone(q.value), true)}<span>{fmt(q.value)}</span></div></li>)}
       </Fragment>)}
       <li><div className="fall fall-total"><span>{totalName}</span>{bar(0, total, 'is-total', false)}<b>{fmt(total)}</b></div></li>

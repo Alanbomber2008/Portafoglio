@@ -80,4 +80,4 @@ export function withoutExtremes(rets: number[], upTo: number) {
   return { best: drop([...s].reverse()), worst: drop(s) };
 }
 
-export const shortName = (id: string) => HOLDINGS.find((h) => h.id === id)!.name.replace(' (iShares)', '').replace(' (Invesco)', '').replace(' (ADR)', '').replace('EUR Inflation-Linked Govt', 'EUR Inflazione').replace('EUR Govt Bond', 'EUR Govt').replace(' Networks', '').replace(' Hathaway B', '').replace(' Electric', '');
+export const shortName = (id: string) => HOLDINGS.find((h) => h.id === id)!.name.replace(' (iShares)', '').replace(' (Invesco)', '').replace(' (ADR)', '').replace('Titoli di Stato indicizzati', 'Stato indicizzati').replace('Titoli di Stato 1–3 anni', 'Stato 1–3 anni').replace(' Networks', '').replace(' Hathaway B', '').replace(' Electric', '');

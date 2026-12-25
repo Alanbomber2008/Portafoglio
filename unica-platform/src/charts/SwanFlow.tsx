@@ -1,7 +1,8 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useContext, useLayoutEffect, useRef, useState } from 'react';
 import { HOLDINGS, PILLARS } from '../data/portfolio';
 import { recovery, readSwan, scaleShock, shortName, swanName } from '../engine/swan';
 import { useDense } from '../components/ui';
+import { Swell } from './charts';
 import type { Analysis } from '../engine/portfolio';
 import { tailProbability } from '../engine/risk';
 import { runStress, SCENARIOS } from '../engine/stress';
@@ -17,7 +18,7 @@ export const withinMonth = (total: number, a: Analysis) => { const month = 1 / 1
 
 /** One event, followed through the pillars to each holding. Ribbon width is money lost or gained. */
 export function SwanFlow({ p, a, fill, bare, links = true }: { p: Portfolio; a: Analysis; /** Takes the height that the page leaves free. */ fill?: boolean; /** The drawing alone: the choice of the event and its figures stand elsewhere on the page. */ bare?: boolean; /** The names lead to their pages, where there are any. */ links?: boolean }) {
-  const dense = useDense();
+  const dense = useDense(), swell = useContext(Swell);
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 1000, h: 0 });
   const [on, setOn] = useState<string | null>(null);
@@ -38,7 +39,8 @@ export function SwanFlow({ p, a, fill, bare, links = true }: { p: Portfolio; a: 
   const small = W < 620, gap = dense ? 8 : 13, pad = 6, breaks = Math.max(0, sums.filter(({ x }) => rows.some((q) => q.h.pillar === x.id)).length - 1);
   const RH = fill && size.h ? Math.max(12, (size.h - 2 * pad - breaks * gap) / rows.length) : dense && !small ? 18 : 24;
   const k = fill ? Math.min((RH - 2) / top, (0.7 * RH * rows.length) / (gross || 1)) : Math.min(17 / top, 320 / (gross || 1));
-  const x1 = small ? 78 : W * 0.34, x2 = small ? W - 178 : W * 0.7;
+  // The names keep the room they need however large the device writes them; the ribbons take what is left.
+  const x2 = small ? Math.max(70, W - 176 * swell) : W * 0.7, x1 = small ? x2 * 0.45 : W * 0.34;
   let y = pad;
   const right = rows.map((q, i) => { if (i && q.h.pillar !== rows[i - 1].h.pillar) y += gap; const c = y + RH / 2; y += RH; return c; });
   const H = y + pad;
@@ -86,8 +88,8 @@ export function SwanFlow({ p, a, fill, bare, links = true }: { p: Portfolio; a: 
             </a>))}
         </svg>
       </div>
-      {small && <ul className="mt-6 flex flex-wrap justify-center gap-2">
-        {sums.map(({ x, v }) => <li key={x.id}><button type="button" className="chip" aria-pressed={on === x.id} onClick={() => setOn(on === x.id ? null : x.id)}><span aria-hidden className="mr-2 inline-block size-2.5 rounded-full" style={{ background: ON_DARK[x.id] }} />{x.name} {frac(v, 1, true)}</button></li>)}
+      {small && <ul className="flow-sums">
+        {sums.map(({ x, v }) => <li key={x.id}><button type="button" aria-pressed={on === x.id} onClick={() => setOn(on === x.id ? null : x.id)}><i aria-hidden style={{ background: ON_DARK[x.id] }} /><span>{x.name}</span><b>{frac(v, 1, true)}</b></button></li>)}
       </ul>}
     </div>
   );

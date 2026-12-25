@@ -20,7 +20,7 @@ export function Heatmap({ labels, matrix, onPick, selected, digits, onLabel, foc
   const [at, setAt] = useState<[number, number] | null>(null);
   const cur = at ?? selected ?? null, n = labels.length;
   const v = cur ? matrix[cur[0]]?.[cur[1]] : null;
-  const cell = digits ? 'minmax(34px,1fr)' : 'minmax(17px,1fr)', [s0, s1] = selected ?? [-1, -1], cuts = splits.join();
+  const [s0, s1] = selected ?? [-1, -1], cuts = splits.join();
   const cells = useMemo(() => matrix.map((row, i) => row.map((x, j) => (
     <button key={i + '-' + j} type="button" tabIndex={-1} data-c={`${i}-${j}`} aria-label={`${labels[i]} e ${labels[j]}: ${x === null ? 'non calcolabile' : num(x)}`}
       className={`${digits ? 'min-h-[2.6rem]' : 'min-h-[1.5rem]'} ${(s0 === i && s1 === j) || (s0 === j && s1 === i) ? 'relative z-[1] outline-2 outline-ink' : ''}`} style={{ background: x === null ? '#fff' : i === j ? ITSELF : corrColor(x), color: corrInk(i === j ? null : x), marginRight: splits.includes(j) ? 3 : undefined, marginBottom: splits.includes(i) ? 3 : undefined }}>{digits ? num(x) : ''}</button>))), [matrix, labels, digits, s0, s1, cuts]);
@@ -39,12 +39,12 @@ export function Heatmap({ labels, matrix, onPick, selected, digits, onLabel, foc
         <div className="flex items-center gap-2 text-[0.82rem] text-muted"><span>−0,6</span><span className="h-2.5 w-36" style={{ background: `linear-gradient(90deg, ${corrColor(-0.6)}, ${corrColor(0)} 37.5%, ${corrColor(1)})` }} /><span>1,0</span></div>
       </div>
       <div className="overflow-x-auto" tabIndex={0} role={onPick ? 'application' : undefined} aria-label={onPick ? 'Matrice di correlazione: le frecce spostano la coppia scelta' : undefined} onKeyDown={key}>
-        <div className={`cells grid gap-px text-[0.82rem] ${digits ? 'digits' : 'min-w-max sm:min-w-0'}`} style={{ gridTemplateColumns: `minmax(${digits ? '72px,clamp(100px,22vw,180px)' : '92px,150px'}) repeat(${n}, ${cell})`, '--rows': n } as CSSProperties}
+        <div className={`cells grid gap-px text-[0.82rem] ${digits ? 'digits' : ''}`} style={{ gridTemplateColumns: `${digits ? 'minmax(72px,clamp(100px,22vw,180px))' : 'fit-content(12rem)'} repeat(${n}, ${digits ? 'minmax(34px,1fr)' : 'minmax(0,1fr)'})`, '--rows': n } as CSSProperties}
           onMouseOver={(e) => { const c = cellOf(e); if (c && (c[0] !== at?.[0] || c[1] !== at[1])) setAt(c); }} onMouseLeave={() => setAt(null)} onClick={(e) => { const c = cellOf(e); if (c) onPick?.(...c); }}>
           {labels.map((l, i) => { const cls = `sticky left-0 z-10 bg-paper pr-2 text-right ${digits ? 'self-center leading-tight' : 'truncate leading-[1.9]'} ${cur?.[0] === i || focus === i ? 'font-semibold' : ''}`;
             return <Fragment key={l}>{onLabel ? <button type="button" className={`${cls} hover:underline`} aria-pressed={focus === i} onClick={() => onLabel(i)}>{l}</button> : <div className={cls}>{l}</div>}{cells[i]}</Fragment>; })}
-          <div />
-          {labels.map((l, j) => <div key={l} className={`flex justify-center pt-1 ${cur?.[1] === j ? 'font-semibold' : ''}`}>{digits ? <span className="px-0.5 text-center leading-tight max-sm:max-h-[108px] max-sm:rotate-180 max-sm:text-right max-sm:[writing-mode:vertical-rl]">{l}</span> : <span className="col-name truncate [writing-mode:vertical-rl] rotate-180">{l}</span>}</div>)}
+          <div className="col-names" />
+          {labels.map((l, j) => <div key={l} className={`col-names flex justify-center pt-1 ${cur?.[1] === j ? 'font-semibold' : ''}`}>{digits ? <span className="px-0.5 text-center leading-tight max-sm:max-h-[108px] max-sm:rotate-180 max-sm:text-right max-sm:[writing-mode:vertical-rl]">{l}</span> : <span className="col-name truncate [writing-mode:vertical-rl] rotate-180">{l}</span>}</div>)}
         </div>
       </div>
     </div>

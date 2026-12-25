@@ -87,8 +87,8 @@ export const HOLDINGS: Holding[] = [
   h('crowdstrike', 'CrowdStrike', 'pqs', 'Equity', 'cyber', 3, 'CRWD', true, 'Sicurezza dei dispositivi.', { caveat: 'I titoli USA della cybersicurezza erano già saliti molto e quotano a 100–190 volte gli utili attesi.' }),
   h('palo-alto', 'Palo Alto Networks', 'pqs', 'Equity', 'cyber', 3, 'PANW', true, 'Una piattaforma per la sicurezza di rete.', { caveat: 'I titoli USA della cybersicurezza erano già saliti molto e quotano a 100–190 volte gli utili attesi.' }),
   h('cloudflare', 'Cloudflare', 'pqs', 'Equity', 'cyber', 3, 'NET', true, 'Cifratura di rete su scala globale.', { caveat: 'I margini sono ancora negativi. Quota a 100–190 volte gli utili attesi.' }),
-  h('eur-govt-1-3', 'EUR Govt Bond 1–3yr (iShares)', 'income', 'Bond', 'govt', 7, null, false, 'Carry di circa il 2,6% con poca duration.', { isin: 'IE00B14X4Q57' }),
-  h('eur-ilb', 'EUR Inflation-Linked Govt (iShares)', 'income', 'Bond', 'linkers', 8, null, false, 'Protezione dall’inflazione. Il team si aspettava il 3,5%.', { isin: 'IE00B0M62X26', caveat: 'Copre tutte le scadenze, quindi ha una vera duration reale.' }),
+  h('eur-govt-1-3', 'Titoli di Stato 1–3 anni (iShares)', 'income', 'Bond', 'govt', 7, null, false, 'Carry di circa il 2,6% con poca duration.', { isin: 'IE00B14X4Q57' }),
+  h('eur-ilb', 'Titoli di Stato indicizzati (iShares)', 'income', 'Bond', 'linkers', 8, null, false, 'Protezione dall’inflazione. Il team si aspettava il 3,5%.', { isin: 'IE00B0M62X26', caveat: 'Copre tutte le scadenze, quindi ha una vera duration reale.' }),
 ];
 
 export const HOLDING = Object.fromEntries(HOLDINGS.map((x) => [x.id, x])) as Record<string, Holding>;

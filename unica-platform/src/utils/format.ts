@@ -19,12 +19,12 @@ export const pct = (x: number | null | undefined, d = 1, signed = false) => {
 export const frac = (x: number | null | undefined, d = 1, signed = false) => pct(x === null || x === undefined ? null : x * 100, d, signed);
 export const num = (x: number | null | undefined, d = 2) => (x === null || x === undefined || !Number.isFinite(x) ? '–' : comma(minus(x.toFixed(d))));
 /** A difference between two decimals, in percentage points. */
-export const points = (x: number, d = 1) => `${num(x * 100, d)} p.p.`;
+export const points = (x: number, d = 1) => `${num(x * 100, d)}\u00a0punti`;
 export const eur = (x: number) => it(Math.round(x) || 0) + '\u00a0€';
 /** Large amounts in millions or billions; under a million in full, because “0,0 mln” says nothing. */
 export const eurM = (x: number, d = 2) => (Math.abs(x) >= 1e9 ? num(x / 1e9, d) + '\u00a0mld\u00a0€' : Math.abs(x) >= 1e6 ? num(x / 1e6, d) + '\u00a0mln\u00a0€' : eur(x));
-/** The capital: one decimal is enough for ten millions, not for one. */
-export const eurC = (x: number) => eurM(x, x >= 1e7 ? 1 : 2);
+/** The capital, as one would say it: 10 mln, 12,5 mln, 1,25 mln. */
+export const eurC = (x: number) => eurM(x, x >= 1e7 ? 1 : 2).replace(/(,\d*?)0+(?=\s)/, '$1').replace(/,(?=\s)/, '');
 /** Two amounts in one breath: the unit is said once when it is the same. */
 export const both = (a: string, b: string, join: string) => { const unit = (s: string) => s.replace(/^\S+/, ''); return (unit(a) === unit(b) ? a.replace(/\s.*/, '') : a) + join + b; };
 /** Ingestion messages carry ISO dates and decimal points; readers get Italian ones. */
@@ -32,7 +32,9 @@ export const itText = (s: string) => s.replace(/(\d)\.(\d)/g, '$1,$2').replace(/
 /** Dates of the calendar, such as a weekly close, are the same day everywhere; a moment is read in the reader’s own time. */
 const dates = (o: Intl.DateTimeFormatOptions) => { const plain = new Intl.DateTimeFormat('it-IT', { ...o, timeZone: 'UTC' }), moment = new Intl.DateTimeFormat('it-IT', o); return (iso: string) => { const d = new Date(iso); return Number.isNaN(+d) ? '–' : (iso.length === 10 ? plain : moment).format(d); }; };
 export const day = dates({ day: 'numeric', month: 'short', year: 'numeric' });
-export const month = dates({ month: 'short', year: '2-digit' });
+export const month = dates({ month: 'short', year: 'numeric' });
+/** From one day to another, the year said once when it is the same: “14 feb – 20 mar 2020”. */
+export const span = (a: string, b: string, join = ' – ') => (a.slice(0, 4) === b.slice(0, 4) ? day(a).replace(/\s\d{4}$/, '') : day(a)) + join + day(b);
 
 type Host = { use(name: string): Promise<{ save(f: { filename: string; data: Blob }): Promise<unknown> } | null> };
 /** Saves a file. Inside a claude.ai page the host does the saving, because the frame cannot. */

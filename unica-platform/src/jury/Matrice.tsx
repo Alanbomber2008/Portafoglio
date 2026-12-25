@@ -11,7 +11,7 @@ import { decompose, groupCorrelation, meanCorrelation, shockAt, stressCorrelatio
 import { shortName } from '../engine/swan';
 import { frac, month, num, pct } from '../utils/format';
 import { usePortfolio } from '../utils/store';
-import { Frame, Keep, Named, NoMarket, Slide, usePresenting } from './kit';
+import { Frame, Group, Keep, Named, NoMarket, Slide, usePresenting } from './kit';
 import { alerts, source, useControl } from './shared';
 
 const EQ = HOLDINGS.flatMap((h, i) => (h.assetClass === 'Equity' ? [i] : [])), OTHER = HOLDINGS.flatMap((h, i) => (h.assetClass === 'Equity' ? [] : [i]));
@@ -52,18 +52,17 @@ export function Matrice() {
       const at = pair.map((q) => seq.indexOf(q)) as [number, number];
       const splits = by === 'holding' && order === 'pillar' ? GROUPS.slice(0, -1).map((_, g) => GROUPS.slice(0, g + 1).flat().length - 1) : [];
       return (
-        <Frame id="matrice"
+        <Frame id="matrice" strip
           figures={[
-            { label: 'Rischio tolto diversificando', value: frac(1 - vol / sumRisk, 0), sub: `senza, volatilità al ${frac(sumRisk)}`, hint: 'Uno meno la volatilità del portafoglio divisa per la somma dei singoli rischi' },
-            { label: 'Volatilità', value: frac(vol), tone: vol > limit ? 'text-loss' : '', sub: k || now ? `limite ${pct(LIMITS.vol, 0)}, in partenza ${frac(a.risk.vol)}` : `limite del mandato ${pct(LIMITS.vol, 0)}` },
-            { label: 'Correlazione media', value: num(meanCorrelation(corr)), sub: now ? `attesa ${num(meanCorrelation(now.unchanged))} a legami invariati` : `azioni ${num(meanCorrelation(corr, EQ))}, con il resto ${num(cross)}`, hint: 'Media delle 276 coppie. Sotto: le azioni tra loro, e le azioni con obbligazioni e metalli' },
+            { label: 'Rischio tolto diversificando', value: frac(1 - vol / sumRisk, 0), sub: `senza diversificare, volatilità ${frac(sumRisk)}`, hint: 'Uno meno la volatilità del portafoglio divisa per la somma dei singoli rischi' },
+            { label: 'Volatilità attesa', value: frac(vol), tone: vol > limit ? 'text-loss' : '', sub: k || now ? `limite ${pct(LIMITS.vol, 0)}, in partenza ${frac(a.risk.vol)}` : `limite del mandato ${pct(LIMITS.vol, 0)}` },
+            { label: 'Correlazione media', value: num(meanCorrelation(corr)), sub: now ? `${num(meanCorrelation(now.unchanged))} se i legami non fossero cambiati` : `azioni ${num(meanCorrelation(corr, EQ))}, con il resto ${num(cross)}`, hint: 'Media delle 276 coppie. Sotto: le azioni tra loro, e le azioni con obbligazioni e metalli' },
           ]}
           title={by === 'pillar' ? 'Correlazioni tra pilastri' : 'Correlazioni tra strumenti'} kind={k ? 'hypothetical' : kind} pickFor="lead" pick={<Seg label="Dettaglio" value={by} onChange={setBy} options={[{ id: 'pillar', label: 'Pilastri' }, { id: 'holding', label: 'Strumenti' }]} />}
           controls={<>
             <Slide label="Shock di correlazione" unit="(100 = tutti insieme)" value={k} min={0} max={100} step={5} onChange={setK} />
-            {split && <><h2>Settimane</h2><Seg label="Settimane" value={regime} onChange={setRegime} options={(['all', 'calm', 'turbulent'] as const).map((x) => ({ id: x, label: REGIME_NAME[x] }))} />
-              {now && <p className="text-muted">In {now.weeks} settimane {calm} la media è {num(meanCorrelation(now.corr))}. Sarebbe {num(meanCorrelation(now.unchanged))} anche se i legami non fossero cambiati: scegliere settimane {regime === 'calm' ? 'quiete la abbassa' : 'agitate la alza'} da sé.</p>}</>}
-            {by === 'holding' && <><h2>Ordine</h2><Seg label="Ordine" value={order} onChange={setOrder} options={[{ id: 'pillar', label: 'Per pilastro' }, { id: 'similar', label: 'Per somiglianza' }]} /></>}
+            {split && <Group title="Settimane"><Seg label="Settimane" value={regime} onChange={setRegime} options={(['all', 'calm', 'turbulent'] as const).map((x) => ({ id: x, label: REGIME_NAME[x] }))} /></Group>}
+            {by === 'holding' && <Group title="Ordine"><Seg label="Ordine" value={order} onChange={setOrder} options={[{ id: 'pillar', label: 'Per pilastro' }, { id: 'similar', label: 'Per somiglianza' }]} /></Group>}
           </>}
           panels={[
             { id: 'soglia', title: 'Se le correlazioni salgono', kind: 'hypothetical', answer: breach === null ? 'Il limite di volatilità regge anche con correlazioni pari a 1.' : breach === 0 ? `Il limite del ${LIMITS.vol}% di volatilità è già superato senza alcuno shock.` : `Il limite del ${LIMITS.vol}% di volatilità si supera già con uno shock del ${pct(breach * 100, 0)}.`,

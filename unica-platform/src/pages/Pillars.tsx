@@ -68,7 +68,7 @@ function PillarPage({ id }: { id: PillarId }) {
                   <tr><td>Quota di rischio, pubblicata</td><td><KindTag kind="estimated" /></td><td className="num">{pct(x.riskShare)}</td></tr>
                   <tr><td>Quota di rischio, attuale</td><td><KindTag kind={p.asPublished ? 'estimated' : 'hypothetical'} /></td><td className="num">{pct(risk)}</td></tr>
                   <tr><td>Rendimento atteso implicito</td><td><KindTag kind="estimated" /></td><td className="num">{w > 0 ? frac(ret / (w / 100)) : '–'}</td></tr>
-                  <tr><td>Contributo al rendimento</td><td><KindTag kind="estimated" /></td><td className="num">{num(ret * 100)} p.p.</td></tr>
+                  <tr><td>Contributo al rendimento</td><td><KindTag kind="estimated" /></td><td className="num">{num(ret * 100)} punti</td></tr>
                 </tbody></table>
                 <h3 className="mt-5 text-[1.08rem]">Prospettive al momento della presentazione</h3><p className="mt-1">{x.outlook}</p>
               </Panel>

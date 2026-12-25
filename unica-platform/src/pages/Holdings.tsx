@@ -106,7 +106,7 @@ function ProfileBody({ p, a, m, i }: { p: Portfolio; a: Analysis; m: RiskModel; 
     ['Rendimento atteso implicito', frac(m.mu[i]), m.userMu.includes(h.id) ? 'assumed' : 'estimated'],
     [`Volatilità (${v.note})`, v.text, m.userVol.includes(h.id) ? 'assumed' : 'estimated'],
     ['Contributo marginale al rischio', num(a.risk.marginal[i], 3), 'estimated'],
-    ['Contributo alla volatilità', `${num(a.risk.component[i] * 100)} p.p.`, 'estimated'],
+    ['Contributo alla volatilità', `${num(a.risk.component[i] * 100)} punti`, 'estimated'],
     ['Quota del rischio del portafoglio', frac(a.risk.share[i]), 'estimated'],
     ['Rendimento storico, annualizzato', hist ? frac(hist.annual) : 'Non pubblicato', hist ? 'historical' : 'unavailable'],
     ['Drawdown massimo storico', hist ? frac(hist.maxDD) : 'Non pubblicato', hist ? 'historical' : 'unavailable'],

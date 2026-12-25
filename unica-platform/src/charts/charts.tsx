@@ -1,12 +1,15 @@
 import { roundTicks } from './ticks';
-import { createContext, useContext, useDeferredValue, useMemo, useState, useSyncExternalStore, type Key, type ReactNode } from 'react';
+import { createContext, useContext, useDeferredValue, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type Key, type ReactNode } from 'react';
 import { Area, Bar, BarChart, Brush, CartesianGrid, Cell, ComposedChart, Line, Pie, PieChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Scatter, ScatterChart, Tooltip, usePlotArea, useYAxisDomain, XAxis, YAxis, ZAxis } from 'recharts';
 import { PCTS, type McResult } from '../simulations/montecarlo';
 import { eurM, frac, num, pct } from '../utils/format';
 
 /** How much larger than usual the page is shown: axis text and the room kept for it grow together. */
 export const Zoom = createContext(1);
-const useAx = () => { const z = useContext(Zoom); return { z, ax: { fontSize: 13.2 * z, fill: '#56637a' } }; };
+/** How much larger than asked the device writes: the letters grow by themselves, the room kept for them must follow. */
+export const Swell = createContext(1);
+/** `f` sizes the letters, `z` everything that must hold them. */
+const useAx = () => { const f = useContext(Zoom), z = f * useContext(Swell); return { f, z, ax: { fontSize: 13.2 * f, fill: '#56637a' } }; };
 /** On paper charts are drawn at once and offer no switches: series become a plain legend. */
 export const Still = createContext(false);
 const PHONE = window.matchMedia('(max-width: 640px)');
@@ -42,22 +45,38 @@ function Box({ h, least, label, children }: { h: number; /** Below this the labe
   return <div role="img" aria-label={label} style={{ height: h, minHeight: least }} className="chart w-full min-w-0">{(paper || ready) && <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 480, height: h }}>{children as never}</ResponsiveContainer>}</div>;
 }
 
+/** How much of the ring is hole. */
+const HOLE = 0.76;
+/** Words inside the ring. However long they are, and however large the device writes them, their corners stay clear of the colours. */
+function Hole({ children }: { children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const words = box.current!, ring = words.parentElement!, size = new ResizeObserver(() => fit());
+    const fit = () => { words.style.scale = String(Math.min(1, (HOLE * Math.min(ring.clientWidth, ring.clientHeight) - 10) / Math.max(1, Math.hypot(words.offsetWidth, words.offsetHeight)))); };
+    fit(); size.observe(words); size.observe(ring);
+    return () => size.disconnect();
+  }, []);
+  return <div ref={box} className="hole">{children}</div>;
+}
+/** What stands in the hole: a figure, what it is and, where it helps, a second line. */
+export const Core = ({ value, name, more }: { value: ReactNode; name: ReactNode; more?: ReactNode }) => <><b>{value}</b><span>{name}</span>{more && <small>{more}</small>}</>;
+
 export interface Slice { id: string; name: string; value: number; color: string }
-export function Donut({ data, center, onPick, selected }: { data: Slice[]; center: ReactNode; onPick?: (id: string) => void; /** Stays lit until something else is picked. */ selected?: string | null }) {
-  const { z } = useAx();
+export function Donut({ data, center, onPick, selected, size = 220 }: { data: Slice[]; center: ReactNode; onPick?: (id: string) => void; /** Stays lit until something else is picked. */ selected?: string | null; /** The widest it gets. */ size?: number }) {
+  const { f: z } = useAx();
   const [at, setAt] = useState<number | null>(null);
   const cur = at === null ? null : data[at], lit = cur?.id ?? selected ?? null;
   return (
-    <div className="relative mx-auto w-full" style={{ maxWidth: 230 * z }} onMouseLeave={() => setAt(null)}>
-      <Box h={220 * z} label={data.map((d) => `${d.name} ${pct(d.value)}`).join(', ')}>
-        <PieChart>
-          <Pie data={data} dataKey="value" nameKey="name" innerRadius="66%" outerRadius="97%" stroke="#fff" strokeWidth={2} startAngle={90} endAngle={-270} isAnimationActive={false} onMouseEnter={(_, i) => setAt(i)}
+    <div className="donut" data-hole={HOLE} style={{ maxWidth: size * z }} onMouseLeave={() => setAt(null)}>
+      <Box h={size * z} label={data.map((d) => `${d.name} ${pct(d.value)}`).join(', ')}>
+        <PieChart margin={{ top: 0, right: 0, bottom: 0, left: 0 }}>
+          <Pie data={data} dataKey="value" nameKey="name" innerRadius={`${HOLE * 100}%`} outerRadius="100%" stroke="#fff" strokeWidth={2} startAngle={90} endAngle={-270} isAnimationActive={false} onMouseEnter={(_, i) => setAt(i)}
             onClick={(_, i) => onPick?.(data[i].id)} className={onPick ? 'cursor-pointer' : ''}>
             {data.map((d) => <Cell key={d.id} fill={d.color} fillOpacity={lit === null || lit === d.id ? 1 : 0.3} />)}
           </Pie>
         </PieChart>
       </Box>
-      <div className="pointer-events-none absolute inset-0 grid place-content-center text-center">{cur ? <><span className="font-serif text-[1.6rem] leading-none">{pct(cur.value)}</span><span className="mx-auto mt-1 max-w-[110px] text-[0.86rem] leading-tight text-muted">{cur.name}</span></> : center}</div>
+      <Hole>{cur ? <Core value={pct(cur.value)} name={cur.name} /> : center}</Hole>
     </div>
   );
 }
@@ -105,7 +124,7 @@ export interface Ref { y?: number; x?: number | string; name: string; color?: st
 type Mouse = { activeLabel?: string | number };
 export function Lines({ data, series: all, fmt, xFmt, height = 280, label, numericX, area, yWidth = 58, zoom, sync, off: hidden, refs = [], bare, onRange }: { data: XY[]; series: { key: string; name: string; color: string; dash?: boolean }[]; fmt: (n: number) => string; xFmt?: (x: number | string) => string; height?: number; label: string; numericX?: boolean; area?: boolean; yWidth?: number; zoom?: boolean;
   /** Charts with the same name share the crosshair. */ sync?: string; /** Series hidden by a legend kept elsewhere. */ off?: string[]; /** Named thresholds. */ refs?: Ref[]; /** No labels on the horizontal axis: another chart below has them. */ bare?: boolean; /** Dragging across the chart picks a stretch of it. */ onRange?: (from: string | number, to: string | number) => void }) {
-  const { z, ax } = useAx();
+  const { f, z, ax } = useAx();
   const own = useSeries(all), series = hidden ? all.filter((s) => !hidden.includes(s.key)) : own.shown;
   const [drag, setDrag] = useState<[string | number, string | number] | null>(null);
   const ticks = useMemo(() => roundTicks([...refs.flatMap((q) => (q.y === undefined ? [] : [q.y])), ...series.flatMap((s) => data.map((d) => d[s.key] as number | null))], Math.floor((height - 40) / 16)), [data, height, series.map((s) => s.key).join(), refs.map((q) => q.y).join()]);
@@ -130,7 +149,7 @@ export function Lines({ data, series: all, fmt, xFmt, height = 280, label, numer
           {series.map((s) => area
             ? <Area key={s.key} dataKey={s.key} name={s.name} stroke={s.color} fill={s.color} fillOpacity={0.14} strokeWidth={1.6} dot={false} isAnimationActive={false} />
             : <Line key={s.key} dataKey={s.key} name={s.name} stroke={s.color} strokeWidth={2} strokeDasharray={s.dash ? '5 4' : undefined} dot={data.length < 14 ? (d: { key?: Key | null; cx?: number; cy?: number }) => <circle key={d.key} cx={d.cx} cy={d.cy} r={d.cy == null ? 0 : 3} fill="#fff" stroke={s.color} strokeWidth={2} /> : false} isAnimationActive={false} connectNulls={false} />)}
-          {refs.map((q) => <ReferenceLine key={q.name} x={q.x} y={q.y} stroke={q.color ?? '#56637a'} strokeDasharray="4 4" label={{ value: q.name, position: q.x === undefined ? 'insideBottomRight' : early(q.x) ? 'insideTopLeft' : 'insideTopRight', fill: '#3d4a60', fontSize: 12.8 * z }} />)}
+          {refs.map((q) => <ReferenceLine key={q.name} x={q.x} y={q.y} stroke={q.color ?? '#56637a'} strokeDasharray="4 4" label={{ value: q.name, position: q.x === undefined ? 'insideBottomRight' : early(q.x) ? 'insideTopLeft' : 'insideTopRight', fill: '#3d4a60', fontSize: 12.8 * f }} />)}
           {drag && <ReferenceArea x1={drag[0]} x2={drag[1]} fill="#0b4a82" fillOpacity={0.1} />}
           {zoom && data.length > 24 && <Brush dataKey="x" height={26} travellerWidth={12} stroke="#8fa9c4" fill="#f2f5f8" tickFormatter={() => ''} />}
         </ComposedChart>
@@ -146,13 +165,13 @@ const ago = (t: number) => (t < 0.01 ? 'oggi' : t < 0.99 ? `${Math.round(t * 12)
 export type McShown = Pick<McResult, 'bands' | 'finals' | 'paths' | 'histogram' | 'invested'> & { input: Pick<McResult['input'], 'capital' | 'years' | 'sims'> };
 /** Names written where the lines end, moved apart when they would touch. */
 function Ends({ at }: { at: { name: string; v: number; strong?: boolean }[] }) {
-  const { z } = useAx(), area = usePlotArea(), dom = useYAxisDomain();
+  const { f, z } = useAx(), area = usePlotArea(), dom = useYAxisDomain();
   if (!area || !dom) return null;
   const lo = Number(dom[0]), hi = Number(dom[dom.length - 1]), gap = 16 * z, list = [...at].sort((a, b) => b.v - a.v), y = list.map((q) => area.y + ((hi - q.v) / (hi - lo)) * area.height);
   for (let i = 1; i < y.length; i++) y[i] = Math.max(y[i], y[i - 1] + gap);
   y[y.length - 1] = Math.min(y[y.length - 1], area.y + area.height);
   for (let i = y.length - 2; i >= 0; i--) y[i] = Math.min(y[i], y[i + 1] - gap);
-  return <g>{list.map((q, i) => <text key={q.name} className="recharts-text" x={area.x + area.width + 7 * z} y={y[i]} dominantBaseline="central" fontSize={13.2 * z} fill={q.strong ? '#15233b' : '#56637a'} fontWeight={q.strong ? 600 : 400}>{q.name} {num(q.v / 1e6, Math.abs(q.v) < 1e8 ? 2 : 0)}</text>)}</g>;
+  return <g>{list.map((q, i) => <text key={q.name} className="recharts-text" x={area.x + area.width + 7 * z} y={y[i]} dominantBaseline="central" fontSize={13.2 * f} fill={q.strong ? '#15233b' : '#56637a'} fontWeight={q.strong ? 600 : 400}>{q.name} {num(q.v / 1e6, Math.abs(q.v) < 1e8 ? 2 : 0)}</text>)}</g>;
 }
 export function Fan({ r, height = 340, bandsOnly, target, ends }: { r: McShown; height?: number; /** Percentiles without single paths. */ bandsOnly?: boolean; /** Value to reach at the end. */ target?: number; /** Writes the final percentiles beside the bands, so they need no legend. */ ends?: boolean }) {
   const { z, ax } = useAx(), slim = usePhone() && ends, lines = bandsOnly ? [] : r.paths.slice(0, 14), paid = (t: number) => r.input.capital + ((r.invested - r.input.capital) * t) / r.input.years;

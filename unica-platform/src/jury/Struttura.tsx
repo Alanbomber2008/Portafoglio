@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Donut } from '../charts/charts';
+import { Core, Donut } from '../charts/charts';
 import { NumField, Scroll, Seg, Swatch } from '../components/ui';
 import { HOLDING, HOLDINGS, LIMITS, ORIGINAL_WEIGHTS, PILLAR, PILLARS, PUBLISHED } from '../data/portfolio';
 import type { PillarId } from '../data/types';
@@ -12,8 +12,8 @@ import { rebalanceGroup, rebalanceHolding, shortName } from '../engine/swan';
 import { CLASS_NAME, CLASSES } from '../pages/shared';
 import { eur, eurC, eurM, frac, num, pct, points } from '../utils/format';
 import { setState, setWeight, usePortfolio } from '../utils/store';
-import { Delta, Facts, Frame, Money, signed, Table, usePresenting } from './kit';
-import { alerts, origin, source } from './shared';
+import { Delta, Facts, Frame, Money, signed, Table, usePresenting, useWide } from './kit';
+import { alerts, benchName, origin, source } from './shared';
 
 type Key = 'weight' | 'vol' | 'risk';
 /** Where a figure stands inside its allowed range. Red only when the limit is broken. */
@@ -29,7 +29,7 @@ const Track = ({ name, color, capital, risk, full, onChange }: { name: string; c
 const five = (v: number[]) => HOLDINGS.map((h, i) => ({ h, v: v[i] })).sort((x, y) => y.v - x.v).slice(0, 5);
 
 export function Struttura({ sub }: { sub: string }) {
-  const p = usePortfolio(), show = usePresenting();
+  const p = usePortfolio(), show = usePresenting(), wide = useWide();
   const [by, setBy] = useState<'pillar' | 'class' | 'holding'>('pillar');
   const [keep, setKeep] = useState(true);
   const [group, setGroup] = useState<string | null>(null);
@@ -63,34 +63,38 @@ export function Struttura({ sub }: { sub: string }) {
   const pickGroup = (id: string) => { setGroup(group === id ? null : id); setOpen(null); };
   const pickOne = (id: string) => setOpen(open === id ? null : id);
   const own = (delta: ReactNode, plain: string) => (moved ? delta : plain);
+  /** What the volatility does, in points, when one more point goes to a holding and the others give it up in proportion. */
+  const onePoint = (i: number) => { const s = a!.risk.vol, g = a!.risk.marginal[i], x = g - (s - w[i] * g) / (1 - w[i]), t = num(x); return /[1-9]/.test(t) ? `${signed(x, t)} punti di volatilità` : 'volatilità invariata'; };
+  // The section opens with what the drawing proves: where the risk is, against where the money is.
+  const heavy = a && PILLARS.map((x) => ({ name: x.name, capital: over(w, (h) => h.pillar === x.id), risk: over(a.risk.share, (h) => h.pillar === x.id) })).sort((x, y) => y.risk - y.capital - x.risk + x.capital)[0];
   const was = (now: number, then: number) => p.reweighted && Math.abs(now - then) > 5e-5 && <small>era {frac(then)}</small>;
   const box = (h: (typeof HOLDINGS)[number]) => (show ? num(p.weights[h.id], 1) : <NumField hideLabel className="cell" label={`Peso di ${h.name}, in percentuale`} value={+p.weights[h.id].toFixed(2)} min={0} max={100} step={0.25} onChange={(n) => setOne(h.id, n)} />);
-  const middle = (name: string, share: number, risk: number | null) => <><span className="text-[1.35rem] font-serif leading-none">{frac(share)}</span><span className="mx-auto mt-1 max-w-[104px] text-[0.8rem] leading-tight">{name}</span><span className="mt-0.5 text-[0.8rem] text-muted">{eurM(share * p.capital, 2)}{risk !== null && <><br />rischio {frac(risk)}</>}</span></>;
+  const middle = (name: string, share: number) => <Core value={frac(share)} name={name} more={eurM(share * p.capital, 2)} />;
   const detail = (h: (typeof HOLDINGS)[number], i: number) => <>
-    <Facts items={[['Investiti', eur(w[i] * p.capital)], ['Volatilità', m ? frac(m.vols[i]) : '–'], ['Rendimento implicito', m ? frac(m.mu[i]) : '–'], ['Contributo marginale', a ? num(a.risk.marginal[i], 3) : '–'], ['Beta sul mercato', beta ? num(beta[i]) : '–'], ['Nel crollo COVID', covid ? (covid[i] === null ? 'non quotato' : frac(covid[i], 1, true)) : '–'], ['Classe', CLASS_NAME[h.assetClass]]]} />
+    <Facts items={[['Investiti', eur(w[i] * p.capital)], ['Volatilità', m ? frac(m.vols[i]) : '–'], ['Rendimento atteso', m ? frac(m.mu[i]) : '–'], ['Con un punto di peso in più', a && w[i] < 1 ? onePoint(i) : '–'], [`Beta su ${benchName(p)}`, beta ? num(beta[i]) : '–'], ['Nel crollo COVID', covid ? (covid[i] === null ? 'non quotato' : frac(covid[i], 1, true)) : '–'], ['Classe', CLASS_NAME[h.assetClass]]]} />
     <p>{h.rationale}{h.caveat && <span className="text-muted"> {h.caveat}</span>}</p></>;
   const Th = ({ k, children }: { k: Key; children: string }) => <th className="num" aria-sort={sort === k ? 'descending' : 'none'}><button type="button" onClick={() => setSort(k)}>{children}{sort === k ? ' ↓' : ''}</button></th>;
   const slices = by === 'holding' ? PILLARS.flatMap((x) => HOLDINGS.filter((h) => h.pillar === x.id)).map((h) => ({ id: h.id, name: shortName(h.id), value: p.weights[h.id], color: PILLAR[h.pillar].color })) : groups.map((g) => ({ id: g.id, name: g.name, value: g.capital * 100, color: g.color }));
 
-  const ring = <Donut data={slices} selected={open ?? chosen?.id ?? null} onPick={(id) => { if (by === 'holding') pickOne(id); else pickGroup(id); setTimeout(() => document.getElementById(`${by === 'holding' ? 'riga' : 'gruppo'}-${id}`)?.scrollIntoView({ block: 'nearest' }), 40); }}
-    center={one >= 0 ? middle(HOLDINGS[one].name, w[one], a && a.risk.share[one]) : chosen ? middle(chosen.name, chosen.capital, chosen.risk) : <><span className="font-serif text-[1.45rem] leading-none">{eurC(p.capital)}</span><span className="mt-1 text-[0.84rem] text-muted">{HOLDINGS.filter((h) => p.weights[h.id] > 0).length} strumenti</span></>} />;
+  const ring = <Donut size={wide && !show ? 264 : 220} data={slices} selected={open ?? chosen?.id ?? null} onPick={(id) => { if (by === 'holding') pickOne(id); else pickGroup(id); setTimeout(() => document.getElementById(`${by === 'holding' ? 'riga' : 'gruppo'}-${id}`)?.scrollIntoView({ block: 'nearest' }), 40); }}
+    center={one >= 0 ? middle(shortName(HOLDINGS[one].id), w[one]) : chosen ? middle(chosen.name, chosen.capital) : <Core value={eurC(p.capital)} name={`in ${HOLDINGS.filter((h) => p.weights[h.id] > 0).length} strumenti`} />} />;
 
   return (
-    <Frame id="struttura" thesis={broken.length ? 'Con questi pesi almeno un limite del mandato è superato.' : undefined}
+    <Frame id="struttura" thesis={broken.length ? 'Con questi pesi almeno un limite del mandato è superato.' : heavy && heavy.risk - heavy.capital > 0.02 ? `${heavy.name} è il ${frac(heavy.capital).replace(',0%', '%')} del capitale, ma porta il ${frac(heavy.risk)} del rischio.` : undefined}
       figures={[
         { label: 'Rendimento atteso', value: a ? frac(a.ret) : '–', sub: own(a && o && <Delta now={a.ret} then={o.ret} better="up" fmt={points} />, 'a 12 mesi, dal report'), hint: 'Stima Black-Litterman del report, a 12 mesi' },
-        { label: 'Volatilità attesa', value: a ? frac(a.risk.vol) : '–', sub: own(a && o && <Delta now={a.risk.vol} then={o.risk.vol} better="down" fmt={points} />, `oscillazione annua, max ${pct(LIMITS.vol, 0)}`), hint: `Quanto il rendimento di un anno si allontana di solito dalla media. Il mandato la limita al ${pct(LIMITS.vol, 0)}` },
-        { label: 'Sharpe atteso', value: a ? num(a.sharpe) : '–', sub: own(a && o && <Delta now={a.sharpe} then={o.sharpe} better="up" fmt={(n) => num(n)} />, 'resa per unità di rischio'), hint: `Rendimento oltre il tasso privo di rischio (${pct(PUBLISHED.riskFree)}), diviso la volatilità` },
+        { label: 'Volatilità attesa', value: a ? frac(a.risk.vol) : '–', sub: own(a && o && <Delta now={a.risk.vol} then={o.risk.vol} better="down" fmt={points} />, `limite del mandato ${pct(LIMITS.vol, 0)}`), hint: `Quanto il rendimento di un anno si allontana di solito dalla media. Il mandato la limita al ${pct(LIMITS.vol, 0)}` },
+        { label: 'Sharpe atteso', value: a ? num(a.sharpe) : '–', sub: own(a && o && <Delta now={a.sharpe} then={o.sharpe} better="up" fmt={(n) => num(n)} />, 'rendimento su rischio'), hint: `Rendimento oltre il tasso privo di rischio (${pct(PUBLISHED.riskFree)}), diviso la volatilità` },
       ]}
       title="Capitale e rischio" kind="estimated" pickFor="lead" pick={<Seg label="Dettaglio" value={by} onChange={(v) => { setBy(v); setGroup(null); setOpen(null); }} options={[{ id: 'pillar', label: 'Pilastri' }, { id: 'class', label: 'Classi' }, { id: 'holding', label: 'Strumenti' }]} />}
       controls={<>
         {ring}
         <Money label="Capitale (€)" value={p.capital} min={1000} max={1e11} step={100000} onChange={(capital) => setState({ capital })} />
-        <label className="check"><input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} />Gli altri pesi compensano</label>
-        <p className="text-muted" aria-live="polite">{broken.length > 0 && <><span className="text-loss">{broken.length === 1 ? 'Superato un limite' : `Superati ${broken.length} limiti`} del mandato.</span> </>}{traded > 1e-6 ? `Si sposta il ${frac(traded / 2)} del capitale, costo ${eur(traded * p.capital * p.slippage / 1e4)}.` : 'Ogni modifica aggiorna tutte le sezioni.'}</p>
+        <label className="check"><input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} />Mantieni il totale al 100%</label>
+        <p className="text-muted empty:hidden" aria-live="polite">{traded > 1e-6 && `Capitale spostato: ${frac(traded / 2)}. Costo: ${eur(traded * p.capital * p.slippage / 1e4)}.`}</p>
       </>}
       panels={[
-        { id: 'limiti', title: 'Limiti del mandato', kind: 'actual', answer: broken.length ? <span className="text-loss">{broken.length === 1 ? 'Superato' : 'Superati'}: {broken.map((c) => c.label).join(', ')}.</span> : `Tutti e ${checks.length} rispettati${tight ? `, ${tight} già al limite` : ''}.`,
+        { id: 'limiti', title: 'Limiti del mandato', kind: 'actual', answer: broken.length ? <span className="text-loss">{broken.length === 1 ? 'Superato' : 'Superati'}: {broken.map((c) => c.label).join(', ')}.</span> : `Tutti rispettati${tight ? `, ma ${tight} su ${checks.length} sono già al massimo` : ''}.`,
           body: () => <ul className="limits">{checks.map((c) => <li key={c.id}><span>{c.label}</span><Gauge c={c} /><b>{c.id === 'stock' || c.id === 'theme' ? pct(c.value) : c.detail}</b><span className={c.ok ? 'text-muted' : 'text-loss'}>{c.room === null ? '–' : !c.ok ? `oltre di ${num(-c.room, 1)} punti` : c.room < 0.05 ? 'al limite' : `margine ${num(c.room, 1)} punti`}</span></li>)}</ul> },
         { id: 'concentrazione', title: 'Concentrazione', kind: 'estimated', answer: a ? <>I primi cinque strumenti pesano il {pct(a.top5)}: è come avere {num(a.effective, 1)} posizioni uguali.</> : '–',
           body: () => a && <><Scroll><Table caption="I cinque strumenti più grandi, per capitale e per rischio" text={[0, 2]} head={['I primi cinque per capitale', 'Quota', 'I primi cinque per rischio', 'Quota']} rows={[...five(a.w).map((x, i) => { const y = five(a.risk.share)[i]; return { key: String(i), cells: [x.h.name, frac(x.v), y.h.name, frac(y.v)] }; }),
@@ -99,7 +103,7 @@ export function Struttura({ sub }: { sub: string }) {
       ]}
       alerts={alerts(p)} source={origin.model(p)} basis={[['actual', 'Pesi originali, view e limiti: report del team, 11 dicembre 2026.'], source.risk(p), source.expected(p)]}
       method={<>
-        <p><b>Volatilità</b> σ = √(wᵀΣw). <b>Contributo marginale</b> = (Σw)ᵢ ÷ σ: quanto cresce la volatilità se il peso dello strumento aumenta un poco. <b>Quota di rischio</b> = wᵢ × marginale ÷ σ; le quote sommano a 100%. <b>Sharpe</b> = (rendimento − 2,5%) ÷ σ. <b>Costo</b> = Σ|Δw| × capitale × {num(p.slippage, 0)} punti base.</p>
+        <p><b>Volatilità</b> σ = √(wᵀΣw). <b>Quota di rischio</b> = wᵢ × (Σw)ᵢ ÷ σ²; le quote sommano a 100%. <b>Un punto di peso in più</b>: la variazione di σ se gli altri strumenti cedono quel punto in proporzione. <b>Sharpe</b> = (rendimento − 2,5%) ÷ σ. <b>Costo</b> = Σ|Δw| × capitale × {num(p.slippage, 0)} punti base.</p>
         <p>Il limite del 6% vale per le singole azioni, quello del 18% per i temi AI di qualità e Post-Quantum Security: è l’interpretazione coerente con i pesi pubblicati, perché il report non definisce i temi.</p>
       </>}>
       <div className="allocation">
@@ -110,7 +114,7 @@ export function Struttura({ sub }: { sub: string }) {
             {open === h.id && <tr className="is-open"><td colSpan={p.reweighted ? 5 : 4}>{detail(h, i)}</td></tr>}
           </Fragment>; })}</tbody></table></Scroll>
           : <div className="book" onPointerDown={hold}>
-            <p className="book-row book-key"><span /><span>Capitale</span><span>Rischio</span><span className="track"><span><i />Quota di capitale{!show && ', da trascinare'}</span><span><i />Quota di rischio</span></span></p>
+            <p className="book-row book-key"><span /><span><i />Capitale</span><span><i />Rischio</span><span className="track">{!show && 'Trascina una barra per cambiare il peso'}</span></p>
             <ul>{groups.map((g) => <li key={g.id} id={`gruppo-${g.id}`}>
               <div className="book-row"><button type="button" className="book-name" aria-expanded={group === g.id} onClick={() => pickGroup(g.id)}><Swatch color={g.color} /><span>{g.name}{was(g.capital, g.was)}</span></button>
                 {show ? <b>{frac(g.capital)}</b> : <NumField hideLabel className="cell" label={`${g.name}, valore`} value={+(g.capital * 100).toFixed(2)} min={0} max={100} step={0.5} onChange={(v) => move(g.test, v)} />}

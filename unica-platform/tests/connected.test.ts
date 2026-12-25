@@ -134,7 +134,7 @@ describe('avvisi e date', () => {
     expect(ownPrices({ ...own, market: null })).toEqual([]);
   });
   it('una chiusura settimanale porta la stessa data in ogni fuso; una data rovinata non diventa “Invalid Date”', () => {
-    expect([day('2026-12-18'), month('2026-12-18'), day('2020-01-01'), month('2020-01-01')]).toEqual(['18 dic 2026', 'dic 26', '1 gen 2020', 'gen 20']);
+    expect([day('2026-12-18'), month('2026-12-18'), day('2020-01-01'), month('2020-01-01')]).toEqual(['18 dic 2026', 'dic 2026', '1 gen 2020', 'gen 2020']);
     expect([day('rovinata'), month('')]).toEqual(['–', '–']);
   });
 });

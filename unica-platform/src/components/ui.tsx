@@ -86,19 +86,22 @@ export function Seg<T extends string>({ value, options, onChange, label }: { val
   );
 }
 
-/** Number input that lets people clear and retype, and only reports valid numbers. */
+/** A number as people here write it: a comma for the decimals. In whole numbers a point can only part the thousands. */
+const read = (t: string, whole?: boolean) => { const s = t.replace(/\s/g, '').replace('−', '-'); return s === '' ? NaN : Number(whole ? s.replace(/\.(?=\d{3}(?!\d))/g, '') : s.replace(',', '.')); };
+/** Number input that lets people clear and retype, and only reports valid numbers. The up and down arrows change it by one step. */
 export function NumField({ value, onChange, label, min = -Infinity, max = Infinity, step = 0.1, suffix, hideLabel, integer, className = '' }: { value: number; onChange: (n: number) => void; label: string; min?: number; max?: number; step?: number; suffix?: string; hideLabel?: boolean; integer?: boolean; className?: string }) {
-  const show = (n: number) => String(+n.toFixed(4));
+  const show = (n: number) => String(+n.toFixed(4)).replace('.', ',').replace('-', '−');
   const [text, setText] = useState(show(value));
   const [seen, setSeen] = useState(value);
-  if (seen !== value) { setSeen(value); if (Number(text) !== value) setText(show(value)); }
-  const parse = (t: string) => { const n = Number(t.replace(',', '.')); return t.trim() !== '' && Number.isFinite(n) && n >= min && n <= max && (!integer || Number.isInteger(n)) ? n : null; };
+  if (seen !== value) { setSeen(value); if (read(text, integer) !== value) setText(show(value)); }
+  const parse = (t: string) => { const n = read(t, integer); return Number.isFinite(n) && n >= min && n <= max && (!integer || Number.isInteger(n)) ? n : null; };
   const bad = parse(text) === null;
   const id = useId();
   return (
     <div className={className}>
       <label htmlFor={id} className={hideLabel ? 'sr-only' : 'mb-1 block text-[0.86rem] text-muted'}>{label}{suffix && !hideLabel ? ` (${suffix})` : ''}</label>
-      <input id={id} className="field text-right" inputMode="decimal" type="number" step={step} min={Number.isFinite(min) ? min : undefined} max={Number.isFinite(max) ? max : undefined} value={text} aria-invalid={bad}
+      <input id={id} className="field number" type="text" inputMode={integer && min >= 0 ? 'numeric' : min >= 0 ? 'decimal' : 'text'} autoComplete="off" value={text} aria-invalid={bad}
+        onKeyDown={(e) => { const by = { ArrowUp: step, ArrowDown: -step }[e.key]; if (!by || e.ctrlKey || e.metaKey || e.altKey) return; e.preventDefault(); onChange(Math.min(max, Math.max(min, +(value + by).toFixed(6)))); }}
         onChange={(e) => { setText(e.target.value); const n = parse(e.target.value); if (n !== null) { setSeen(n); onChange(n); } }}
         onBlur={() => bad && setText(show(value))} />
       {bad && !hideLabel && <span className="mt-0.5 block text-[0.82rem] text-loss">Inserisci {integer ? 'un numero intero' : 'un numero'}{Number.isFinite(min) && Number.isFinite(max) ? ` da ${it(min)} a ${it(max)}` : Number.isFinite(min) ? ` non inferiore a ${it(min)}` : ''}.</span>}

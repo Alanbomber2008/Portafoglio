@@ -52,7 +52,7 @@ export function Scenari({ open, close, p }: { open: boolean; close: () => void; 
   const table = () => download(`unica-confronto-${stamp()}.csv`, csv([['misura', ...cols.map((c) => c.name)], ['capitale_eur', ...cols.map((c) => c.setup.capital)], ...groups.flatMap((g) => g.rows.map((r) => [`${g.title}: ${r.label}`, ...cols.map((c) => { const v = 'error' in c.m ? null : r.of(c.m); return v === null ? '' : +v.toFixed(6); })])), ...HOLDINGS.map((h) => [`Peso % ${h.name}`, ...cols.map((c) => +c.setup.weights[h.id].toFixed(4))])]), 'text/csv');
   const weights = () => download(`unica-allocazione-${stamp()}.csv`, csv([['strumento', 'ticker', 'pilastro', 'peso_originale_pct', 'peso_pct', 'capitale_eur'], ...HOLDINGS.map((h) => [h.name, p.market?.meta[h.id]?.ticker ?? h.ticker ?? '', PILLAR[h.pillar].name, h.weight, +p.weights[h.id].toFixed(4), Math.round((p.capital * p.weights[h.id]) / 100)])]), 'text/csv');
   return (
-    <Drawer id="scenari" title="Scenari e confronto" open={open} close={close} wide>{() => <>
+    <Drawer id="scenari" title="Salva e confronta" open={open} close={close} wide>{() => <>
       <form className="line save" onSubmit={(e) => { e.preventDefault(); saveAll(name.trim() || usual); setName(''); }}>
         <input className="field" aria-label="Nome della configurazione" placeholder={`Nome, per esempio «${usual}»`} maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
         <button className="btn btn-primary">Salva la configurazione attuale</button>

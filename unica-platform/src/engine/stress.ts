@@ -26,14 +26,14 @@ export const ZERO_SHOCK = mk(order.map(() => 0));
 export const SCENARIOS: StressScenario[] = [
   //                                                                                                     fin  util elec def  oil  hlth brk  mega semi cyb  gold silv copp govt link
   { id: 'equity', name: 'Shock azionario globale', story: 'Le azioni scendono insieme; oro e obbligazioni brevi reggono.', shock: mk([-25, -15, -25, -15, -20, -12, -15, -25, -30, -28, 3, -10, -18, 1, 0]), published: 'aibubble' },
-  { id: 'inflation', name: 'Shock di inflazione', story: 'I prezzi accelerano; energia e metalli salgono, la crescita a lunga duration soffre.', shock: mk([-5, -10, -10, -3, 12, -5, -4, -15, -15, -18, 8, 6, 8, -2, 2]), published: 'stag' },
+  { id: 'inflation', name: 'Shock di inflazione', story: 'I prezzi accelerano; energia e metalli salgono, i titoli tecnologici soffrono.', shock: mk([-5, -10, -10, -3, 12, -5, -4, -15, -15, -18, 8, 6, 8, -2, 2]), published: 'stag' },
   { id: 'rates', name: 'Rialzo dei tassi', story: 'I tassi salgono di circa 150 punti base.', shock: mk([2, -10, -8, -5, -3, -5, -3, -12, -14, -18, -6, -8, -5, -3, -10]), published: 'stag' },
   { id: 'recession', name: 'Recessione', story: 'Gli utili calano nei settori ciclici; petrolio e rame scendono.', shock: mk([-35, -18, -32, -15, -28, -12, -20, -28, -35, -30, 5, -15, -25, 2, 1]), published: 'recession' },
-  { id: 'credit', name: 'Allargamento degli spread', story: 'Il costo del credito balza; banche e assicurazioni guidano la caduta.', shock: mk([-28, -12, -14, -8, -12, -6, -12, -12, -15, -16, 2, -6, -10, 1, -1]) },
+  { id: 'credit', name: 'Crisi del credito', story: 'Il credito costa molto di più; banche e assicurazioni guidano la caduta.', shock: mk([-28, -12, -14, -8, -12, -6, -12, -12, -15, -16, 2, -6, -10, 1, -1]) },
   { id: 'liquidity', name: 'Shock di liquidità', story: 'Gli investitori vendono ciò che possono, oro compreso.', shock: mk([-22, -16, -20, -16, -20, -12, -14, -18, -22, -24, -8, -18, -16, -0.5, -4]) },
-  { id: 'geopolitical', name: 'Crisi geopolitica', story: 'Energia, difesa e oro salgono; tutto il resto si indebolisce.', shock: mk([-15, -8, -12, 12, 15, -5, -6, -12, -22, 2, 12, 8, -5, 1, 1]) },
-  { id: 'tech', name: 'Correzione tecnologica', story: 'AI e software cambiano prezzo mentre il resto del mercato arretra.', shock: mk([-6, -2, -12, -4, -4, -2, -4, -28, -35, -35, 2, -3, -6, 0.5, 0]), published: 'aibubble' },
-  { id: 'severe', name: 'Grave crisi dei mercati', story: 'Perdite ovunque nello stesso momento: la diversificazione smette di aiutare.', shock: mk([-50, -35, -48, -35, -42, -28, -35, -45, -52, -50, -5, -30, -35, -1, -8]) },
+  { id: 'geopolitical', name: 'Crisi geopolitica', story: 'Energia, difesa e metalli preziosi salgono; banche, semiconduttori e rame scendono.', shock: mk([-15, -8, -12, 12, 15, -5, -6, -12, -22, 2, 12, 8, -5, 1, 1]) },
+  { id: 'tech', name: 'Correzione tecnologica', story: 'AI e software crollano, mentre il resto del mercato arretra di poco.', shock: mk([-6, -2, -12, -4, -4, -2, -4, -28, -35, -35, 2, -3, -6, 0.5, 0]), published: 'aibubble' },
+  { id: 'severe', name: 'Grave crisi dei mercati', story: 'Perdite in ogni gruppo nello stesso momento; solo obbligazioni e oro cedono poco.', shock: mk([-50, -35, -48, -35, -42, -28, -35, -45, -52, -50, -5, -30, -35, -1, -8]) },
   { id: 'usd', name: 'Dollaro più debole', story: 'EUR/USD sale del 10% e nient’altro si muove.', shock: mk(order.map(() => 0), 10), published: 'usd' },
 ];
 

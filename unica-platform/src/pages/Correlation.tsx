@@ -8,7 +8,7 @@ import { frac, num } from '../utils/format';
 import { usePortfolio } from '../utils/store';
 import { CLASSES } from './shared';
 
-const short = (s: string) => s.replace(' (iShares)', '').replace('EUR Inflation-Linked Govt', 'EUR Inflazione').replace('EUR Govt Bond', 'EUR Govt').replace(' Networks', '').replace(' Hathaway B', ' B');
+const short = (s: string) => s.replace(' (iShares)', '').replace('Titoli di Stato indicizzati', 'Stato indicizzati').replace('Titoli di Stato 1–3 anni', 'Stato 1–3 anni').replace(' Networks', '').replace(' Hathaway B', ' B');
 
 export function Correlation() {
   const p = usePortfolio();

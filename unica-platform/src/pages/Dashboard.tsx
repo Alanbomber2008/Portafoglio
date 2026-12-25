@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Bars, Donut, INK } from '../charts/charts';
+import { Bars, Core, Donut, INK } from '../charts/charts';
 import { corrColor } from '../charts/special';
 import { pickSwan, SwanBars } from '../charts/SwanFlow';
 import { YearsField } from '../charts/YearsField';
@@ -135,7 +135,7 @@ function Inside({ p, a }: { p: Portfolio; a: Analysis }) {
   return (
     <section className="px-4 pb-24 sm:px-6 lg:pb-32"><div className="mx-auto grid max-w-[1240px] gap-5 lg:grid-cols-2">
       <Panel title="Allocazione" kind={p.modified ? 'hypothetical' : 'actual'} right={<Seg label="Raggruppa per" value={by} onChange={setBy} options={[{ id: 'pillar', label: 'Per pilastro' }, { id: 'class', label: 'Per classe di attivo' }]} />}>
-        <Donut data={slices} onPick={(id) => go(by === 'pillar' ? `pillars/${id}` : `holdings/class-${id}`)} center={<><span className="font-serif text-[1.6rem] leading-none">{eurC(p.capital)}</span><span className="mt-1 text-[0.88rem] text-muted">24 strumenti</span></>} />
+        <Donut data={slices} onPick={(id) => go(by === 'pillar' ? `pillars/${id}` : `holdings/class-${id}`)} center={<Core value={eurC(p.capital)} name="in 24 strumenti" />} />
         <ul className="mt-5">{slices.map((s) => <li key={s.id} className="border-b border-line last:border-0"><a href={by === 'pillar' ? `#/pillars/${s.id}` : `#/holdings/class-${s.id}`} className="flex items-baseline justify-between gap-3 py-2 text-ink no-underline hover:underline"><span><Swatch color={s.color} />{s.name}</span><span className="whitespace-nowrap">{pct(s.value)} <span className="ml-2 text-muted">{eurM((p.capital * s.value) / total)}</span></span></a></li>)}</ul>
       </Panel>
       <Panel title="Le dieci maggiori fonti di rischio" kind="estimated" note="Quota della volatilità del portafoglio. Seleziona una barra per aprire lo strumento.">

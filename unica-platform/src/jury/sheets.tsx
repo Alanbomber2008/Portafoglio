@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Bars, Donut, Fan, Histogram, INK, Lines } from '../charts/charts';
+import { Bars, Core, Donut, Fan, Histogram, INK, Lines } from '../charts/charts';
 import { Heatmap } from '../charts/special';
 import { SwanFlow } from '../charts/SwanFlow';
 import { Waterfall } from '../charts/Waterfall';
@@ -89,7 +89,7 @@ export function sheets(p: Portfolio, a: Analysis, m: RiskModel, o: Analysis, c: 
   out.push({ section: 'Struttura', title: 'Struttura del portafoglio', lede: checks.every((x) => x.ok) ? thesis('struttura') : 'Con questi pesi almeno un limite del mandato è superato.', body: <>
     <Kpis><Kpi label="Capitale" value={eurC(p.capital)} sub={`${HOLDINGS.filter((h) => p.weights[h.id] > 0).length} strumenti`} /><Kpi label="Rendimento atteso" value={frac(a.ret)} sub={changed ? `originale ${frac(o.ret)}` : 'a 12 mesi, stima del report'} /><Kpi label="Volatilità attesa" value={frac(a.risk.vol)} sub={changed ? `originale ${frac(o.risk.vol)}` : `limite del mandato ${pct(LIMITS.vol, 0)}`} /><Kpi label="Sharpe atteso" value={num(a.sharpe)} sub={changed ? `originale ${num(o.sharpe)}` : `tasso privo di rischio ${pct(PUBLISHED.riskFree)}`} /><Kpi label="Nei primi cinque strumenti" value={pct(a.top5)} sub={`${num(a.effective, 1)} posizioni equivalenti`} /></Kpis>
     <div className="g-side">
-      <Box title="Capitale per pilastro"><Donut data={pillarSlices(p.weights)} center={<span className="text-muted">Quota di<br />capitale</span>} /><ul className="legend">{pillarSlices(p.weights).map((s) => <li key={s.id}><Swatch color={s.color} />{s.name}<b>{pct(s.value)}</b></li>)}</ul></Box>
+      <Box title="Capitale per pilastro"><Donut data={pillarSlices(p.weights)} center={<Core value={eurC(p.capital)} name={`in ${HOLDINGS.filter((h) => p.weights[h.id] > 0).length} strumenti`} />} /><ul className="legend">{pillarSlices(p.weights).map((s) => <li key={s.id}><Swatch color={s.color} />{s.name}<b>{pct(s.value)}</b></li>)}</ul></Box>
       <div className="stack">
         <Box title="Dove va il capitale, da dove nasce il rischio"><T n={2} head={['Pilastro', 'Contenuto', 'Capitale', 'Rischio', 'Rischio per punto', ...(p.reweighted ? ['Originale'] : [])]} rows={PILLARS.map((x, i) => { const w = pillarWeight(p.weights, x.id); return [<><Swatch color={x.color} />{x.name}</>, x.tagline, pct(w), pct(risk[i]), w > 0 ? num(risk[i] / w) : '–', ...(p.reweighted ? [pct(x.weight)] : [])]; })} /><p className="hint">Rischio per punto: quota di rischio divisa per quota di capitale. Sopra 1 il pilastro rischia più di quanto pesa.</p></Box>
         <Box title="Limiti del mandato"><T head={['Limite', 'Valore', 'Margine', 'Esito']} rows={checks.map((x) => [x.label, x.detail, x.room === null ? '–' : !x.ok ? `oltre di ${num(-x.room, 1)} punti` : x.room < 0.05 ? 'al limite' : `${num(x.room, 1)} punti`, x.ok ? 'rispettato' : <b className="text-loss">superato</b>])} /></Box>

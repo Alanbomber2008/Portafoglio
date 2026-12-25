@@ -18,27 +18,48 @@ main.wrap { padding-bottom: 20px; }
 html:not(.presenting, .dossier) { overflow-y: scroll; }
 
 .bar { position: sticky; top: 0; z-index: 30; background: #00203f; color: #fff; margin-bottom: 14px; }
-.bar-row { display: flex; align-items: center; gap: 0.4rem 0.9rem; min-height: 46px; }
-.brand { font: 500 1.15rem/1 var(--font-serif); }
-/* The seven names side by side need a wide window at the usual size. Elsewhere, and in a presentation, where the text grows
-   with the screen, a menu with its two arrows replaces them: the bar never scrolls sideways and nothing overlaps. */
-.mods { display: none; flex: 1; min-width: 0; }
-.mods a { padding: 0.8rem 0.6rem; color: #c3d3e4; text-decoration: none; white-space: nowrap; font-weight: 550; font-size: 0.88rem; }
+/* One line, always: Bar.tsx measures the pieces and shows the fullest arrangement that fits. */
+.bar-row { display: flex; align-items: center; gap: 0.75rem; min-height: 46px; }
+.bar :focus-visible, .pick-name:has(:focus-visible) { outline: 2px solid #fff; outline-offset: -2px; }
+.brand { font: 500 1.15rem/1 var(--font-serif); padding-right: 0.35rem; }
+.mods { display: flex; }
+.mods a { padding: 0.8rem 0.65rem; color: #c3d3e4; text-decoration: none; white-space: nowrap; font-weight: 550; font-size: 0.88rem; }
 .mods a:hover, .mods a[aria-current] { color: #fff; }
 .mods a[aria-current] { box-shadow: inset 0 -3px 0 #d6b05c; }
-.bar .btn { background: rgb(255 255 255 / 0.14); color: #fff; }
-.bar .btn:hover:not(:disabled) { background: rgb(255 255 255 / 0.24); }
-.bar .mode { background: #fff; color: #00203f; }
-.bar .mode:hover { background: #dfe9f3; }
-.bar :focus-visible { outline-color: #fff; outline-offset: -2px; }
-.jump, .tools { display: flex; align-items: center; gap: 0.4rem; }
-.jump { flex: 1; }
-.jump .step { font-size: 1.15rem; line-height: 1; min-width: 2.1rem; }
-.pick-slide { min-width: 0; flex: 0 1 14.4rem; color: #fff; border-radius: 7px; padding: 0.35rem 1.7rem 0.35rem 0.6rem; font-weight: 550; font-size: 1rem;
-  /* Drawn here, arrow included: some browsers paint their own pale menu under the white text. */
-  appearance: none; background: linear-gradient(45deg, transparent 50%, currentColor 50%) right 0.95rem center / 0.36rem 0.36rem no-repeat, linear-gradient(135deg, currentColor 50%, transparent 50%) right 0.6rem center / 0.36rem 0.36rem no-repeat, rgb(255 255 255 / 0.14); }
-@media (min-width: 1291px) { :root:not(.presenting) .mods { display: flex; } :root:not(.presenting) :is(.jump, .progress) { display: none; } }
-.pick-slide option { color: #10243a; }
+.tools { display: flex; align-items: center; gap: 0.75rem; margin-left: auto; }
+.tool { position: relative; display: flex; align-items: center; gap: 0.5rem; padding: 0.35rem 0.6rem; border-radius: 7px; white-space: nowrap; font-weight: 550; font-size: 0.88rem; line-height: 1.35; }
+.tool:hover, .tool[aria-expanded='true'] { background: rgb(255 255 255 / 0.14); }
+.mode { padding-inline: 0.85rem; background: #fff; color: #00203f; }
+.mode:hover { background: #dfe9f3; }
+.lines { width: 1.05rem; height: 0.75rem; background: linear-gradient(currentColor 0 0) top / 100% 2px no-repeat, linear-gradient(currentColor 0 0) center / 100% 2px no-repeat, linear-gradient(currentColor 0 0) bottom / 100% 2px no-repeat; }
+/* Something differs from the starting point, and the menu can take it back. */
+.mark { width: 0.5rem; height: 0.5rem; margin-left: -0.1rem; border-radius: 50%; background: #e6bf66; }
+.at-pick { flex: 1 1 auto; min-width: 0; max-width: 21rem; }
+.pick { display: flex; border-radius: 8px; background: rgb(255 255 255 / 0.12); }
+.step { flex: none; display: grid; place-items: center; width: 2.6rem; min-height: 2rem; border-radius: 8px; }
+.step::before { content: ''; width: 0.55rem; height: 0.55rem; border: solid currentColor; border-width: 2px 2px 0 0; transform: translateX(-0.12rem) rotate(45deg); }
+.step.is-back::before { transform: translateX(0.12rem) rotate(225deg); }
+.step:hover:not(:disabled) { background: rgb(255 255 255 / 0.14); }
+.step:disabled { opacity: 0.35; }
+.pick-name { position: relative; flex: 1 1 auto; min-width: 0; display: grid; align-items: center; border-radius: 8px; font-weight: 600; font-size: 0.92rem; }
+.pick-names { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; justify-items: center; }
+.pick-names > span { grid-area: 1 / 1; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pick-names > span::after { content: ''; display: inline-block; width: 0.38rem; height: 0.38rem; margin: 0 0.2rem 0.18rem 0.6rem; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); opacity: 0.8; }
+.pick-names > :not(.is-here) { visibility: hidden; }
+@media (max-width: 350px) { .pick-names > span::after { display: none; } }
+.pick select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; font-size: 1rem; }
+.pick option { color: #10243a; }
+.more { position: relative; }
+.more-panel { position: absolute; top: calc(100% + 0.5rem); right: 0; width: min(21rem, calc(100vw - 20px)); padding: 0.35rem; border-radius: 12px; background: var(--color-paper); color: var(--color-ink); box-shadow: 0 14px 36px rgb(0 32 63 / 0.3); }
+.more-panel button { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.05rem 0.8rem; align-items: center; width: 100%; padding: 0.55rem 0.75rem; border-radius: 8px; text-align: left; line-height: 1.35; font-size: 0.92rem; font-weight: 600; }
+.more-panel button:hover, .more-panel :focus-visible { background: var(--color-ivory); outline-color: var(--color-navy); }
+.more-panel button + button { border-top: 1px solid var(--color-line); border-radius: 0 0 8px 8px; }
+.more-panel small { grid-column: 1; font-size: 0.82rem; font-weight: 400; color: var(--color-muted); }
+.more-panel kbd { grid-area: 1 / 2 / 3 / 3; }
+/* The pieces at their own size, to be measured and never seen. */
+.ruler { position: absolute; width: 0; height: 0; overflow: hidden; visibility: hidden; }
+.ruler > * { width: max-content; }
+.probe { position: absolute; top: 0; left: 0; visibility: hidden; pointer-events: none; font: 100px/1 sans-serif; }
 .progress { height: 2px; background: rgb(255 255 255 / 0.12); }
 .progress i { display: block; height: 100%; background: #d6b05c; transform-origin: left; transition: transform 0.25s; }
 
@@ -82,10 +103,12 @@ main :is(.topic-head p, .figure-sub) { text-wrap: balance; }
 .view { display: grid; gap: 0.6rem; }
 .controls { display: grid; gap: 0.35rem; align-content: start; padding: 0.85rem 1rem 1rem; }
 .controls h2 { display: flex; align-items: center; justify-content: space-between; font: 600 0.9rem/1.3 var(--font-sans); }
-.controls * + h2 { margin-top: 0.5rem; }
+.controls > * + :is(h2, .opt) { margin-top: 0.5rem; }
+.opt { display: grid; gap: 0.35rem; justify-items: start; }
 .controls h2 small { font-size: 0.82rem; font-weight: 400; color: var(--color-muted); }
 .controls p { font-size: 0.84rem; }
-.money { display: grid; grid-template-columns: minmax(0, 1fr) 8.4rem; align-items: center; gap: 0.6rem; font-size: 0.84rem; }
+/* The field takes what its label leaves: enlarged figures still fit. */
+.money { display: grid; grid-template-columns: minmax(min-content, 1fr) minmax(0, 58%); align-items: center; gap: 0.6rem; font-size: 0.84rem; }
 .asks { border-top: 1px solid var(--color-line); }
 .asks > * + * { border-top: 1px solid var(--color-line); }
 .ask > summary { display: grid; grid-template-columns: 15.5rem minmax(0, 1fr) auto 0.6rem; gap: 0.1rem 0.9rem; align-items: baseline; padding: 0.55rem 1.1rem; list-style: none; font-weight: 400; }
@@ -142,7 +165,7 @@ input[type='range']::-moz-range-thumb { width: 14px; height: 14px; }
 .list { display: grid; gap: 2px; }
 .choice { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; padding: 0.35rem 0.55rem; border-radius: 7px; text-align: left; font-size: 0.88rem; }
 .choice b { font-weight: 600; }
-.pairs .choice { display: grid; grid-template-columns: minmax(0, 1fr) auto 2.6rem; }
+.pairs .choice { display: grid; grid-template-columns: minmax(0, 1fr) auto calc(2.6rem * var(--swell, 1)); }
 .pairs b { text-align: right; }
 .choice:hover { background: var(--color-ivory); }
 .choice[aria-pressed='true'] { background: color-mix(in srgb, var(--color-gold) 24%, transparent); font-weight: 600; }
@@ -190,12 +213,12 @@ button.link { min-height: 1.5rem; }
 .allocation { display: grid; gap: 0.8rem 1.8rem; align-items: center; }
 .allocation > * { min-width: 0; }
 .book > ul > li { border-top: 1px solid var(--color-line); }
-.book-row { display: grid; grid-template-columns: minmax(0, 13rem) 5.2rem 4.6rem minmax(0, 1fr); gap: 0 0.9rem; align-items: center; min-height: 3.1rem; font-size: 0.9rem; }
+.book-row { --cap: calc(5.2rem * var(--swell, 1)); --risk: calc(4.6rem * var(--swell, 1)); display: grid; grid-template-columns: minmax(0, 13rem) var(--cap) var(--risk) minmax(0, 1fr); gap: 0 0.9rem; align-items: center; min-height: 3.1rem; font-size: 0.9rem; }
 .book-row > :nth-child(2), .book-row > :nth-child(3) { text-align: right; }
 .book .book-key { min-height: 1.7rem; font-size: 0.82rem; color: var(--color-muted); }
-.book-key .track { display: flex; flex-wrap: wrap; gap: 0 1.6rem; }
-.book-key i { display: inline-block; width: 1.5rem; height: 10px; margin-right: 0.45rem; border-radius: 2px; background: var(--color-navy); opacity: 0.36; }
-.book-key .track > :last-child i { height: 5px; vertical-align: 0.13em; opacity: 1; }
+/* The two headings carry the mark of their bar, so that no legend is needed. */
+.book-key i { display: inline-block; width: 0.8rem; height: 0.62rem; margin-right: 0.35rem; border-radius: 2px; background: var(--color-navy); opacity: 0.36; }
+.book-key > :nth-child(3) i { height: 0.32rem; vertical-align: 0.15em; opacity: 1; }
 .book-row b { font-weight: 600; }
 .tagline { padding: 0 0 0.35rem 1.15rem; color: var(--color-muted); font-size: 0.86rem; }
 .book-name { display: flex; align-items: baseline; padding: 0.25rem 0; text-align: left; line-height: 1.3; }
@@ -220,7 +243,7 @@ button.link { min-height: 1.5rem; }
 .track input::-webkit-slider-thumb { margin-top: -6px; }
 /* Mandate limits: the band is what is allowed, the mark is where the portfolio stands. */
 .limits { display: grid; gap: 0.35rem; font-size: 0.86rem; }
-.limits li { display: grid; grid-template-columns: minmax(0, 13rem) minmax(60px, 1fr) 3.4rem 8.2rem; gap: 0.2rem 0.7rem; align-items: center; }
+.limits li { display: grid; grid-template-columns: minmax(0, 13rem) minmax(60px, 1fr) calc(3.4rem * var(--swell, 1)) calc(8.2rem * var(--swell, 1)); gap: 0.2rem 0.7rem; align-items: center; }
 .limits li > :nth-child(n + 3) { text-align: right; }
 .limits b { font-weight: 600; }
 .gauge { position: relative; height: 8px; border-radius: 4px; background: var(--color-ivory); }
@@ -229,7 +252,7 @@ button.link { min-height: 1.5rem; }
 .gauge .over { background: var(--color-loss); }
 /* Waterfall: each bar starts where the one above ended. */
 .falls { display: grid; font-size: 0.88rem; }
-.fall { width: 100%; display: grid; grid-template-columns: minmax(0, 11rem) minmax(0, 1fr) 3.7rem; gap: 0.7rem; align-items: center; min-height: 2.15rem; text-align: left; line-height: 1.25; }
+.fall { width: 100%; display: grid; grid-template-columns: minmax(0, calc(11rem * var(--swell, 1))) minmax(0, 1fr) calc(3.7rem * var(--swell, 1)); gap: 0.7rem; align-items: center; min-height: 2.15rem; text-align: left; line-height: 1.25; }
 button.fall:hover { background: var(--color-ivory); }
 .fall > :last-child { text-align: right; }
 .fall b { font-weight: 600; }
@@ -250,7 +273,7 @@ button.fall:hover { background: var(--color-ivory); }
 /* Before and after, in rows shared by both measures. */
 .shifts { display: grid; gap: 1rem 2.4rem; }
 .shifts table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
-.shifts .shift-title { padding: 0; text-align: left; font-weight: 600; }
+.shifts .shift-title { padding: 0 0 0 14px; text-align: left; font-weight: 600; }
 .shifts tr { height: 2.75rem; }
 .shifts.is-dense tr { height: 1.42rem; }
 .shifts :is(thead, tfoot) tr { height: 1.6rem; }
@@ -268,6 +291,11 @@ button.fall:hover { background: var(--color-ivory); }
 .shifts.is-dense { --was: 0.7rem; --now: 0.42rem; }
 .shift .line { height: 2px; margin-top: -1px; background: var(--color-ink); }
 .dot-was, .dot-now { display: inline-block; border-radius: 50%; vertical-align: middle; }
+/* What pulls a row: neither before nor after, so neither a ring nor a dot. */
+.dot-aim { display: inline-block; width: 3px; height: 1rem; border-radius: 1px; background: var(--color-gold); vertical-align: middle; }
+.shift .dot-aim { margin: -0.5rem 0 0 -1.5px; }
+.shifts th .dot-aim { margin-right: 0.4rem; }
+.shifts.is-dense .dot-aim { height: 0.75rem; }
 .dot-was { width: var(--was); height: var(--was); border: 2px solid #8b96a8; background: var(--color-paper); }
 .dot-now { width: var(--now); height: var(--now); background: var(--color-ink); }
 .shifts th .dot-was, .shifts th .dot-now { margin-right: 0.35rem; }
@@ -277,12 +305,13 @@ tfoot .shift > span { background: none; }
 .shift small { position: absolute; top: 0.25rem; transform: translateX(-50%); font-size: 0.82rem; color: var(--color-muted); }
 .pick-pair { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
 .pick-pair .field { width: 14rem; }
-.dates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
+.dates { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(9.4rem * var(--swell, 1))), 1fr)); gap: 0.5rem; }
 .dates label { display: grid; gap: 0.15rem; font-size: 0.84rem; }
 .tall { max-height: 460px; overflow: auto; }
 .heat .grid:not(.digits) button { min-height: 1.02rem; }
+.heat .grid:not(.digits) .sticky { max-width: 12rem; }
 .heat .grid .sticky { line-height: 1.25; }
-.heat .col-name { max-height: 108px; }
+.heat .col-name { max-height: calc(108px * var(--swell, 1)); white-space: nowrap; }
 .axis { font: 550 0.84rem/1.3 var(--font-sans); color: var(--color-muted); }
 /* The name of the axis and the legend share a line; the drawing takes the rest. */
 .named { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 1.2rem; min-width: 0; }
@@ -293,6 +322,9 @@ tfoot .shift > span { background: none; }
 .axis-x { text-align: right; }
 .named > .axis-x { margin-top: -0.4rem; }
 .flow-label { font-size: 0.83rem; }
+.years { display: flex; flex-direction: column; }
+.years > .axis-x { order: 1; }
+.years > p:not(.axis) { order: 2; }
 
 /* Where the numbers come from, behind the last line of every section. */
 .basis { display: grid; gap: 0.3rem; font-size: 0.86rem; }
@@ -349,21 +381,38 @@ kbd, code { font: 550 0.82rem/1 var(--font-sans); background: var(--color-ivory)
 @media (min-width: 1000px) {
   .stage.with-controls { grid-template: 'controls lead' auto 'controls alerts' auto 'controls asks' 1fr / 300px minmax(0, 1fr); }
   .with-controls > .controls { grid-area: controls; align-self: start; position: sticky; top: 60px; max-height: calc(100dvh - 72px); overflow-y: auto; }
+  /* The ring stands level with the rows it sums up, and stays there when a line below is opened. */
+  .with-controls > .controls:has(.donut) { min-height: min(100dvh - 11.1rem, 38rem + var(--asks) * 2.43rem); align-content: safe center; }
+  .controls .donut { margin-bottom: 0.9rem; }
   .with-controls > .lead { grid-area: lead; }
   .with-controls > .alerts { grid-area: alerts; }
   .with-controls > .asks { grid-area: asks; }
   .with-controls > :is(.lead, .alerts, .asks) { border-left: 1px solid var(--color-line); }
+  .stage.with-strip { grid-template: 'controls' auto 'lead' auto 'alerts' auto 'asks' 1fr / minmax(0, 1fr); }
+  .with-strip > .controls { grid-area: controls; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 2.2rem; padding: 0.55rem 1.1rem; border-bottom: 1px solid var(--color-line); }
+  .with-strip > .controls > * { margin: 0; }
+  .with-strip > .controls > p { flex: 1 1 14rem; text-align: right; }
+  .with-strip > .lead { --strip: 3.2rem; grid-area: lead; }
+  .with-strip > .alerts { grid-area: alerts; }
+  .with-strip > .asks { grid-area: asks; }
+  .with-strip .opt { display: flex; align-items: center; gap: 0.7rem; }
+  .with-strip .opt h2 { font-size: 0.84rem; }
+  .with-strip .slide { flex: 0 1 34rem; grid-template-columns: auto minmax(8rem, 1fr) 72px; gap: 0 0.8rem; }
+  .with-strip .slide-label { grid-column: auto; }
+  .with-strip .dates { display: flex; gap: 0.9rem; }
+  .with-strip .dates label { display: flex; align-items: center; gap: 0.45rem; }
   .topic-head { min-height: 4.8rem; }
   /* The names stand in the first table only: with a wider column the two drawings are the same size. */
   .shifts { grid-template-columns: calc(50% + 4.5rem) minmax(0, 1fr); }
   .shifts.is-dense { grid-template-columns: calc(50% + 3rem) minmax(0, 1fr); }
+  /* One measure alone takes the sheet, as far as the eye can still follow a row. */
+  .shifts:has(> :only-child) { grid-template-columns: minmax(0, 72rem); }
   /* Side by side the rows line up, so the names are written once. */
   .shifts table + table th:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 @media (min-width: 900px) { .flow-head { grid-template-columns: 230px minmax(0, 1fr); align-items: center; } .flow-head > div + div { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 1.6rem; align-items: center; } .flow-head p { max-width: none; margin-top: 0; } }
 /* With room to spare, the evidence stands under the answer and the questions keep a column of their own. */
 @media (min-width: 1291px) { .ask-body { padding-left: 17.5rem; } }
-@media (max-width: 1400px) { .data span { display: none; } }
 /* Here some answers take a second line. */
 @media (min-width: 1000px) and (max-width: 1290px) {
   .lead { --wraps: 2.5rem; }
@@ -377,7 +426,8 @@ kbd, code { font: 550 0.82rem/1 var(--font-sans); background: var(--color-ivory)
 /* Narrower still, the names take two lines and the rows of the two tables stay level. */
 @media (min-width: 1000px) and (max-width: 1090px) {
   .with-controls .shifts { grid-template-columns: calc(50% + 4rem) minmax(0, 1fr); }
-  .with-controls .shift-title { max-width: 0; }
+  .with-controls .shifts:has(> :only-child) { grid-template-columns: minmax(0, 1fr); }
+  .with-controls .shifts:not(:has(> :only-child)) .shift-title { max-width: 0; }
   .with-controls .shift-name { display: flex; align-items: baseline; }
   .with-controls .lead .shifts:not(.is-dense) tbody tr { height: 2.6rem; }
   .with-controls .shifts:not(.is-dense) tbody th { min-width: 7.4rem; white-space: normal; line-height: 1.2; }
@@ -388,27 +438,42 @@ kbd, code { font: 550 0.82rem/1 var(--font-sans); background: var(--color-ivory)
   .topic-head > :is(.figures, .chain) { flex: 1 1 100%; max-width: none; }
   .stage .tall { max-height: 60vh; }
   /* The bar takes a line of its own, as wide as the row. */
-  .book-row { grid-template-columns: minmax(0, 1fr) 68px 3.1rem; padding-block: 0.35rem 0.6rem; }
+  .book-row { --cap: calc(4.9rem * var(--swell, 1)); --risk: calc(4.3rem * var(--swell, 1)); grid-template-columns: minmax(0, 1fr) var(--cap) var(--risk); gap: 0 0.6rem; padding-block: 0.35rem 0.6rem; }
   .book-row > .track { grid-area: 2 / 1 / 3 / 4; }
   .is-item { padding-block: 0.1rem 0.35rem; }
   .book .book-key { padding-block: 0 0.35rem; }
 }
 @media (max-width: 760px) {
+  /* The whole matrix at once, without its names across: they are the same as down the side, in the same order. */
+  .heat .cells:not(.digits) .col-names { display: none; }
+  .heat .cells:not(.digits) { font-size: 0.75rem; }
+  .heat .cells:not(.digits) .sticky { padding-right: 0.35rem; }
   .ask > summary { grid-template-columns: minmax(0, 1fr) auto 0.6rem; }
   .ask > summary::after { grid-column: 3; }
   .ask > summary h2 { grid-column: 1; }
   .ask > summary .kind { grid-area: 1 / 2; }
   .ask-answer { grid-area: 2 / 1 / 3 / 3; color: var(--color-muted); }
-  .topic-head > .figures { grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 0 0.9rem; }
-  .figures > .figure { min-width: auto; }
-  .topic-head > .chain { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 0.7rem; }
-  .chain li:nth-child(n + 4) { margin-top: 0.5rem; }
-  .figure dd:not(.figure-sub) { font-size: 1.4rem; white-space: nowrap; }
-  .chain li:not(:last-child) dd:not(.figure-sub)::after { right: 0.3rem; width: 0.45rem; height: 0.45rem; }
+  /* The headline figures in rows: what on the left, how much on the right. Nothing hangs on how long the words are. */
+  .topic-head > :is(.figures, .chain) { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .chain :is(li, dl) { display: block; }
+  .figure { grid-row: auto; grid-template: auto auto / minmax(0, 1fr) auto; align-items: center; gap: 0 1rem; padding: 0.42rem 0; border-top: 1px solid var(--color-line); }
+  .figure dt { grid-area: 1 / 1; font-size: 0.9rem; color: var(--color-ink); }
+  .figure dt:nth-last-child(2) { grid-row: 1 / 3; align-self: center; }
+  .figure dd:not(.figure-sub) { grid-area: 1 / 2 / 3 / 3; font-size: 1.45rem; white-space: nowrap; }
+  .figure .figure-sub { grid-area: 2 / 1; text-wrap: pretty; }
+  .chain dd:not(.figure-sub)::after { display: none; }
+  /* A choice takes the whole line, in parts of equal weight. */
+  :is(.topic-name, .lead-head, .controls) .seg { display: flex; flex: 1 1 100%; width: 100%; }
+  .seg button { flex: 1 1 auto; justify-content: center; text-align: center; }
+  /* Four long names, written larger than asked: two and two, not three and one. */
+  .seg:has(> :nth-child(4)) button { flex-basis: clamp(0px, (var(--swell, 1) - 1.2) * 9999px, 40%); }
   /* The drawing gets a line of its own under the name and the two figures. */
-  .shifts:not(.is-dense) tr { display: grid; grid-template-columns: minmax(0, 1fr) 5rem 5.2rem; height: auto; align-items: center; padding-block: 0.3rem 0.15rem; }
+  .shifts:not(.is-dense) tr { display: grid; grid-template-columns: minmax(0, 1fr) calc(5rem * var(--swell, 1)) calc(5.4rem * var(--swell, 1)); height: auto; align-items: center; padding-block: 0.3rem 0.15rem; }
   .shifts:not(.is-dense) td.shift { grid-area: 2 / 1 / 3 / 4; height: 1.4rem; padding: 0; }
-  .shifts:not(.is-dense) thead .shift-title { grid-area: 1 / 1; }
+  .shifts:not(.is-dense) thead .shift-title { grid-area: 1 / 1; padding: 0; }
+  /* A third figure has no room here: its mark stays in the drawing, its number in the list of the views just below. */
+  .shifts:not(.is-dense) .has-aim th:has(.dot-aim) { grid-area: 2 / 1; padding: 0; text-align: left; }
+  .shifts:not(.is-dense) .has-aim .aim { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .shifts:not(.is-dense) thead th:first-child, .shifts:not(.is-dense) tfoot td:not(.shift) { display: none; }
   .shifts tbody th { white-space: normal; line-height: 1.2; }
   .shifts.is-dense tbody th { min-width: 7.1rem; }
@@ -419,7 +484,7 @@ kbd, code { font: 550 0.82rem/1 var(--font-sans); background: var(--color-ivory)
   .shifts.is-dense .shift small:nth-child(even) { display: none; }
   /* Long names wrap beside their colour, not under it. */
   .fall > :first-child, .shift-name { display: flex; align-items: baseline; }
-  .pairs .choice { grid-template-columns: minmax(0, 1fr) 2.6rem; row-gap: 0; }
+  .pairs .choice { grid-template-columns: minmax(0, 1fr) calc(2.6rem * var(--swell, 1)); row-gap: 0; }
   .pairs .choice > :nth-child(2) { grid-area: 2 / 1; }
   .pairs .choice > b { grid-area: 1 / 2 / 3 / 3; }
   .pairs [aria-hidden] { float: none; }
@@ -429,15 +494,12 @@ kbd, code { font: 550 0.82rem/1 var(--font-sans); background: var(--color-ivory)
 @media (max-width: 760px) {
   .tbl th, .tbl td { padding-inline: 0.3rem; }
   .wrap { padding-inline: 10px; }
-  .bar-row { flex-wrap: wrap; padding-block: 6px; }
-  .jump { order: 3; flex-basis: 100%; }
-  .pick-slide { flex: 1; }
-  .tools { margin-left: auto; flex-wrap: wrap; justify-content: flex-end; }
+  .bar-row { gap: 0.5rem; min-height: 50px; }
+  .bar .word { display: none; }
   .limits li { grid-template-columns: minmax(0, 1fr) auto; }
   .limits li > :nth-child(2) { order: 1; }
-  .limits li > :nth-child(4) { order: 2; min-width: 8.2rem; }
-  .fall { grid-template-columns: minmax(0, 7.6rem) minmax(0, 1fr) 3.4rem; gap: 0.4rem; }
-  .ask { scroll-margin-top: 6.75rem; }
+  .limits li > :nth-child(4) { order: 2; min-width: calc(8.2rem * var(--swell, 1)); }
+  .fall { grid-template-columns: minmax(0, calc(7.6rem * var(--swell, 1))) minmax(0, 1fr) calc(3.4rem * var(--swell, 1)); gap: 0.4rem; }
 }
 /* On a phone the tables tighten and wrap, so that the last column stays in view. */
 @media (max-width: 480px) {
@@ -454,8 +516,6 @@ kbd, code { font: 550 0.82rem/1 var(--font-sans); background: var(--color-ivory)
   .save .field { flex: 1 1 100%; }
 }
 @media (max-width: 360px) {
-  .brand { display: none; }
-  .bar .tools .btn { padding-inline: 0.6rem; }
   .lead { padding-inline: 0.7rem; }
   .shifts table { font-size: 0.8rem; }
   .shifts thead th { font-size: 0.74rem; }
@@ -473,9 +533,10 @@ kbd, code { font: 550 0.82rem/1 var(--font-sans); background: var(--color-ivory)
   .track { margin-inline: 13px; }
   .track input { left: -13px; width: calc(100% + 26px); }
   .for-mouse { display: none; }
-  .btn, .seg button, .chip, .choice, .pick-slide, summary { min-height: 2.5rem; }
+  .btn, .seg button, .chip, .choice, .tool, .step, summary { min-height: 2.5rem; }
   .btn, .seg button, .chip { display: inline-flex; align-items: center; }
-  .jump .step { min-width: 2.75rem; }
+  .bar .tool { min-width: 2.75rem; justify-content: center; }
+  .more-panel kbd { display: none; }
   .field { min-height: 2.4rem; font-size: 1rem; }
   .tbl .row, .tbl th button, button.link, [aria-label='Mostra o nascondi'] button { min-height: 2.2rem; }
   .check { min-height: 2.4rem; }
@@ -490,10 +551,10 @@ kbd, code { font: 550 0.82rem/1 var(--font-sans); background: var(--color-ivory)
    charts share it in proportion to their usual heights; opening a line never changes it. Under their least room the page
    scrolls rather than squeeze them. */
 @media (min-width: 1000px) {
-  :root:not(.presenting) .lead { --free: calc(100dvh - 11.1rem - var(--asks) * 2.43rem - var(--wraps, 0rem)); min-height: clamp(20rem, var(--free), var(--most, 46rem)); }
+  :root:not(.presenting) .lead { --free: calc(100dvh - 11.1rem - var(--asks) * 2.43rem - var(--wraps, 0rem) - var(--strip, 0rem)); min-height: clamp(20rem, var(--free), var(--most, 46rem)); }
   /* Rows stretched further than this no longer read as a list. */
   .lead:has(.book, .falls) { --most: 38rem; }
-  .lead:has(.shifts:not(.is-dense)) { --most: 36rem; }
+  .lead:has(.shifts:not(.is-dense)) { --most: 39.5rem; }
   .lead, .lead :is(.view, .plot, .heat, .heat-map, .swan-flow, .years, .book, .book > ul) { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
   .lead .named { flex: 1 1 auto; display: grid; grid-template: auto minmax(6rem, 1fr) / auto minmax(0, 1fr); }
   .lead .named > .plot { display: contents; }
@@ -501,8 +562,7 @@ kbd, code { font: 550 0.82rem/1 var(--font-sans); background: var(--color-ivory)
   .lead .named > ul, .lead .named > .plot > ul { grid-area: 1 / 2; justify-content: flex-end; }
   .lead .named .chart, .lead .named > .axis-x { grid-column: 1 / -1; }
   /* One line for both: the hint on the left, the name of the axis on the right. */
-  .years > .axis-x { margin-top: -1.4rem; }
-  .years > p:not(.axis) { text-align: left; }
+  .years > p:not(.axis) { margin-top: -1.35rem; padding-right: 12rem; text-align: left; }
   .lead .plot > .chart { flex: 1 1 0; align-self: stretch; height: auto !important; min-height: 6rem; position: relative; }
   .lead .plot > .chart > * { position: absolute; inset: 0; }
   .lead > .empty { flex: 1 1 auto; min-height: 16rem; }
@@ -519,7 +579,7 @@ kbd, code { font: 550 0.82rem/1 var(--font-sans); background: var(--color-ivory)
   .lead .heat-map > :last-child { flex: 1 1 auto; display: flex; }
   .lead .cells { flex: 1 1 auto; grid-template-rows: repeat(var(--rows), minmax(0.72rem, 1fr)) auto; }
   .lead .heat-map .cells button { min-height: 0; }
-  .lead .cells .sticky { line-height: 1; align-self: center; }
+  .lead .cells .sticky { line-height: 0.72rem; align-self: center; }
   .lead .flow-box { flex: 1 1 0; min-height: 21rem; position: relative; }
   .lead .flow-box svg { position: absolute; inset: 0; }
   .lead .years canvas { flex: 1 1 0; height: auto; min-height: 14rem; }
@@ -556,7 +616,7 @@ kbd, code { font: 550 0.82rem/1 var(--font-sans); background: var(--color-ivory)
   .presenting .book:has([aria-expanded='true']) .book-row:not(.is-item) { min-height: 2.3rem; }
   .presenting .book .book-key { min-height: 2rem; font-size: 0.86rem; }
   .presenting .book-row.is-item { min-height: 1.7rem; font-size: 0.9rem; }
-  .presenting .fall { grid-template-columns: minmax(0, 13rem) minmax(0, 1fr) 4.4rem; font-size: 1.05rem; }
+  .presenting .fall { grid-template-columns: minmax(0, calc(13rem * var(--swell, 1))) minmax(0, 1fr) calc(4.4rem * var(--swell, 1)); font-size: 1.05rem; }
   /* All the holdings: smaller rows, and a list that scrolls only where even those do not fit. */
   .presenting .shifts.is-dense { flex: 1 1 0; min-height: 12rem; overflow-y: auto; position: relative; }
   .presenting .shifts.is-dense table { font-size: max(12.8px, 0.69rem); line-height: 1; }

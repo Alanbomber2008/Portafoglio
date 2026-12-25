@@ -1,12 +1,13 @@
 import { Activity, Component, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { Zoom } from '../charts/charts';
+import { Swell, Zoom } from '../charts/charts';
 import { DenseMode, Notice } from '../components/ui';
 import { isReconciled, normalise, totalWeight } from '../engine/portfolio';
-import { day, num } from '../utils/format';
+import { num } from '../utils/format';
 import { setState, storageFailed, usePortfolio } from '../utils/store';
+import { Bar } from './Bar';
 import { BlackLitterman } from './BlackLitterman';
 import { BlackSwan } from './BlackSwan';
-import { Presenting, useScale } from './kit';
+import { Presenting, useScale, useSwell } from './kit';
 import { Dossier } from './Dossier';
 import { Matrice } from './Matrice';
 import { Method } from './Method';
@@ -14,7 +15,7 @@ import { MonteCarlo } from './MonteCarlo';
 import { Rischio } from './Rischio';
 import { dossier, href, parse, SLIDES, step, usePlace, type SlideId } from './routes';
 import { Scenari } from './Scenari';
-import { restoreAll, useChanged } from './shared';
+import { restoreAll } from './shared';
 import { Stress } from './Stress';
 import { Struttura } from './Struttura';
 
@@ -30,9 +31,6 @@ export function App() {
   const at = usePlace();
   const p = usePortfolio();
   const [drawer, setDrawer] = useState<'dati' | 'scenari' | null>(null), shut = useCallback(() => setDrawer(null), []);
-  const changed = useChanged(p), [undo, setUndo] = useState<(() => void) | null>(null);
-  // The way back is offered until something else changes.
-  if (undo && changed) setUndo(null);
   const [subs, setSubs] = useState<Partial<Record<SlideId, string>>>({ [at.id]: at.sub });
   if (subs[at.id] !== at.sub) setSubs({ ...subs, [at.id]: at.sub });
   const n = SLIDES.findIndex((s) => s.id === at.id);
@@ -67,7 +65,7 @@ export function App() {
     window.addEventListener('keydown', print);
     return () => window.removeEventListener('keydown', print);
   }, []);
-  const scale = useScale(at.show);
+  const scale = useScale(at.show), [swell, probe] = useSwell();
   useLayoutEffect(() => { const page = document.documentElement; page.classList.toggle('presenting', at.show); page.style.fontSize = scale === 1 ? '' : `${16 * scale}px`; }, [at.show, scale]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -94,31 +92,10 @@ export function App() {
   }, [go, drawer]);
 
   const total = totalWeight(p.weights);
-  const real = p.basis === 'market' && !!p.market && !!p.imported;
   return (
-    <DenseMode><Zoom value={scale}><Presenting value={at.show}>
-      <header className="bar">
-        <div className="wrap bar-row">
-          <strong className="brand">UNICA</strong>
-          <nav aria-label="Sezioni" className="mods">{SLIDES.map((s) => <a key={s.id} href={href(s.id, at.show)} aria-current={s.id === at.id && !at.doc ? 'page' : undefined}>{s.short}</a>)}</nav>
-          <div className="jump">
-            <button type="button" className="btn step" aria-label="Sezione precedente" disabled={n === 0} onClick={() => go(step(at.id, -1), at.show)}>‹</button>
-            <select className="pick-slide" aria-label="Vai alla sezione" value={at.id} onChange={(e) => go(e.target.value as SlideId, at.show)}>{SLIDES.map((s, i) => <option key={s.id} value={s.id}>{i + 1}/{SLIDES.length} {s.short}</option>)}</select>
-            <button type="button" className="btn step" aria-label="Sezione successiva" disabled={n === SLIDES.length - 1} onClick={() => go(step(at.id, 1), at.show)}>›</button>
-          </div>
-          <div className="tools">
-            {/* The way back takes the place of the button just pressed; a double click must not take it at once. */}
-            {undo ? <button type="button" className="btn" onClick={(e) => { if (e.detail < 2) { undo(); setUndo(null); } }}>Annulla ripristino</button>
-              : changed && <button type="button" className="btn" title="Pesi, ipotesi, view, simulazione e shock tornano ai valori iniziali" onClick={() => { const back = restoreAll(); setUndo(() => back); }}>Ripristina</button>}
-            <span role="status" className="sr-only">{undo && 'Portafoglio, ipotesi e shock sono tornati ai valori iniziali.'}</span>
-            <button type="button" className="btn" title="Tasto S" onClick={() => setDrawer('scenari')}>Scenari</button>
-            <button type="button" className="btn data" title="Tasto M" onClick={() => setDrawer('dati')}>Dati <span>{real ? `${p.own ? 'tuoi, ' : ''}al ${day(p.market!.asOf)}` : 'del report'}</span></button>
-            <button type="button" className="btn" aria-pressed={at.doc} title="Dossier da stampare o salvare in PDF" onClick={() => { location.hash = at.doc ? href(at.id, false) : dossier(at.id); }}>PDF</button>
-            <button type="button" className="btn mode" aria-pressed={at.show} title="Tasto P" onClick={() => go(at.id, !at.show)}>{at.show ? 'Esplora' : 'Presenta'}</button>
-          </div>
-        </div>
-        <div className="progress" role="progressbar" aria-label="Avanzamento" aria-valuemin={1} aria-valuemax={SLIDES.length} aria-valuenow={n + 1}><i style={{ transform: `scaleX(${(n + 1) / SLIDES.length})` }} /></div>
-      </header>
+    <DenseMode><Zoom value={scale}><Swell value={swell}><Presenting value={at.show}>
+      <i ref={probe} className="probe" aria-hidden>0</i>
+      <Bar at={at} p={p} go={go} open={setDrawer} />
       <main className="wrap">
         {!isReconciled(p.weights) && <div className="mb-2"><Notice tone="error">I pesi sommano a {num(total)}%: i calcoli tornano a 100%. <button type="button" className="btn ml-2" disabled={!(total > 0)} onClick={() => { const w = normalise(p.weights); if (w) setState({ weights: w }); }}>Riporta a 100%</button></Notice></div>}
         {p.modelError && <div className="mb-2"><Notice tone="error">{p.modelError}</Notice></div>}
@@ -132,6 +109,6 @@ export function App() {
       </main>
       <Method open={drawer === 'dati'} close={shut} p={p} />
       <Scenari open={drawer === 'scenari'} close={shut} p={p} />
-    </Presenting></Zoom></DenseMode>
+    </Presenting></Swell></Zoom></DenseMode>
   );
 }
