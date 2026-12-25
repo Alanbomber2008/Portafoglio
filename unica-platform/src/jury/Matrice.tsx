@@ -5,7 +5,7 @@ import { Gate } from '../components/Gate';
 import { Seg, Swatch } from '../components/ui';
 import { HOLDINGS, LIMITS, PILLAR, PILLARS } from '../data/portfolio';
 import { covFrom, dot, type Mat } from '../engine/linalg';
-import { rollingCorrelation } from '../engine/market';
+import { crashQuarter, rollingCorrelation } from '../engine/market';
 import { pairs, regimes, similarityOrder, type Regime } from '../engine/regimes';
 import { decompose, groupCorrelation, meanCorrelation, shockAt, stressCorrelation, volAt } from '../engine/risk';
 import { shortName } from '../engine/swan';
@@ -28,6 +28,7 @@ export function Matrice() {
   const [regime, setRegime] = useControl('regime');
   const [k, setK] = useControl('shock');
   const late = useDeferredValue(k), P = p.panel, m = p.model;
+  const crash = useMemo(() => p.current && crashQuarter(p.market, p.current.w), [p.market, p.current]);
   const [i, j] = pair;
   const split = useMemo(() => P && regimes(P), [P]);
   const now = split && regime !== 'all' ? split[regime] : null, base: Mat | null = now?.corr ?? m?.corr ?? null;
@@ -66,8 +67,8 @@ export function Matrice() {
           </>}
           panels={[
             { id: 'soglia', title: 'Se le correlazioni salgono', kind: 'hypothetical', answer: breach === null ? 'Il limite di volatilità regge anche con correlazioni pari a 1.' : breach === 0 ? `Il limite del ${LIMITS.vol}% di volatilità è già superato senza alcuno shock.` : `Il limite del ${LIMITS.vol}% di volatilità si supera già con uno shock del ${pct(breach * 100, 0)}.`,
-              body: () => <Keep on={[a, base, k, show]}><Named y="Volatilità del portafoglio" x="Shock di correlazione"><Lines numericX height={230} label="Volatilità del portafoglio al crescere dello shock di correlazione" data={Array.from({ length: 21 }, (_, q) => ({ x: q * 5, v: volAt(a.w, m!.vols, vol0, q / 20) * 100 }))} series={[{ key: 'v', name: 'Volatilità', color: INK.navy }]} fmt={(v) => pct(v, v % 1 ? 1 : 0)} xFmt={(x) => pct(Number(x), 0)} refs={[{ y: LIMITS.vol, name: `Limite ${LIMITS.vol}%`, color: INK.gold }, ...(k ? [{ x: k, name: `Shock ${k}%` }] : [])]} /></Named>
-                {!show && <p className="hint">Al 100% tutto si muove insieme e la diversificazione è nulla.</p>}</Keep> },
+              body: () => <Keep on={[a, base, k, show]}><Named y="Volatilità del portafoglio" x="Shock di correlazione"><Lines numericX height={230} label="Volatilità del portafoglio al crescere dello shock di correlazione" data={Array.from({ length: 21 }, (_, q) => ({ x: q * 5, v: volAt(a.w, m!.vols, vol0, q / 20) * 100 }))} series={[{ key: 'v', name: 'Volatilità', color: INK.navy }]} fmt={(v) => pct(v, v % 1 ? 1 : 0)} xFmt={(x) => pct(Number(x), 0)} refs={[{ y: LIMITS.vol, name: `Limite ${LIMITS.vol}%`, color: INK.gold }, ...(breach && !k ? [{ x: Math.round(breach * 100), name: `Shock ${pct(breach * 100, 0)}` }] : []), ...(k ? [{ x: k, name: `Shock ${k}%` }] : [])]} /></Named>
+                {crash && <p className="hint">È già successo: nelle {crash.weeks} settimane del COVID la correlazione media salì a {num(crash.mean)} e la diversificazione tolse solo il {frac(crash.removed, 0)} del rischio.</p>}</Keep> },
             { id: 'coppie', title: focus === null ? 'Coppie più legate' : `I più legati a ${NAMES[focus]}`, kind, answer: top && `${NAMES[top.i]} e ${NAMES[top.j]}, ${num(top.v)}: insieme sono il ${frac(a.w[top.i] + a.w[top.j])} del capitale.`,
               body: () => <><div className="list pairs">{list.map((x) => { const on = (x.i === i && x.j === j) || (x.i === j && x.j === i); return <button key={`${x.i}-${x.j}`} type="button" className="choice" aria-pressed={on} onClick={() => setPair([x.i, x.j])}><span><span className="mr-1 whitespace-nowrap"><Swatch color={PILLAR[HOLDINGS[x.i].pillar].color} />{NAMES[x.i]} e</span>{' '}<span className="whitespace-nowrap"><Swatch color={PILLAR[HOLDINGS[x.j].pillar].color} />{NAMES[x.j]}</span></span><span className="text-muted">{frac(a.w[x.i] + a.w[x.j])} del capitale</span><b>{num(x.v)}</b></button>; })}</div>
                 {!show && <p className="hint">{focus === null ? 'Nella matrice, il nome di una riga mostra i legami di quello strumento.' : <button type="button" className="link" onClick={() => setFocus(null)}>Torna a tutte le coppie</button>}</p>}</> },

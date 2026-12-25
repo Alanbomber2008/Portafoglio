@@ -2,7 +2,7 @@ import { useCallback, useSyncExternalStore } from 'react';
 import { HOLDINGS, PUBLISHED, VIEWS } from '../data/portfolio';
 import type { Kind } from '../data/types';
 import { PUBLISHED_VIEWS, type ViewSet } from '../engine/bl';
-import { COV_NAME, CRISES, type Rebalance } from '../engine/market';
+import { COV_NAME, CRISES, longPanel, type Rebalance } from '../engine/market';
 import type { Regime } from '../engine/regimes';
 import type { Factors, Shock } from '../engine/stress';
 import type { McMethod, MvInput } from '../simulations/multivariate';
@@ -65,7 +65,7 @@ const VALID: { [K in keyof Controls]: (x: unknown) => boolean } = {
   mcMethod: oneOf('t', 'normal', 'bootstrap'),
   mc: (x) => { const y = x as Controls['mc']; return !!y && within(0.25, 10)(y.years) && within(100, 20000, true)(y.sims) && within(-1e8, 1e8)(y.monthly) && within(3, 30, true)(y.df) && within(1, 26, true)(y.block) && within(0, 4294967295, true)(y.seed); },
   recentre: flag, mcReb: oneOf('quarterly', 'never'), target: within(-90, 1000), stressKind: oneOf('real', 'what'), crisis: oneOf<string>(...CRISES.map((c) => c.id)), lastScenario: kept(false), lastMix: kept(true), weeks: within(4, 104, true), back: within(0, 100),
-  z: within(1, 5), cover: within(0, 300), strike: within(60, 100), iv: within(10, 60), rate: within(-1, 10),
+  z: within(1, 7), cover: within(0, 300), strike: within(60, 100), iv: within(10, 60), rate: within(-1, 10),
 };
 /** Keeps only what is valid; anything missing or damaged takes its starting value. */
 export const checkControls = (x: unknown): Controls => ({ ...initial, ...Object.fromEntries((Object.keys(initial) as (keyof Controls)[]).filter((k) => x && typeof x === 'object' && k in x && VALID[k]((x as Controls)[k])).map((k) => [k, (x as Controls)[k]])) });
@@ -105,7 +105,7 @@ export const openAll = (x: SavedScenario) => { openScenario(x); if (x.controls) 
 export function mcInput(p: Portfolio, c: Pick<Controls, 'mc' | 'mcMethod' | 'recentre' | 'mcReb'>, over: Partial<MvInput> = {}): MvInput | null {
   if (!p.current || !p.model) return null;
   const method = over.method ?? c.mcMethod;
-  return { capital: p.capital, w: p.current.w, mu: p.model.mu, cov: p.model.cov, rets: method === 'bootstrap' ? p.panel?.rets ?? null : null, method, ...c.mc, recentre: c.recentre, rebalance: c.mcReb, cost: p.slippage / 1e4, fee: p.fee / 100, ...over };
+  return { capital: p.capital, w: p.current.w, mu: p.model.mu, cov: p.model.cov, rets: method === 'bootstrap' ? longPanel(p.market, p.current.w)?.rets ?? null : null, method, ...c.mc, recentre: c.recentre, rebalance: c.mcReb, cost: p.slippage / 1e4, fee: p.fee / 100, ...over };
 }
 
 /** Positions of the chosen period along the weekly dates. Never under a quarter: fewer weeks say nothing about risk. */
@@ -124,6 +124,8 @@ export const benchName = (p: Portfolio) => (p.own ? 'Confronto' : 'MSCI World');
 /** Where the numbers of a slide come from, in the same words everywhere. */
 export const source = {
   prices: (p: Portfolio): [Kind, string] => (p.panel && p.market ? ['historical', `Prezzi settimanali in euro, ${day(p.panel.dates[0])} – ${day(p.panel.dates.at(-1)!)}, ${it(p.panel.rets[0].length)} settimane. ${p.own ? p.market.source : 'Yahoo Finance, cambio BCE'}.`] : ['unavailable', 'Prezzi reali non presenti in questo file: storia, crisi e bootstrap restano spenti.']),
+  /** The same with the weeks before the last listing, for the questions about extremes: they hold the crash of 2020. */
+  weeks: (p: Portfolio): [Kind, string] => { const P = p.current && longPanel(p.market, p.current.w); return P && p.panel && P !== p.panel ? ['historical', `Prezzi settimanali in euro, ${day(P.dates[0])} – ${day(P.dates.at(-1)!)}, ${it(P.rets[0].length)} settimane, crollo COVID compreso. Yahoo Finance, cambio BCE.`] : source.prices(p); },
   /** Crises reach further back than the window shared by all holdings. */
   crises: (p: Portfolio): [Kind, string] => (p.market ? ['historical', `Prezzi settimanali in euro dal ${day(p.market.dates[0])} al ${day(p.market.dates.at(-1)!)}. ${p.own ? p.market.source : 'Yahoo Finance, cambio BCE'}.`] : ['unavailable', 'Prezzi reali non presenti in questo file.']),
   risk: (p: Portfolio): [Kind, string] => ['estimated', p.basis === 'market' && p.imported ? `Volatilità e correlazioni misurate ${p.own ? 'sul tuo file' : 'sui prezzi'}, ${COV_NAME[p.cov]}.` : 'Volatilità e correlazioni calibrate sul report.'],

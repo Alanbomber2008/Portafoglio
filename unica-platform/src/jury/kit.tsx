@@ -91,7 +91,7 @@ export function Frame({ id, nav, beyond, thesis, figures, stale, chain, title, k
               : <h2>{title}{kind && <KindTag kind={kind} />}</h2>}
             {(!at || pickFor === 'all') && pick}
           </div>
-          {at ? at.body() : children}
+          {at ? <><p className="said">{at.answer}</p>{at.body()}</> : children}
         </section>
         {controls && !show && <div className="controls" role="group" aria-label="Controlli">{controls}</div>}
         {alerts.length > 0 && <ul className="alerts">{alerts.map((t) => <li key={t}><b>Attenzione</b> {t}</li>)}</ul>}

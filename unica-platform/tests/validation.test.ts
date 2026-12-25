@@ -6,12 +6,13 @@ import { ORIGINAL_WEIGHTS, PUBLISHED } from '../src/data/portfolio';
 import { posterior, predictiveCov, PUBLISHED_VIEWS } from '../src/engine/bl';
 import { BL_DEFAULT, blProblem, blSetup } from '../src/engine/blRun';
 import { dot, matVec } from '../src/engine/linalg';
-import { backtest, betas, CRISES, marketModel, PANEL, replay, shape } from '../src/engine/market';
+import { backtest, betas, CRISES, longPanel, marketModel, ownFall, PANEL, replay, shape } from '../src/engine/market';
 import { buildModel, IDS, ORIGINAL_VEC } from '../src/engine/model';
 import { analyse } from '../src/engine/portfolio';
 import { regimes } from '../src/engine/regimes';
 import { meanCorrelation, parametricVar } from '../src/engine/risk';
-import { protectedReturn, putPrice, yearThrough } from '../src/engine/swan';
+import { protectedReturn, putPrice } from '../src/engine/swan';
+import { outcome, yearLoss, yearThrough, type YearTail } from '../src/engine/year';
 import { optimise } from '../src/optimization/optimizer';
 import { simulateMany } from '../src/simulations/multivariate';
 import ref from './validation.json';
@@ -32,6 +33,13 @@ describe.runIf(MARKET?.asOf === ref.asOf)(`contro il ricalcolo indipendente (${r
     near(a.risk.marginal, ref.portfolio.marginal, 8); near(a.risk.share, ref.portfolio.share, 8);
   });
   it('VaR e CVaR parametrici', () => ref.parametric.forEach((x) => { const v = parametricVar(PUBLISHED.expectedReturn / 100, a.risk.vol, x.years, x.conf as 95, x.tail as 't5'); near([v.var, v.cvar], [x.var, x.cvar], 6); }));
+  it('VaR, CVaR e probabilità a un anno', () => {
+    ref.yearly.forEach((x) => { const v = yearLoss(a.ret, a.risk.vol, x.conf as 95, x.tail as YearTail); near([v.var, v.cvar], [x.var, x.cvar], 3); });
+    ref.rare.forEach((x) => expect(outcome(a.ret, a.risk.vol, x.tail as YearTail).below(-x.loss) / x.prob).toBeCloseTo(1, 1));
+  });
+  it('tutte le settimane, crollo COVID compreso', () => {
+    const l = longPanel(MARKET, ORIGINAL_VEC)!, s = shape(l.rets[0].map((_, k) => dot(ORIGINAL_VEC, l.rets.map((x) => x[k])))); expect([l.dates[0], l.rets[0].length]).toEqual([ref.long.start, ref.long.weeks]); near([s.worst, s.excess, s.skew], [ref.long.worst, ref.long.excess, ref.long.skew], 9);
+  });
   it('storia, confronto con MSCI World e cadute', () => {
     const s = summary(r, 52, PUBLISHED.riskFreeHistorical / 100), v = versus(r, p.bench!, 52), h = ref.history, w = summary(p.bench!, 52, PUBLISHED.riskFreeHistorical / 100), q = historicalVar(r, 99);
     near([path.at(-1)!, s.annual, s.vol, s.sharpe, s.sortino, s.maxDD, s.var95.var, s.var95.cvar, q.var, q.cvar], [h.end, h.annual, h.vol, h.sharpe, h.sortino, h.maxDD, h.var95, h.cvar95, h.var99, h.cvar99], 9);
@@ -53,7 +61,7 @@ describe.runIf(MARKET?.asOf === ref.asOf)(`contro il ricalcolo indipendente (${r
       near(o.best.w, uncertain ? b.uncertainWeights : b.changedWeights, 4);
     }
   });
-  it('crisi reali', () => CRISES.forEach((c) => { const x = replay(MARKET!, c, ORIGINAL_VEC, 0.001, 26)!, y = ref.crises[c.id]; expect([x.start, x.end]).toEqual([y.start, y.end]); near([x.bench, x.loss, x.hold, x.rebalanced, x.traded], [y.bench, y.loss, y.hold, y.rebalanced, y.traded], 9); }));
+  it('crisi reali', () => CRISES.forEach((c) => { const x = replay(MARKET!, c, ORIGINAL_VEC, 0.001, 26)!, y = ref.crises[c.id]; const o = ownFall(MARKET!, c, ORIGINAL_VEC)!; expect([x.start, x.end, o.start, o.end]).toEqual([y.start, y.end, y.ownStart, y.ownEnd]); expect(o.loss).toBeCloseTo(y.ownLoss, 9); near([x.bench, x.loss, x.hold, x.rebalanced, x.traded], [y.bench, y.loss, y.hold, y.rebalanced, y.traded], 9); }));
   it('correlazioni nei periodi calmi e turbolenti', () => {
     const g = regimes(p)!;
     for (const k of ['calm', 'turbulent'] as const) { expect(g[k].weeks).toBe(ref.regimes[k].weeks); near([meanCorrelation(g[k].corr), meanCorrelation(g[k].unchanged)], [ref.regimes[k].mean, ref.regimes[k].unchanged], 9); }
@@ -61,7 +69,7 @@ describe.runIf(MARKET?.asOf === ref.asOf)(`contro il ricalcolo indipendente (${r
   it('forma dei rendimenti', () => { const s = shape(p.rets[0].map((_, k) => dot(ORIGINAL_VEC, p.rets.map((x) => x[k])))); near([s.skew, s.excess, s.worst], [ref.shape.skew, ref.shape.excess, ref.shape.worst], 9); });
   it('put e anno protetto', () => {
     ref.put.forEach((x) => expect(putPrice(x.strike, x.vol, PUBLISHED.riskFree / 100)).toBeCloseTo(x.price, 7));
-    ref.hedged.forEach((x) => { const y = yearThrough(a.ret, a.risk.vol, (z) => protectedReturn(z, x.cover, x.strike, x.vol, PUBLISHED.riskFree / 100)); expect(Math.abs(y.mean - x.mean)).toBeLessThan(2e-4); expect(Math.abs(y.cvar95 - x.cvar95)).toBeLessThan(1e-3); });
+    ref.hedged.forEach((x) => { const y = yearThrough(a.ret, a.risk.vol, (z) => protectedReturn(z, x.cover, x.strike, x.vol, PUBLISHED.riskFree / 100)); expect(Math.abs(y.mean - x.mean)).toBeLessThan(2e-4); expect(Math.abs(y.cvar95 - x.cvar95)).toBeLessThan(1e-3); expect(Math.abs(y.cvar99 - x.cvar99)).toBeLessThan(2e-3); });
   });
   it('la media simulata coincide con la formula chiusa', () => {
     for (const [years, method, sims] of [['1', 't', 4000], ['1', 'normal', 4000], ['3', 't', 1500]] as const) {

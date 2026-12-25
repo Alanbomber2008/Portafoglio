@@ -123,5 +123,5 @@ export function CheckRow({ ok, label, detail }: { ok: boolean; label: string; de
   );
 }
 export const Swatch = ({ color }: { color: string }) => <span aria-hidden className="mr-2 inline-block size-2.5 shrink-0 max-sm:float-left max-sm:mt-[0.42em] rounded-full" style={{ background: color }} />;
-export const Scroll = ({ children, className = '' }: { children: ReactNode; className?: string }) => <div tabIndex={0} className={`relative overflow-x-auto ${className}`}>{children}</div>;
+export const Scroll = ({ children, className = '' }: { children: ReactNode; className?: string }) => <div tabIndex={0} className={`scroll-x relative overflow-x-auto ${className}`}>{children}</div>;
 export const signTone = (x: number) => (x > 1e-9 ? 'text-gain' : x < -1e-9 ? 'text-loss' : '');

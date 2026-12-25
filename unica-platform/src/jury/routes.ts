@@ -3,11 +3,11 @@ import { useSyncExternalStore } from 'react';
 /** One flat sequence. Each thesis is a single sentence of at most 18 words (checked by a test). */
 export const SLIDES = [
   { id: 'struttura', title: 'Struttura del portafoglio', short: 'Struttura', thesis: 'Cinque pilastri diversi, per crescere tenendo la volatilità sotto il limite del mandato.' },
-  { id: 'rischio', title: 'Rendimento e rischio', short: 'Rischio', thesis: 'Lo storico è ottimistico, perché gli strumenti sono scelti oggi; il rendimento atteso è una stima separata.' },
+  { id: 'rischio', title: 'Rendimento e rischio', short: 'Rischio', thesis: 'Lo storico è ottimistico: gli strumenti sono scelti conoscendo i risultati.' },
   { id: 'matrice', title: 'Correlazioni', short: 'Correlazioni', thesis: 'Più gli strumenti si muovono insieme, meno la diversificazione protegge.' },
-  { id: 'bl', title: 'Black-Litterman', short: 'Black-Litterman', thesis: 'Quali rendimenti giustificano questi pesi, e che cosa cambia se cambia un’opinione del team (view).' },
+  { id: 'bl', title: 'Black-Litterman', short: 'Black-Litterman', thesis: 'Ogni opinione del team (view) sposta i rendimenti attesi, quindi i pesi.' },
   { id: 'mc', title: 'Monte Carlo', short: 'Monte Carlo', thesis: 'Dove può arrivare il capitale se le ipotesi sono giuste: stime condizionate, non previsioni.' },
-  { id: 'stress', title: 'Stress test', short: 'Stress', thesis: 'Quanto si perde in una crisi, da dove viene la perdita e se ribilanciare aiuta.' },
+  { id: 'stress', title: 'Stress test', short: 'Stress', thesis: 'Quanto si perde in una crisi, e se ribilanciare aiuta.' },
   { id: 'swan', title: 'Black Swan', short: 'Black Swan', thesis: 'Un cigno nero è un evento raro, estremo e imprevisto: conta resistergli, non prevederlo.' },
 ] as const;
 export type SlideId = (typeof SLIDES)[number]['id'];

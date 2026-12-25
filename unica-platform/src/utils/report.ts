@@ -3,7 +3,7 @@ import autoTable, { type RowInput } from 'jspdf-autotable';
 import { CAPITAL, EPISODES, GAPS, HOLDINGS, ORIGINAL_WEIGHTS, PILLARS, PUBLISHED } from '../data/portfolio';
 import { checkLimits, classWeight, pillarWeight, type Analysis } from '../engine/portfolio';
 import type { RiskModel } from '../engine/model';
-import { parametricVar } from '../engine/risk';
+import { yearLoss } from '../engine/year';
 import { runStress, SCENARIOS } from '../engine/stress';
 import { PCTS, type McResult } from '../simulations/montecarlo';
 import { eur, eurM, frac, num, pct, it } from './format';
@@ -94,7 +94,7 @@ export function buildReport(r: ReportInput): jsPDF {
       h1('Rischio', 70);
       h2('Quota di capitale e quota di rischio per pilastro', 45);
       bars(PILLARS.map((p) => ({ name: p.name, v: [pillarWeight(s.weights, p.id), HOLDINGS.reduce((q, h, i) => q + (h.pillar === p.id ? a.risk.share[i] * 100 : 0), 0)] })), [NAVY, GOLD], (v) => pct(v), ['Capitale', 'Rischio']);
-      const v = (['t5', 'normal'] as const).flatMap((d) => ([95, 99] as const).map((c) => { const q = parametricVar(a.ret, a.risk.vol, 1, c, d); return [d === 't5' ? 'Student-t, 5 gdl' : 'Normale', `${c}%`, frac(-q.var), eur(-q.var * s.capital), frac(-q.cvar), eur(-q.cvar * s.capital)]; }));
+      const v = (['t5', 'normal'] as const).flatMap((d) => ([95, 99] as const).map((c) => { const q = yearLoss(a.ret, a.risk.vol, c, d); return [d === 't5' ? 'Student-t, 5 gdl' : 'Normale', `${c}%`, frac(-q.var), eur(-q.var * s.capital), frac(-q.cvar), eur(-q.cvar * s.capital)]; }));
       h2('Value at Risk, un anno', 35);
       table(['Distribuzione', 'Fiducia', 'VaR', 'VaR in euro', 'CVaR', 'CVaR in euro'], v, [1, 2, 3, 4, 5]);
       h2('Dieci maggiori contributi al rischio', 75);

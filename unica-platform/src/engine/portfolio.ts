@@ -3,7 +3,8 @@ import { HOLDINGS, LIMITS, PUBLISHED } from '../data/portfolio';
 import type { AssetClass, Holding, PillarId } from '../data/types';
 import { dot, sum, type Vec } from './linalg';
 import { toVec, type RiskModel } from './model';
-import { decompose, diversificationRatio, hhi, parametricVar, type RiskResult } from './risk';
+import { decompose, diversificationRatio, hhi, type RiskResult } from './risk';
+import { yearLoss } from './year';
 
 export type Weights = Record<string, number>;
 /** Weights are percent; this is the tolerance for “adds up to 100%”. */
@@ -55,7 +56,7 @@ export function analyse(weights: Weights, m: RiskModel): Analysis | null {
   const w = toVec(weights);
   const risk = decompose(w, m.cov);
   const ret = dot(w, m.mu);
-  const tail = parametricVar(ret, risk.vol, 1, 95, 't5');
+  const tail = yearLoss(ret, risk.vol, 95, 't5');
   const sorted = HOLDINGS.map((h) => ({ id: h.id, weight: weights[h.id] ?? 0 })).sort((a, b) => b.weight - a.weight);
   const conc = hhi(w);
   return {

@@ -57,7 +57,23 @@ def tail(m, s, conf, kind):
     f, q, k = (stats.norm.pdf, stats.norm.ppf(1 - conf), 1) if kind == 'normal' else (lambda x: stats.t.pdf(x, 5), stats.t.ppf(1 - conf, 5), math.sqrt(3 / 5))
     es = integrate.quad(lambda x: x * f(x), -np.inf, q)[0] / (1 - conf)
     return {'var': max(0, -(m + s * k * q)), 'cvar': max(0, -(m + s * k * es))}
-out['parametric'] = [{'tail': k, 'conf': int(cf * 100), 'years': y, **tail(TARGET * y, vol * math.sqrt(y), cf, k)} for k in ('normal', 't5') for cf in (.95, .99) for y in (1, 1 / 52)]
+out['parametric'] = [{'tail': k, 'conf': int(cf * 100), 'years': 1 / 52, **tail(TARGET / 52, vol / math.sqrt(52), cf, k)} for k in ('normal', 't5') for cf in (.95, .99)]
+
+# A year of independent weeks, compounded: characteristic function of the weekly logarithm by quadrature, then Gil-Pelaez.
+# The site convolves the weeks with a Fourier transform on a grid instead.
+def year_cdf(m, s, kind, weeks=52):
+    wm, ws = (1 + m) ** (1 / 52) - 1, s / math.sqrt(52); law = stats.norm() if kind == 'normal' else stats.t(5, scale=math.sqrt(3 / 5))
+    u = np.linspace(-1.2, 1.2, 60001); du = u[1] - u[0]; f = law.pdf((np.exp(u) - 1 - wm) / ws) * np.exp(u) / ws * du; f /= f.sum()
+    t = np.arange(.05, 160, .1); phi = np.array([(f * np.exp(1j * x * u)).sum() for x in t]) ** weeks
+    return lambda x: .5 - (np.exp(-1j * np.outer(np.atleast_1d(x), t)) * phi / t).imag.sum(1) * .1 / math.pi
+def year_loss(F, cf):
+    a = 1 - cf; q = math.exp(optimize.brentq(lambda x: F(x)[0] - a, -1.5, .1, xtol=1e-12)) - 1; r = np.linspace(-.9, q, 4001)
+    return {'var': -q, 'cvar': -(q - np.trapezoid(F(np.log1p(r)), r) / a)}
+YEARS = {k: year_cdf(TARGET, vol, k) for k in ('normal', 't5')}; crisis = lambda r: stats.t.cdf((r - TARGET) / (vol * math.sqrt(3 / 5)), 5)
+# A single Student-t would allow losing more than everything: a portfolio without debt stops at -100%.
+def floored(cf): q = TARGET + vol * math.sqrt(3 / 5) * stats.t.ppf(1 - cf, 5); return {'var': -q, 'cvar': -(q - integrate.quad(crisis, -1, q)[0] / (1 - cf))}
+out['yearly'] = [{'tail': k, 'conf': int(cf * 100), **(year_loss(YEARS[k], cf) if k in YEARS else floored(cf))} for k in ('normal', 't5', 'crisis') for cf in (.95, .99)]
+out['rare'] = [{'tail': k, 'loss': l, 'prob': float(YEARS[k](math.log(1 - l))[0]) if k in YEARS else float(crisis(-l))} for k in ('normal', 't5', 'crisis') for l in (.1, .2, .3, .4)]
 
 # History.
 def replayed(every, cost):
@@ -101,7 +117,7 @@ def best(m, cv):
     def band(mask, lo, hi): a = np.array(mask, float); rules.extend([{'type': 'ineq', 'fun': lambda x: a @ x - lo, 'jac': lambda x: a}, {'type': 'ineq', 'fun': lambda x: hi - a @ x, 'jac': lambda x: -a}])
     for k, lo, hi in ((E, .65, .75), (B, .10, .15), (C, .06, .12)): band([x[3] == k for x in BOOK], lo, hi)
     for k in ('ai', 'pqs'): band([x[2] == k for x in BOOK], 0, .18)
-    return optimize.minimize(lambda x: lam / 2 * x @ cv @ x - m @ x, w, jac=lambda x: lam * cv @ x - m, bounds=[(0, .06 if x[3] == E else .1) for x in BOOK], constraints=rules, method='SLSQP', options={'maxiter': 800, 'ftol': 1e-15}).x
+    return optimize.minimize(lambda x: lam / 2 * x @ cv @ x - m @ x, w, jac=lambda x: lam * cv @ x - m, bounds=[(0, .06 if x[3] == E else 1) for x in BOOK], constraints=rules, method='SLSQP', options={'maxiter': 800, 'ftol': 1e-15}).x
 out['blackLitterman'] = {'prior': prior.tolist(), 'published': blend(prior, q, conf, TAU)[0].tolist(), 'aversion': lam, 'changed': post2.tolist(), 'changedWeights': best(post2, cov).tolist(), 'uncertainVol': math.sqrt(w @ (cov + M) @ w), 'uncertainFirstRow': (cov + M2)[0].tolist(), 'uncertainWeights': best(post2, cov + M2).tolist()}
 
 # Real crises, by trying every pair of weeks.
@@ -111,7 +127,8 @@ for name, (a, z) in CRISES.items():
     fall, i, j = min((world[j] / world[i] - 1, i, j) for i in k for j in k if j > i)
     listed = ~np.isnan(P[:N, i]); v0 = np.where(listed, w, 0); v0 = v0 / v0.sum(); stop = min(len(days) - 1, j + 26); g = lambda a, b: np.where(listed, P[:N, b] / np.where(listed, P[:N, a], 1), 1)
     val = v0 * g(i, j); loss = val.sum(); traded = np.abs(val - v0 * loss).sum() / loss
-    out['crises'][name] = {'start': days[i], 'end': days[j], 'bench': fall, 'loss': loss - 1, 'hold': float((v0 * g(i, stop)).sum() - 1), 'rebalanced': float(loss * (1 - traded * COST) * (v0 * g(j, stop)).sum() - 1), 'traded': traded}
+    own = min((((v0b := np.where(ok, w, 0) / w[ok].sum()) * np.where(ok, P[:N, b] / np.where(ok, P[:N, a_], 1), 0)).sum() - 1, days[a_], days[b]) for a_ in k for b in k if b > a_ for ok in [~np.isnan(P[:N, a_])])
+    out['crises'][name] = {'ownLoss': float(own[0]), 'ownStart': own[1], 'ownEnd': own[2], 'start': days[i], 'end': days[j], 'bench': fall, 'loss': loss - 1, 'hold': float((v0 * g(i, stop)).sum() - 1), 'rebalanced': float(loss * (1 - traded * COST) * (v0 * g(j, stop)).sum() - 1), 'traded': traded}
 
 # Correlations in calm and turbulent weeks, and what they would be if only the size of the market's moves had changed.
 past = np.array([bench[t - 13:t].std(ddof=1) if t >= 13 else np.nan for t in range(T)]); known = np.sort(past[13:]); cut = known[int(.75 * (len(known) - 1))]
@@ -122,12 +139,15 @@ for name, mask in (('calm', past <= cut), ('turbulent', past > cut)):
 
 # Shape of the weekly returns, and a year with a put on the portfolio.
 wk = w @ R; out['shape'] = {'skew': float(stats.skew((wk - wk.mean()) / 1)), 'excess': float(stats.kurtosis(wk)), 'worst': float(wk.min())}
+# All the weeks on file: before its listing the late holding is left out and the others are scaled up.
+Rl = P[:, 1:] / P[:, :-1] - 1; ok = ~np.isnan(Rl[:N]); from_ = int(np.argmax(ok.sum(0) >= N - 1)); lw_ = np.nansum(np.where(ok, w[:, None] * Rl[:N], 0), 0) / (ok * w[:, None]).sum(0); lw_ = lw_[from_:]
+out['long'] = {'skew': float(stats.skew(lw_, bias=True) * ((len(lw_) - 1) / len(lw_)) ** 1.5), 'weeks': len(lw_), 'start': days[from_], 'worst': float(lw_.min()), 'excess': float((stats.kurtosis(lw_) + 3) * ((len(lw_) - 1) / len(lw_)) ** 2 - 3)}
 n = T / (T - 1); out['shape']['skew'] /= n**1.5; out['shape']['excess'] = (out['shape']['excess'] + 3) / n**2 - 3  # the site standardises with the n − 1 deviation
 def put(K, v): return integrate.quad(lambda z: max(0, K - math.exp(RF - v * v / 2 + v * z)) * stats.norm.pdf(z), -12, 12, points=[(math.log(K) - RF + v * v / 2) / v], limit=400)[0] * math.exp(-RF)
 out['put'] = [{'strike': K, 'vol': v, 'price': put(K, v)} for K, v in ((.8, .22), (1, .3), (.6, .5), (.95, .1))]
-grid = np.sort(np.maximum(-1, TARGET + vol * stats.t.ppf((np.arange(400000) + .5) / 400000, 5) * math.sqrt(.6))); out['hedged'] = []
+lx = np.linspace(-1.5, 1.5, 6001); grid = np.expm1(np.interp((np.arange(400000) + .5) / 400000, np.maximum.accumulate(YEARS['t5'](lx)), lx)); out['hedged'] = []
 for cover, K, v in ((0, .8, .22), (1, .8, .22), (2, .9, .3), (3, .7, .3)):
-    y = np.sort((1 - cover * put(K, v)) * (1 + grid) + cover * np.maximum(0, K - 1 - grid) - 1); out['hedged'].append({'cover': cover, 'strike': K, 'vol': v, 'mean': float(y.mean()), 'cvar95': float(y[:20000].mean())})
+    y = np.sort((1 - cover * put(K, v)) * (1 + grid) + cover * np.maximum(0, K - 1 - grid) - 1); out['hedged'].append({'cover': cover, 'strike': K, 'vol': v, 'mean': float(y.mean()), 'cvar95': float(y[:20000].mean()), 'cvar99': float(y[:4000].mean())})
 # Expected value of the simulation without costs: quarters are independent, so it has a closed form.
 out['simulatedMean'] = {str(y): float((w @ (1 + mu) ** .25) ** (4 * y)) for y in (1, 3)}
 

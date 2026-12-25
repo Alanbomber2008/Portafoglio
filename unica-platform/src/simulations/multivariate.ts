@@ -1,5 +1,5 @@
 import { cholesky, type Mat, type Vec } from '../engine/linalg';
-import { mix, PCTS, quantile, STEP } from './montecarlo';
+import { distribution, mix, PCTS, quantile, STEP } from './montecarlo';
 
 export type McMethod = 't' | 'normal' | 'bootstrap';
 export interface MvInput {
@@ -189,9 +189,7 @@ export function gather(i: MvInput, parts: Stretch[]): MvResult {
   const sorted = grid.map((g) => g.sort()), fin = sorted[marks];
   dds.sort();
   const invested = i.capital + months * i.monthly, paidIn = i.capital + months * Math.max(0, i.monthly);
-  const tail = Math.max(1, Math.floor(i.sims * 0.05)), lo = quantile(fin, 0.002), hi = quantile(fin, 0.99), width = (hi - lo) / 40 || 1;
-  const histogram = Array.from({ length: 40 }, (_, b) => ({ from: lo + b * width, to: lo + (b + 1) * width, count: 0 }));
-  for (const x of fin) if (x >= lo && x <= hi) histogram[Math.min(39, Math.floor((x - lo) / width))].count++;
+  const tail = Math.max(1, Math.floor(i.sims * 0.05)), histogram = distribution(fin, invested);
   const { w, mu, cov, rets, ...input } = i;
   return {
     input, paths, histogram, invested, paidIn,

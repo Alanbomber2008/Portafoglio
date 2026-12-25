@@ -15,7 +15,8 @@ export const Still = createContext(false);
 const PHONE = window.matchMedia('(max-width: 640px)');
 const usePhone = () => useSyncExternalStore((f) => { PHONE.addEventListener('change', f); return () => PHONE.removeEventListener('change', f); }, () => PHONE.matches);
 const GRID = '#e6e9ee';
-export const INK = { navy: '#1f66ad', gold: '#b98412', grey: '#8b96a8', loss: '#a5382f', gain: '#1f6b4a' };
+/** `navy` is always the portfolio, `was` the same portfolio before a change or without a move, `bench` the market. Pillars have their own. */
+export const INK = { navy: '#0b4a82', was: '#6fa3d8', bench: '#7b8698', gold: '#b98412', grey: '#8b96a8', loss: '#a5382f', gain: '#1f6b4a' };
 
 export const Tip = ({ title, rows }: { title?: ReactNode; rows: [string, string, string?][] }) => (
   <div className="rounded-[12px] bg-midnight px-3.5 py-2.5 text-[0.88rem] text-white shadow-lg max-sm:max-w-[min(17rem,calc(100vw-9.4rem))]">
@@ -141,7 +142,7 @@ export function Lines({ data, series: all, fmt, xFmt, height = 280, label, numer
     <div className={`plot min-w-0 ${onRange ? 'cursor-crosshair select-none' : ''}`} style={{ flexGrow: height }}>
       {!hidden && all.length > 1 && <Switches series={all} off={own.off} toggle={own.toggle} />}
       <Box h={height} label={label}>
-        <ComposedChart data={data} syncId={sync} margin={{ top: 8 * z, right: 14 * z, bottom: 0, left: 0 }} {...pull}>
+        <ComposedChart data={data} syncId={sync} margin={{ top: 8 * z, right: (numericX ? 14 : 26) * z, bottom: 0, left: 0 }} {...pull}>
           <CartesianGrid stroke={GRID} vertical={false} />
           <XAxis dataKey="x" type={numericX ? 'number' : 'category'} domain={numericX ? ['dataMin', 'dataMax'] : undefined} ticks={numericX ? roundTicks(xs).filter((t) => t >= x0 && t <= x1) : undefined} tick={bare ? false : ax} tickMargin={7 * z} height={bare ? 9 * z : 34 * z} tickFormatter={xFmt} axisLine={{ stroke: '#aab3c2' }} tickLine={false} minTickGap={38 * z} />
           <YAxis tick={ax} tickFormatter={fmt} axisLine={false} tickLine={false} width={yWidth * z} domain={[ticks[0], ticks[ticks.length - 1]]} ticks={ticks} interval={0} />
@@ -164,14 +165,14 @@ const ago = (t: number) => (t < 0.01 ? 'oggi' : t < 0.99 ? `${Math.round(t * 12)
 /** What the two simulation charts read, whichever engine produced it. */
 export type McShown = Pick<McResult, 'bands' | 'finals' | 'paths' | 'histogram' | 'invested'> & { input: Pick<McResult['input'], 'capital' | 'years' | 'sims'> };
 /** Names written where the lines end, moved apart when they would touch. */
-function Ends({ at }: { at: { name: string; v: number; strong?: boolean }[] }) {
+function Ends({ at, unit = '' }: { at: { name: string; v: number; strong?: boolean }[]; unit?: string }) {
   const { f, z } = useAx(), area = usePlotArea(), dom = useYAxisDomain();
   if (!area || !dom) return null;
-  const lo = Number(dom[0]), hi = Number(dom[dom.length - 1]), gap = 16 * z, list = [...at].sort((a, b) => b.v - a.v), y = list.map((q) => area.y + ((hi - q.v) / (hi - lo)) * area.height);
+  const small = at.every((q) => Math.abs(q.v) < 1e5), lo = Number(dom[0]), hi = Number(dom[dom.length - 1]), gap = 16 * z, list = [...at].sort((a, b) => b.v - a.v), y = list.map((q) => area.y + ((hi - q.v) / (hi - lo)) * area.height);
   for (let i = 1; i < y.length; i++) y[i] = Math.max(y[i], y[i - 1] + gap);
   y[y.length - 1] = Math.min(y[y.length - 1], area.y + area.height);
   for (let i = y.length - 2; i >= 0; i--) y[i] = Math.min(y[i], y[i + 1] - gap);
-  return <g>{list.map((q, i) => <text key={q.name} className="recharts-text" x={area.x + area.width + 7 * z} y={y[i]} dominantBaseline="central" fontSize={13.2 * f} fill={q.strong ? '#15233b' : '#56637a'} fontWeight={q.strong ? 600 : 400}>{q.name} {num(q.v / 1e6, Math.abs(q.v) < 1e8 ? 2 : 0)}</text>)}</g>;
+  return <g>{list.map((q, i) => <text key={q.name} className="recharts-text" x={area.x + area.width + 7 * z} y={y[i]} dominantBaseline="central" fontSize={13.2 * f} fill={q.strong ? '#15233b' : '#56637a'} fontWeight={q.strong ? 600 : 400}>{q.name} {small ? `${num(q.v / 1e3, 1)}${unit && ' mila'}` : `${num(q.v / 1e6, Math.abs(q.v) >= 1e8 ? 0 : unit ? 1 : 2)}${unit}`}</text>)}</g>;
 }
 export function Fan({ r, height = 340, bandsOnly, target, ends }: { r: McShown; height?: number; /** Percentiles without single paths. */ bandsOnly?: boolean; /** Value to reach at the end. */ target?: number; /** Writes the final percentiles beside the bands, so they need no legend. */ ends?: boolean }) {
   const { z, ax } = useAx(), slim = usePhone() && ends, lines = bandsOnly ? [] : r.paths.slice(0, 14), paid = (t: number) => r.input.capital + ((r.invested - r.input.capital) * t) / r.input.years;
@@ -181,7 +182,7 @@ export function Fan({ r, height = 340, bandsOnly, target, ends }: { r: McShown; 
     <div className="plot min-w-0" style={{ flexGrow: height }}>
       <Legend items={[...(ends ? [] : [['Da P5 a P95', '#d5e0ef'], ['Da P25 a P75', '#a9c1e1'], ['Mediana, P50', INK.navy]]) as [string, string][], ...(bandsOnly ? [['Capitale versato', '#56637a', true]] : [['Singoli percorsi', '#b4bcc8']]) as [string, string, boolean?][], ...(target === undefined ? [] : [['Obiettivo', INK.gold, true]]) as [string, string, boolean?][]]} />
       <Box h={height} label={`Patrimonio simulato. Mediana finale ${eurM(r.finals[3])}, P5 ${eurM(r.finals[0])}, P95 ${eurM(r.finals[6])}`}>
-        <ComposedChart data={data} margin={{ top: 8 * z, right: (slim ? 78 : ends ? 112 : 16) * z, bottom: 0, left: slim ? 0 : 4 }}>
+        <ComposedChart data={data} margin={{ top: 8 * z, right: (slim ? 78 : ends ? 122 : 16) * z, bottom: 0, left: slim ? 0 : 4 }}>
           <CartesianGrid stroke={GRID} vertical={false} />
           <XAxis dataKey="t" type="number" domain={[0, 'dataMax']} ticks={yearTicks(r.input.years)} tick={ax} tickMargin={7 * z} height={34 * z} tickFormatter={ago} axisLine={{ stroke: '#aab3c2' }} tickLine={false} />
           <YAxis tick={ax} tickFormatter={(v) => eurM(v, ticks.every((x) => x % 1e6 === 0) ? 0 : 1).replace(slim ? /\s*€/ : '', '')} axisLine={false} tickLine={false} width={(slim ? 52 : 78) * z} domain={[ticks[0], ticks[ticks.length - 1]]} ticks={ticks} interval={0} />
@@ -193,29 +194,40 @@ export function Fan({ r, height = 340, bandsOnly, target, ends }: { r: McShown; 
           <Line dataKey="med" stroke={INK.navy} strokeWidth={2.5} dot={false} isAnimationActive={false} />
           {bandsOnly ? <Line dataKey="paid" stroke="#56637a" strokeWidth={1.2} strokeDasharray="4 4" dot={false} activeDot={false} isAnimationActive={false} /> : <ReferenceLine y={r.input.capital} stroke="#56637a" strokeDasharray="3 3" />}
           {target !== undefined && <ReferenceLine y={target} stroke={INK.gold} strokeWidth={1.6} strokeDasharray="6 4" />}
-          {ends && <Ends at={([[6, 'P95'], [4, 'P75'], [3, slim ? 'P50' : 'Mediana'], [2, 'P25'], [0, 'P5']] as const).map(([i, name]) => ({ name, v: r.finals[i], strong: i === 3 }))} />}
+          {ends && <Ends unit={slim ? '' : ' mln'} at={([[6, 'P95'], [4, 'P75'], [3, slim ? 'P50' : 'Mediana'], [2, 'P25'], [0, 'P5']] as const).map(([i, name]) => ({ name, v: r.finals[i], strong: i === 3 }))} />}
         </ComposedChart>
       </Box>
     </div>
   );
 }
 
-/** Final values. `marks` are named points on the axis, drawn over the bar that contains them. */
+/** Axis and named lines of the distribution, at their exact place: bars stand between round values, so names belong to the edges. */
+function Edges({ from, to, marks }: { from: number; to: number; marks: { at: number; name: string; color: string }[] }) {
+  const { f, z } = useAx(), area = usePlotArea();
+  if (!area) return null;
+  const x = (v: number) => area.x + ((v - from) / (to - from)) * area.width, base = area.y + area.height;
+  const ticks = roundTicks([from, to], Math.max(2, Math.floor(area.width / (74 * z)))).filter((v) => v >= from && v <= to), whole = ticks.every((v) => v % 1e6 === 0);
+  return <g>
+    {ticks.map((v) => <g key={v}><line x1={x(v)} x2={x(v)} y1={base} y2={base + 5} stroke="#aab3c2" /><text className="recharts-text" x={x(v)} y={base + 20 * z} textAnchor="middle" fontSize={13.2 * f} fill="#56637a">{eurM(v, whole ? 0 : 1)}</text></g>)}
+    {marks.map((m) => <line key={m.name} x1={x(m.at)} x2={x(m.at)} y1={area.y} y2={base} stroke={m.color} strokeWidth={2} strokeDasharray="6 4" />)}
+  </g>;
+}
+/** Final values. `marks` are named points on the axis. */
 export function Histogram({ r, height = 250, marks = [] }: { r: McShown; height?: number; marks?: { at: number; name: string; color: string }[] }) {
   const { z, ax } = useAx();
   const data = r.histogram.map((b, i) => ({ i, share: b.count / r.input.sims, loss: b.to <= r.invested, from: b.from, to: b.to }));
-  const seen = marks.flatMap((m) => { const d = data.find((b) => m.at >= b.from && m.at < b.to); return d ? [{ ...m, i: d.i }] : []; });
+  const from = data[0].from, to = data[data.length - 1].to, seen = marks.filter((m) => m.at >= from && m.at <= to);
   return (
     <div className="plot min-w-0" style={{ flexGrow: height }}>
       <Legend items={[['Sotto il capitale versato', INK.loss], ['Pari o sopra', INK.navy], ...seen.map((m) => [m.name, m.color, true] as [string, string, boolean])]} />
       <Box h={height} label="Distribuzione del patrimonio finale">
-        <BarChart data={data} margin={{ top: 6 * z, right: 10 * z, bottom: 0, left: 0 }} barCategoryGap={1}>
+        <BarChart data={data} margin={{ top: 6 * z, right: 26 * z, bottom: 0, left: 0 }} barCategoryGap={1}>
           <CartesianGrid stroke={GRID} vertical={false} />
-          <XAxis dataKey="i" tick={ax} tickMargin={7 * z} height={34 * z} tickFormatter={(i) => eurM((data[i].from + data[i].to) / 2, 1)} axisLine={{ stroke: '#aab3c2' }} tickLine={false} minTickGap={40 * z} />
+          <XAxis dataKey="i" tick={false} height={34 * z} axisLine={{ stroke: '#aab3c2' }} tickLine={false} />
           <YAxis tick={ax} tickFormatter={(v) => frac(v, 1)} axisLine={false} tickLine={false} width={46 * z} />
-          <Tooltip cursor={{ fill: '#0b4a82', fillOpacity: 0.06 }} content={({ active, payload }) => { if (!active || !payload?.length) return null; const d = payload[0].payload as (typeof data)[number]; return <Tip title={`Da ${eurM(d.from)} a ${eurM(d.to)}`} rows={[['Quota di simulazioni', frac(d.share)]]} />; }} />
+          <Tooltip cursor={{ fill: '#0b4a82', fillOpacity: 0.06 }} content={({ active, payload }) => { if (!active || !payload?.length) return null; const d = payload[0].payload as (typeof data)[number]; return <Tip title={d.i === 0 ? `Fino a ${eurM(d.to)}` : d.i === data.length - 1 ? `Da ${eurM(d.from)} in su` : `Da ${eurM(d.from)} a ${eurM(d.to)}`} rows={[['Quota di simulazioni', frac(d.share)]]} />; }} />
           <Bar dataKey="share" isAnimationActive={false}>{data.map((d) => <Cell key={d.i} fill={d.loss ? INK.loss : INK.navy} />)}</Bar>
-          {seen.map((m) => <ReferenceLine key={m.name} x={m.i} stroke={m.color} strokeWidth={2} strokeDasharray="6 4" />)}
+          <Edges from={from} to={to} marks={seen} />
         </BarChart>
       </Box>
     </div>

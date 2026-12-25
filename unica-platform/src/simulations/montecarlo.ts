@@ -89,6 +89,19 @@ export function quantile(s: ArrayLike<number>, p: number) {
 
 const STEPS_PER_YEAR = 52;
 
+/**
+ * Bars between round values, one edge exactly on the money paid in: the bars below it add up to the probability of a loss.
+ * The first and the last also hold everything beyond them, so together they always make the whole.
+ */
+export function distribution(sorted: ArrayLike<number>, invested: number): { from: number; to: number; count: number }[] {
+  const n = sorted.length, at = (q: number) => sorted[Math.min(n - 1, Math.floor(q * n))], lo = at(0.002), hi = at(0.99);
+  const raw = (hi - lo) / 36 || 1, mag = 10 ** Math.floor(Math.log10(raw)), width = [1, 2, 2.5, 5, 10].map((k) => k * mag).find((k) => k >= raw * 0.999)!;
+  const a = Math.min(0, Math.floor((lo - invested) / width)), b = Math.max(1, Math.ceil((hi - invested) / width));
+  const bars = Array.from({ length: b - a }, (_, i) => ({ from: invested + (a + i) * width, to: invested + (a + i + 1) * width, count: 0 }));
+  for (let i = 0; i < n; i++) bars[Math.max(0, Math.min(b - a - 1, Math.floor((sorted[i] - invested) / width) - a))].count++;
+  return bars;
+}
+
 export function simulate(i: McInput): McResult {
   const err = validateMc(i);
   if (err) throw new Error(err);
@@ -136,12 +149,7 @@ export function simulate(i: McInput): McResult {
   const half = (z * Math.sqrt((pl * (1 - pl)) / nn + (z * z) / (4 * nn * nn))) / (1 + (z * z) / nn);
   const qCI = (q: number): [number, number] => { const e = z * Math.sqrt((q * (1 - q)) / nn); return [quantile(finals, Math.max(0, q - e)), quantile(finals, Math.min(1, q + e))]; };
   const tailN = Math.max(1, Math.floor(nn * 0.05));
-  const lo = quantile(finals, 0.002);
-  const hi = quantile(finals, 0.99);
-  const bins = 40;
-  const width = (hi - lo) / bins || 1;
-  const histogram = Array.from({ length: bins }, (_, b) => ({ from: lo + b * width, to: lo + (b + 1) * width, count: 0 }));
-  for (const v of finals) if (v >= lo && v <= hi) histogram[Math.min(bins - 1, Math.floor((v - lo) / width))].count++;
+  const histogram = distribution(finals, invested);
   return {
     input: i, invested, paidIn, histogram, paths,
     bands: sorted.map((g, k) => ({ t: markAt[k] / STEPS_PER_YEAR, q: PCTS.map((q) => quantile(g, q / 100)) })),

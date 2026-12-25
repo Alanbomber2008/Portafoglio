@@ -2,7 +2,7 @@ import { useEffect, useMemo } from 'react';
 import { Fan, Histogram, INK } from '../charts/charts';
 import { Notice, NumField, Scroll, Seg } from '../components/ui';
 import { PUBLISHED_MC } from '../data/portfolio';
-import { shape } from '../engine/market';
+import { longPanel, shape } from '../engine/market';
 import { PCTS } from '../simulations/montecarlo';
 import { reaching, samplingError, validateMv, type McMethod, type MvInput, type MvResult } from '../simulations/multivariate';
 import { both, csv, download, eur, eurM, frac, it, num, pct, stamp } from '../utils/format';
@@ -44,13 +44,13 @@ export function MonteCarlo() {
     return () => clearTimeout(t);
   }, [input, problem, fresh, run]);
   // The other models start once this one is ready, with the same paths, horizon and seed.
-  const others = useMemo(() => METHODS.filter((x) => x.id !== method && (x.id !== 'bootstrap' || p.panel)).map((x) => ({ id: x.id, input: mcInput(p, { mc: f, mcMethod: method, recentre, mcReb: reb }, { method: x.id, rets: x.id === 'bootstrap' ? p.panel!.rets : null })! })), [...parts, method]);
+  const others = useMemo(() => METHODS.filter((x) => x.id !== method && (x.id !== 'bootstrap' || p.panel)).map((x) => ({ id: x.id, input: mcInput(p, { mc: f, mcMethod: method, recentre, mcReb: reb }, { method: x.id })! })), [...parts, method]);
   const side = useTask<MvResult[]>(), inputs = useMemo(() => others.map((x) => x.input), [others]), sideFresh = side.done?.kind === 'mvs' && side.done.inputs === inputs;
   const compare = () => side.run({ kind: 'mvs', inputs: inputs as MvInput[] });
   // Long runs, and browsers that would freeze meanwhile, wait for a click.
   useEffect(() => { if (fresh && !sideFresh && !problem && inBackground() && f.sims * f.years <= 60000) compare(); }, [fresh, sideFresh, problem, inputs]);
   const r = result, want = r ? goal(r, target) : 0, hit = r ? reaching(r, want) : 0;
-  const observed = useMemo(() => { const P = p.panel; return P && a ? shape(P.rets[0].map((_, k) => a.w.reduce((s, x, i) => s + x * P.rets[i][k], 0))) : null; }, [p.panel, a]);
+  const observed = useMemo(() => { const P = a && longPanel(p.market, a.w); return P && a ? shape(P.rets[0].map((_, k) => a.w.reduce((s, x, i) => s + x * P.rets[i][k], 0))) : null; }, [p.panel, a]);
   const rel = (x: number) => frac((x - r!.invested) / r!.paidIn, 1, true), give = (x: number) => `± ${num(samplingError(x, r!.input.sims) * 100, 1)}`, span = `dopo ${years(r ? r.input.years : f.years)}`;
   const model = (id: McMethod) => (id === method ? r : sideFresh ? side.result?.[others.findIndex((x) => x.id === id)] ?? null : null);
   // Everything needed to run it again, taken from the result and not from the sliders.
@@ -59,7 +59,7 @@ export function MonteCarlo() {
     const i = r.input, only = i.method === 't' ? [['gradi di libertà', i.df]] : i.method === 'bootstrap' ? [['blocco, settimane', i.block], ['rendimenti medi', i.recentre ? 'attesi' : 'passati']] : [];
     download(`unica-monte-carlo-${stamp()}.csv`, csv([
       ['modello', METHODS.find((x) => x.id === i.method)!.label], ...only, ['percorsi', i.sims], ['seme', i.seed], ['anni', i.years], ['capitale iniziale', i.capital], ['versamento mensile', i.monthly], ['ribilanciamento', i.rebalance === 'quarterly' ? 'trimestrale' : 'mai'],
-      ['base', (i.method === 'bootstrap' ? source.prices(p) : source.risk(p))[1]], ['valore atteso', Math.round(r.mean)], ['probabilità di perdita', +r.probLoss.toFixed(4)], ['VaR 95%', +r.var95.toFixed(4)], ['CVaR 95%', +r.cvar95.toFixed(4)],
+      ['base', (i.method === 'bootstrap' ? source.weeks(p) : source.risk(p))[1]], ['valore atteso', Math.round(r.mean)], ['probabilità di perdita', +r.probLoss.toFixed(4)], ['VaR 95%', +r.var95.toFixed(4)], ['CVaR 95%', +r.cvar95.toFixed(4)],
       [], ['anno', ...PCTS.map((q) => `p${q}`)], ...r.bands.map((b) => [+b.t.toFixed(3), ...b.q.map((x) => Math.round(x))]),
     ]), 'text/csv');
   };
@@ -94,7 +94,7 @@ export function MonteCarlo() {
           body: () => <div className={`view ${fresh ? '' : 'stale'}`}><Keep on={[r, target, show]}><Named y="Quota dei percorsi" x="Valore finale"><Histogram r={r} height={270} marks={[{ at: r.finals[3], name: 'Mediana', color: '#10243a' }, { at: want, name: 'Obiettivo', color: INK.gold }]} /></Named></Keep>
             {!show && <><Facts items={[['VaR 95%', frac(r.var95, 1, true)], ['CVaR 95%', frac(r.cvar95, 1, true)], ['Caduta massima mediana', frac(-r.ddMedian)], ['Una caduta su venti oltre', frac(-r.dd95, 0)], ['Percorso peggiore', eurM(r.worst)]]} />
               <Scroll><table className="tbl"><thead><tr><th>Percentile</th>{PCTS.map((q) => <th key={q} className="num">P{q}</th>)}</tr></thead><tbody><tr><td>Valore</td>{r.finals.map((x, i) => <td key={i} className="num">{eurM(x)}</td>)}</tr><tr><td>Rendimento</td>{r.finals.map((x, i) => <td key={i} className="num">{rel(x)}</td>)}</tr></tbody></table></Scroll>
-              <p className="hint">VaR e CVaR sull’intero orizzonte, sul capitale versato. Fuori dal grafico lo 0,2% peggiore e l’1% migliore. <button type="button" className="link" disabled={!fresh} onClick={save}>Percentili in CSV</button></p></>}</div> },
+              <p className="hint">VaR e CVaR sull’intero orizzonte, sul capitale versato. La prima e l’ultima barra raccolgono anche i percorsi più estremi. <button type="button" className="link" disabled={!fresh} onClick={save}>Percentili in CSV</button></p></>}</div> },
         { id: 'modelli', title: 'Confronto tra modelli', kind: 'simulated', answer: sideFresh ? `Secondo il modello, la probabilità di perdita è ${range((x) => x.probLoss, (n) => frac(n))}.` : waiting,
           body: () => <><Scroll><Table caption="Confronto dei modelli a parità di orizzonte, percorsi e seme" head={['', ...METHODS.map((x) => `${x.plain} (${x.id === 't' ? x.label : x.label.toLowerCase()})`)]} rows={MODEL_ROWS.map((row) => ({ key: row.label, cells: [row.label, ...METHODS.map((x) => { const q = model(x.id); return q ? row.of(q, target) : x.id === 'bootstrap' && !p.panel ? 'servono i prezzi' : '…'; })] }))} /></Scroll>
             {side.error && <p className="hint text-loss">{side.error}</p>}{show && !sideFresh && <p>{waiting}</p>}<p className="hint">Stesso orizzonte, stessi percorsi, stesso seme.</p></> },
@@ -104,7 +104,7 @@ export function MonteCarlo() {
       ] : problem ? [] : WAITING}
       alerts={alerts(p)}
       source={`${it(f.sims)} percorsi, seme ${f.seed}. ${method === 'bootstrap' ? origin.prices(p) : origin.model(p)}`}
-      basis={[['simulated', 'A parità di dati e seme il risultato è identico.'], method === 'bootstrap' ? source.prices(p) : source.risk(p), recentre || method !== 'bootstrap' ? source.expected(p) : ['historical', 'Rendimenti medi presi dal passato, che gode del senno di poi.'], ...(method === 't' ? [['assumed', `Code grasse con ${f.df} gradi di libertà${observed ? `; le settimane osservate ne suggeriscono circa ${observed.nu}` : ''}.`] as ['assumed', string]] : [])]}
+      basis={[['simulated', 'A parità di dati e seme il risultato è identico.'], method === 'bootstrap' ? source.weeks(p) : source.risk(p), recentre || method !== 'bootstrap' ? source.expected(p) : ['historical', 'Rendimenti medi presi dal passato, che gode del senno di poi.'], ...(method === 't' ? [['assumed', `Code grasse con ${f.df} gradi di libertà${observed ? `; le settimane osservate ne suggeriscono circa ${observed.nu}` : ''}.`] as ['assumed', string]] : [])]}
       notes={[`L’errore campionario${r ? ` (${give(r.probLoss)} punti sulla perdita, ${give(hit)} sull’obiettivo)` : ''} misura solo il numero di percorsi, non l’errore del modello.`]}
       method={<>
         <p className="formula">rₜ = m + L z √((ν − 2) ÷ χ²ᵥ), LLᵀ = Σ ÷ 52, m = (1 + μ)^(1/52) − 1</p>

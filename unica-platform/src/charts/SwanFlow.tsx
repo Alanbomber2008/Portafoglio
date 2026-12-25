@@ -4,7 +4,7 @@ import { recovery, readSwan, scaleShock, shortName, swanName } from '../engine/s
 import { useDense } from '../components/ui';
 import { Swell } from './charts';
 import type { Analysis } from '../engine/portfolio';
-import { tailProbability } from '../engine/risk';
+import { outcome } from '../engine/year';
 import { runStress, SCENARIOS } from '../engine/stress';
 import { every, ON_DARK } from '../pages/shared';
 import { eur, frac, pct } from '../utils/format';
@@ -14,8 +14,9 @@ const setSwan = (id: string, k = 1) => { const s = SCENARIOS.find((x) => x.id ==
 export const pickSwan = setSwan;
 
 /** How often a result like this would come within a single month, in years, for each shape of the tails. */
-export const withinMonth = (total: number, a: Analysis) => { const month = 1 / 12, z = (total - a.ret * month) / (a.risk.vol * Math.sqrt(month)); return { normal: month / tailProbability(z, 'normal'), t5: month / tailProbability(z, 't5') }; };
+export const withinMonth = (total: number, a: Analysis) => { const month = 1 / 12, once = (tail: 'normal' | 't5') => month / outcome(a.ret, a.risk.vol, tail, month).below(total); return { normal: once('normal'), t5: once('t5') }; };
 
+const GAIN = '#6fd3a8';
 /** One event, followed through the pillars to each holding. Ribbon width is money lost or gained. */
 export function SwanFlow({ p, a, fill, bare, links = true }: { p: Portfolio; a: Analysis; /** Takes the height that the page leaves free. */ fill?: boolean; /** The drawing alone: the choice of the event and its figures stand elsewhere on the page. */ bare?: boolean; /** The names lead to their pages, where there are any. */ links?: boolean }) {
   const dense = useDense(), swell = useContext(Swell);
@@ -44,14 +45,16 @@ export function SwanFlow({ p, a, fill, bare, links = true }: { p: Portfolio; a: 
   let y = pad;
   const right = rows.map((q, i) => { if (i && q.h.pillar !== rows[i - 1].h.pillar) y += gap; const c = y + RH / 2; y += RH; return c; });
   const H = y + pad;
-  let ey = H / 2 - (gross * k) / 2;
+  // On the left what is lost and what is gained stand apart: together, their thickness would look like one larger loss.
+  const lost = rows.reduce((s, q) => s - Math.min(0, q.contribution), 0), won = gross - lost, mixed = lost > 0 && won > 0.08 * gross, split = mixed ? 14 : 0, y0 = H / 2 - (gross * k + split) / 2;
+  let ey = y0, gy = y0 + lost * k + split;
   const flows = PILLARS.map((x) => {
     const idx = rows.map((q, i) => ({ q, i })).filter(({ q }) => q.h.pillar === x.id);
-    const t = idx.reduce((s, { q }) => s + Math.abs(q.contribution), 0) * k;
+    const t = idx.reduce((s, { q }) => s + Math.abs(q.contribution), 0) * k, up = idx.reduce((s, { q }) => s + Math.max(0, q.contribution), 0) * k;
     const mid = idx.length ? (right[idx[0].i] + right[idx[idx.length - 1].i]) / 2 : 0;
-    const e0 = ey; ey += t;
+    const e0 = ey, g0 = gy; ey += t - up; gy += up;
     let py = mid - t / 2;
-    return { x, t, e0, p0: mid - t / 2, links: idx.map(({ q, i }) => { const h = Math.abs(q.contribution) * k; const s = py; py += h; return { q, c: right[i], h, s }; }) };
+    return { x, t, up, e0, g0, p0: mid - t / 2, links: idx.map(({ q, i }) => { const h = Math.abs(q.contribution) * k; const s = py; py += h; return { q, c: right[i], h, s }; }) };
   });
   const rib = (xa: number, ya: number, xb: number, yb: number, h: number) => { const m = (xa + xb) / 2, t = Math.max(h, 0.6); return `M${xa},${ya} C${m},${ya} ${m},${yb} ${xb},${yb} L${xb},${yb + t} C${m},${yb + t} ${m},${ya + t} ${xa},${ya + t} Z`; };
   const lit = (pillar: string, id?: string) => on === null || on === pillar || (id ? on === id : HOLDINGS.some((h) => h.id === on && h.pillar === pillar));
@@ -74,17 +77,20 @@ export function SwanFlow({ p, a, fill, bare, links = true }: { p: Portfolio; a: 
         <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="block" role="group" aria-label={`${p.shockName}: come il risultato si divide tra pilastri e strumenti`} onMouseLeave={() => setOn(null)}>
           {gross > 0 && flows.map((f) => f.t > 0 && (
             <g key={f.x.id}>
-              <path d={rib(10, f.e0, x1, f.p0, f.t)} fill={ON_DARK[f.x.id]} opacity={lit(f.x.id) ? 0.5 : 0.1} className="flow" />
-              {f.links.map(({ q, c, h, s }) => <path key={q.id} d={rib(x1 + 8, s, x2, c - h / 2, h)} fill={ON_DARK[f.x.id]} opacity={lit(f.x.id, q.id) ? (q.contribution > 0 ? 0.25 : 0.6) : 0.08} className="flow" />)}
+              {f.t - f.up > 0 && <path d={rib(10, f.e0, x1, f.p0, f.t - f.up)} fill={ON_DARK[f.x.id]} opacity={lit(f.x.id) ? 0.5 : 0.1} className="flow" />}
+              {f.up > 0 && <path d={rib(10, f.g0, x1, f.p0 + f.t - f.up, f.up)} fill={GAIN} opacity={lit(f.x.id) ? 0.4 : 0.08} className="flow" />}
+              {f.links.map(({ q, c, h, s }) => <path key={q.id} d={rib(x1 + 8, s, x2, c - h / 2, h)} fill={q.contribution > 0 ? GAIN : ON_DARK[f.x.id]} opacity={lit(f.x.id, q.id) ? (q.contribution > 0 ? 0.4 : 0.6) : 0.08} className="flow" />)}
               <rect x={x1} y={f.p0} width={8} height={Math.max(1.5, f.t)} fill={ON_DARK[f.x.id]} />
-              {!small && <a href={to(`pillars/${f.x.id}`)} onMouseEnter={() => setOn(f.x.id)} onFocus={() => setOn(f.x.id)} onBlur={() => setOn(null)} style={{ color: 'inherit' }}><text x={x1 - 10} y={f.p0 + f.t / 2} textAnchor="end" dominantBaseline="middle" className="flow-label" fontWeight={600}>{f.x.name} {frac(sums.find(({ x }) => x.id === f.x.id)!.v, 1, true)}</text></a>}
+              {!small && <a href={to(`pillars/${f.x.id}`)} onMouseEnter={() => setOn(f.x.id)} onFocus={() => setOn(f.x.id)} onBlur={() => setOn(null)} style={{ color: 'inherit' }}><text x={x1 - 10} y={f.p0 + f.t / 2} textAnchor="end" dominantBaseline="middle" className="flow-label flow-name" fontWeight={600}>{f.x.name} {frac(sums.find(({ x }) => x.id === f.x.id)!.v, 1, true)}</text></a>}
             </g>))}
-          {gross > 0 && <rect x={0} y={H / 2 - (gross * k) / 2} width={10} height={gross * k} fill="#e6bf66" />}
+          {lost > 0 && <rect x={0} y={y0} width={10} height={lost * k} fill="#e6bf66" />}
+          {won > 0 && <rect x={0} y={y0 + lost * k + split} width={10} height={won * k} fill={GAIN} />}
+          {mixed && <><text x={0} y={y0 - 9} className="flow-label flow-name">Perdite {frac(-lost, 1, true)}</text><text x={0} y={y0 + gross * k + split + 11} dominantBaseline="central" className="flow-label flow-name">Guadagni {frac(won, 1, true)}</text></>}
           {rows.map((q, i) => (
             <a key={q.id} href={to(`holdings/${q.id}`)} onMouseEnter={() => setOn(q.id)} onFocus={() => setOn(q.id)} onBlur={() => setOn(null)} aria-label={`${q.h.name}: prezzo ${frac(q.move, 0, true)}, effetto sul portafoglio ${frac(q.contribution, 2, true)}`} style={{ opacity: lit(q.h.pillar, q.id) ? 1 : 0.35, color: 'inherit' }}>
               <rect x={x2} y={right[i] - RH / 2} width={W - x2} height={RH} fill="transparent" />
               <text x={x2 + 8} y={right[i]} dominantBaseline="central" className="flow-label">{shortName(q.id)}</text>
-              <text x={W} y={right[i]} textAnchor="end" dominantBaseline="central" className="flow-label" fontWeight={600} style={q.contribution > 0 ? { fill: '#6fd3a8' } : undefined}>{frac(q.contribution, 2, true)}</text>
+              <text x={W} y={right[i]} textAnchor="end" dominantBaseline="central" className="flow-label" fontWeight={600} style={q.contribution > 0 ? { fill: GAIN } : undefined}>{frac(q.contribution, 2, true)}</text>
             </a>))}
         </svg>
       </div>

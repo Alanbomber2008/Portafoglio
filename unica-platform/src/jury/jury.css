@@ -9,9 +9,15 @@
 @font-face { font-family: 'Public Sans Variable'; font-weight: 100 900; font-display: swap; src: url('@fontsource-variable/public-sans/files/public-sans-latin-wght-normal.woff2') format('woff2'); }
 @font-face { font-family: 'Spectral'; font-weight: 500; font-display: swap; src: url('@fontsource/spectral/files/spectral-latin-500-normal.woff2') format('woff2'); }
 
+/* Greek letters, arrows and mathematical signs, which the two fonts above do not have. */
+@font-face { font-family: 'UNICA Segni'; font-display: swap; size-adjust: 94%; src: url('../assets/fonts/segni.woff2') format('woff2'); }
+@font-face { font-family: 'UNICA Segni Serif'; font-display: swap; size-adjust: 88%; src: url('../assets/fonts/segni-serif.woff2') format('woff2'); }
+
 /* Compact scale: 0.82–0.92rem text, figures 1.35rem. Presentation mode enlarges the root size, so everything grows together.
    Unlayered on purpose, so it wins over the utilities inside the shared components. */
-body { font-size: 0.9rem; line-height: 1.4; font-variant-numeric: tabular-nums; }
+body { font-size: 0.88rem; line-height: 1.4; }
+/* Figures of equal width only where they stand in a column. */
+.tbl, .field, .choice b, .book-row, .shifts, .fall, .limits, .flow-box, .flow-sums { font-variant-numeric: tabular-nums; }
 .wrap { max-width: 1560px; margin-inline: auto; padding-inline: 16px; }
 main.wrap { padding-bottom: 20px; }
 /* Where a scrollbar takes room, opening a line must not shift the page sideways. */
@@ -41,7 +47,7 @@ html:not(.presenting, .dossier) { overflow-y: scroll; }
 .step.is-back::before { transform: translateX(0.12rem) rotate(225deg); }
 .step:hover:not(:disabled) { background: rgb(255 255 255 / 0.14); }
 .step:disabled { opacity: 0.35; }
-.pick-name { position: relative; flex: 1 1 auto; min-width: 0; display: grid; align-items: center; border-radius: 8px; font-weight: 600; font-size: 0.92rem; }
+.pick-name { position: relative; flex: 1 1 auto; min-width: 0; display: grid; align-items: center; border-radius: 8px; font-weight: 600; font-size: 0.88rem; }
 .pick-names { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; justify-items: center; }
 .pick-names > span { grid-area: 1 / 1; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pick-names > span::after { content: ''; display: inline-block; width: 0.38rem; height: 0.38rem; margin: 0 0.2rem 0.18rem 0.6rem; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); opacity: 0.8; }
@@ -51,7 +57,7 @@ html:not(.presenting, .dossier) { overflow-y: scroll; }
 .pick option { color: #10243a; }
 .more { position: relative; }
 .more-panel { position: absolute; top: calc(100% + 0.5rem); right: 0; width: min(21rem, calc(100vw - 20px)); padding: 0.35rem; border-radius: 12px; background: var(--color-paper); color: var(--color-ink); box-shadow: 0 14px 36px rgb(0 32 63 / 0.3); }
-.more-panel button { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.05rem 0.8rem; align-items: center; width: 100%; padding: 0.55rem 0.75rem; border-radius: 8px; text-align: left; line-height: 1.35; font-size: 0.92rem; font-weight: 600; }
+.more-panel button { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.05rem 0.8rem; align-items: center; width: 100%; padding: 0.55rem 0.75rem; border-radius: 8px; text-align: left; line-height: 1.35; font-size: 0.88rem; font-weight: 600; }
 .more-panel button:hover, .more-panel :focus-visible { background: var(--color-ivory); outline-color: var(--color-navy); }
 .more-panel button + button { border-top: 1px solid var(--color-line); border-radius: 0 0 8px 8px; }
 .more-panel small { grid-column: 1; font-size: 0.82rem; font-weight: 400; color: var(--color-muted); }
@@ -69,7 +75,7 @@ html:not(.presenting, .dossier) { overflow-y: scroll; }
 .topic-head > div { flex: 1 1 22rem; max-width: 48rem; }
 .topic-name { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 1.3rem; }
 .topic-head h1 { font: 500 1.6rem/1.2 var(--font-serif); outline: none; }
-.topic-head p { margin-top: 0.1rem; color: var(--color-muted); font-size: 0.9rem; }
+.topic-head p { margin-top: 0.1rem; color: var(--color-muted); font-size: 0.88rem; }
 /* No last line made of a single word. */
 main :is(p, .ask-answer) { text-wrap: pretty; }
 main :is(.topic-head p, .figure-sub) { text-wrap: balance; }
@@ -102,13 +108,13 @@ main :is(.topic-head p, .figure-sub) { text-wrap: balance; }
 .size input { width: 8rem; }
 .view { display: grid; gap: 0.6rem; }
 .controls { display: grid; gap: 0.35rem; align-content: start; padding: 0.85rem 1rem 1rem; }
-.controls h2 { display: flex; align-items: center; justify-content: space-between; font: 600 0.9rem/1.3 var(--font-sans); }
+.controls h2 { display: flex; align-items: center; justify-content: space-between; font: 600 0.88rem/1.3 var(--font-sans); }
 .controls > * + :is(h2, .opt) { margin-top: 0.5rem; }
 .opt { display: grid; gap: 0.35rem; justify-items: start; }
 .controls h2 small { font-size: 0.82rem; font-weight: 400; color: var(--color-muted); }
-.controls p { font-size: 0.84rem; }
+.controls p { font-size: 0.82rem; }
 /* The field takes what its label leaves: enlarged figures still fit. */
-.money { display: grid; grid-template-columns: minmax(min-content, 1fr) minmax(0, 58%); align-items: center; gap: 0.6rem; font-size: 0.84rem; }
+.money { display: grid; grid-template-columns: minmax(min-content, 1fr) minmax(0, 58%); align-items: center; gap: 0.6rem; font-size: 0.82rem; }
 .asks { border-top: 1px solid var(--color-line); }
 .asks > * + * { border-top: 1px solid var(--color-line); }
 .ask > summary { display: grid; grid-template-columns: 15.5rem minmax(0, 1fr) auto 0.6rem; gap: 0.1rem 0.9rem; align-items: baseline; padding: 0.55rem 1.1rem; list-style: none; font-weight: 400; }
@@ -118,7 +124,7 @@ main :is(.topic-head p, .figure-sub) { text-wrap: balance; }
 .ask > summary:hover { background: color-mix(in srgb, var(--color-navy) 4%, transparent); }
 .ask > summary:focus-visible { outline-offset: -2px; }
 .ask h2 { font: 600 0.9rem/1.4 var(--font-sans); }
-.ask-answer { font-size: 0.9rem; }
+.ask-answer { font-size: 0.88rem; }
 /* An opened line slides into sight, clear of the bar that stays above. */
 .ask { scroll-margin-block: 4rem 0.6rem; }
 .ask-body { display: grid; gap: 0.6rem; padding: 0.25rem 1.1rem 1.1rem; }
@@ -128,7 +134,7 @@ main :is(.topic-head p, .figure-sub) { text-wrap: balance; }
 /* Figures far from their names are hard to follow across: tables stop at a readable width. */
 .ask-body .tbl { max-width: 62rem; }
 .ask-body p { max-width: 105ch; }
-.alerts { display: flex; flex-wrap: wrap; gap: 0.1rem 2rem; padding: 0.5rem 1.1rem; background: var(--color-goldwash); font-size: 0.86rem; }
+.alerts { display: flex; flex-wrap: wrap; gap: 0.1rem 2rem; padding: 0.5rem 1.1rem; background: var(--color-goldwash); font-size: 0.88rem; }
 .alerts b { font-weight: 600; color: var(--color-golddeep); }
 .split { display: grid; gap: 0.7rem 1.6rem; }
 /* Two tables side by side only where both fit whole. */
@@ -139,26 +145,26 @@ main :is(.topic-head p, .figure-sub) { text-wrap: balance; }
 .empty { display: grid; gap: 0.2rem; place-content: center; text-align: center; min-height: 260px; color: var(--color-muted); }
 .lead > .empty { min-height: 427px; }
 .notice { padding: 0.45rem 0.8rem; border-radius: 8px; font-size: 0.88rem; }
-.legend { display: grid; gap: 0.2rem; margin-top: 0.6rem; font-size: 0.86rem; }
+.legend { display: grid; gap: 0.2rem; margin-top: 0.6rem; font-size: 0.88rem; }
 .legend li { display: flex; align-items: center; }
 .legend b { margin-left: auto; font-weight: 600; }
 
-.btn { padding: 0.28rem 0.75rem; font-size: 0.84rem; border-radius: 7px; }
-.chip { min-height: 1.85rem; padding: 0.1rem 0.7rem; font-size: 0.84rem; }
+.btn { padding: 0.28rem 0.75rem; font-size: 0.82rem; border-radius: 7px; }
+.chip { min-height: 1.85rem; padding: 0.1rem 0.7rem; font-size: 0.82rem; }
 .seg { border-radius: 9px; padding: 2px; }
-.seg button { padding: 0.26rem 0.75rem; border-radius: 7px; font-size: 0.84rem; }
+.seg button { padding: 0.26rem 0.75rem; border-radius: 7px; font-size: 0.82rem; }
 /* The choice is outlined, not filled: the strongest thing on the sheet should be the data. */
 .seg button[aria-pressed='true'] { background: var(--color-paper); color: var(--color-navy); box-shadow: inset 0 0 0 1.5px var(--color-navy); }
 .on-dark .seg button[aria-pressed='true'] { color: #00203f; background: #fff; box-shadow: none; }
-.field { max-width: 100%; padding: 0.2rem 0.45rem; border-radius: 6px; font-size: 0.86rem; }
-.check { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.5rem; font-size: 0.86rem; padding: 0.2rem 0; }
+.field { max-width: 100%; padding: 0.2rem 0.45rem; border-radius: 6px; font-size: 0.88rem; }
+.check { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.5rem; font-size: 0.88rem; padding: 0.2rem 0; }
 label.check { flex-wrap: nowrap; align-items: baseline; }
 label.check input { flex: none; }
 .actions, .seed { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.3rem; align-items: end; }
 .seed > div { flex: 1; }
 .slide { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) 72px; gap: 0 0.6rem; align-items: center; }
 .slide:disabled { opacity: 0.5; }
-.slide-label { grid-column: 1 / -1; font-size: 0.84rem; line-height: 1.3; }
+.slide-label { grid-column: 1 / -1; font-size: 0.82rem; line-height: 1.3; }
 input[type='range'] { width: 100%; height: 24px; }
 input[type='range']::-webkit-slider-thumb { width: 16px; height: 16px; margin-top: -6px; }
 input[type='range']::-moz-range-thumb { width: 14px; height: 14px; }
@@ -175,7 +181,7 @@ input[type='range']::-moz-range-thumb { width: 14px; height: 14px; }
 .view-row { display: flex; align-items: center; gap: 0.5rem; }
 .view-row label { display: grid; place-items: center; min-width: 1.5rem; min-height: 1.5rem; margin-inline: -0.22rem; flex: none; }
 .view-row input { width: 1.05rem; height: 1.05rem; }
-.view-row .row { flex: 1; min-width: 0; display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; padding: 0.32rem 0; text-align: left; font-size: 0.86rem; line-height: 1.25; }
+.view-row .row { flex: 1; min-width: 0; display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; padding: 0.32rem 0; text-align: left; font-size: 0.88rem; line-height: 1.25; }
 .view-row .row:hover span { text-decoration: underline; }
 .view-row b { font-weight: 600; white-space: nowrap; }
 .view-row small { display: inline-block; min-width: 2.5rem; margin-left: 0.35rem; text-align: right; font-size: 0.82rem; font-weight: 400; color: var(--color-muted); }
@@ -185,7 +191,7 @@ input[type='range']::-moz-range-thumb { width: 14px; height: 14px; }
 .chain dd:not(.figure-sub) { position: relative; }
 .chain li:not(:last-child) dd:not(.figure-sub)::after { content: ''; position: absolute; right: 0.75rem; top: calc(50% - 0.28rem); width: 0.55rem; height: 0.55rem; border: solid #8b96a8; border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); }
 
-.tbl { font-size: 0.86rem; }
+.tbl { font-size: 0.88rem; }
 .tbl th { font-size: 0.82rem; padding: 0.25rem 0.5rem; }
 .tbl td { padding: 0.25rem 0.5rem; }
 .tbl th button { min-height: 1.5rem; }
@@ -213,19 +219,19 @@ button.link { min-height: 1.5rem; }
 .allocation { display: grid; gap: 0.8rem 1.8rem; align-items: center; }
 .allocation > * { min-width: 0; }
 .book > ul > li { border-top: 1px solid var(--color-line); }
-.book-row { --cap: calc(5.2rem * var(--swell, 1)); --risk: calc(4.6rem * var(--swell, 1)); display: grid; grid-template-columns: minmax(0, 13rem) var(--cap) var(--risk) minmax(0, 1fr); gap: 0 0.9rem; align-items: center; min-height: 3.1rem; font-size: 0.9rem; }
+.book-row { --cap: calc(5.2rem * var(--swell, 1)); --risk: calc(4.6rem * var(--swell, 1)); display: grid; grid-template-columns: minmax(0, 13rem) var(--cap) var(--risk) minmax(0, 1fr); gap: 0 0.9rem; align-items: center; min-height: 3.1rem; font-size: 0.88rem; }
 .book-row > :nth-child(2), .book-row > :nth-child(3) { text-align: right; }
 .book .book-key { min-height: 1.7rem; font-size: 0.82rem; color: var(--color-muted); }
 /* The two headings carry the mark of their bar, so that no legend is needed. */
 .book-key i { display: inline-block; width: 0.8rem; height: 0.62rem; margin-right: 0.35rem; border-radius: 2px; background: var(--color-navy); opacity: 0.36; }
 .book-key > :nth-child(3) i { height: 0.32rem; vertical-align: 0.15em; opacity: 1; }
 .book-row b { font-weight: 600; }
-.tagline { padding: 0 0 0.35rem 1.15rem; color: var(--color-muted); font-size: 0.86rem; }
+.tagline { padding: 0 0 0.35rem 1.15rem; color: var(--color-muted); font-size: 0.88rem; }
 .book-name { display: flex; align-items: baseline; padding: 0.25rem 0; text-align: left; line-height: 1.3; }
 .book-name:hover { text-decoration: underline; }
 .book-name small { display: block; font-size: 0.82rem; color: var(--color-muted); }
 .book-row .cell { width: auto; }
-.is-item { min-height: 1.95rem; font-size: 0.86rem; }
+.is-item { min-height: 1.95rem; font-size: 0.88rem; }
 .is-item .book-name { padding-left: 1.15rem; }
 .book li ul { padding-bottom: 0.5rem; }
 .book .is-open { background: var(--color-ivory); border-radius: 6px; }
@@ -242,7 +248,7 @@ button.link { min-height: 1.5rem; }
 .track input::-moz-range-track { background: none; }
 .track input::-webkit-slider-thumb { margin-top: -6px; }
 /* Mandate limits: the band is what is allowed, the mark is where the portfolio stands. */
-.limits { display: grid; gap: 0.35rem; font-size: 0.86rem; }
+.limits { display: grid; gap: 0.35rem; font-size: 0.88rem; }
 .limits li { display: grid; grid-template-columns: minmax(0, 13rem) minmax(60px, 1fr) calc(3.4rem * var(--swell, 1)) calc(8.2rem * var(--swell, 1)); gap: 0.2rem 0.7rem; align-items: center; }
 .limits li > :nth-child(n + 3) { text-align: right; }
 .limits b { font-weight: 600; }
@@ -306,7 +312,7 @@ tfoot .shift > span { background: none; }
 .pick-pair { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
 .pick-pair .field { width: 14rem; }
 .dates { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(9.4rem * var(--swell, 1))), 1fr)); gap: 0.5rem; }
-.dates label { display: grid; gap: 0.15rem; font-size: 0.84rem; }
+.dates label { display: grid; gap: 0.15rem; font-size: 0.82rem; }
 .tall { max-height: 460px; overflow: auto; }
 .heat .grid:not(.digits) button { min-height: 1.02rem; }
 .heat .grid:not(.digits) .sticky { max-width: 12rem; }
@@ -321,13 +327,13 @@ tfoot .shift > span { background: none; }
 .named .chart, .named > .axis-x { flex: 1 0 100%; min-width: 0; }
 .axis-x { text-align: right; }
 .named > .axis-x { margin-top: -0.4rem; }
-.flow-label { font-size: 0.83rem; }
+.flow-label { font-size: 0.82rem; }
 .years { display: flex; flex-direction: column; }
 .years > .axis-x { order: 1; }
 .years > p:not(.axis) { order: 2; }
 
 /* Where the numbers come from, behind the last line of every section. */
-.basis { display: grid; gap: 0.3rem; font-size: 0.86rem; }
+.basis { display: grid; gap: 0.3rem; font-size: 0.88rem; }
 .basis li { display: grid; grid-template-columns: 7.2rem minmax(0, 1fr); gap: 0.6rem; align-items: baseline; }
 .basis .kind { justify-self: start; margin: 0; }
 .basis b { font-weight: 600; font-size: 0.82rem; color: var(--color-golddeep); padding-left: 0.5rem; }
@@ -364,9 +370,9 @@ summary { cursor: pointer; font-weight: 550; font-size: 0.88rem; padding-block: 
 .drawer .line { flex-wrap: wrap; }
 .file:focus-within { outline: 2px solid #2f7fc4; outline-offset: 2px; }
 /* Comparison: the measure stays in sight while the configurations scroll. */
-.compare th[scope='row'] { font-weight: 400; color: var(--color-ink); font-size: 0.86rem; border-bottom-color: var(--color-line); padding-left: 0; }
+.compare th[scope='row'] { font-weight: 400; color: var(--color-ink); font-size: 0.88rem; border-bottom-color: var(--color-line); padding-left: 0; }
 .compare tr > :first-child { position: sticky; left: 0; z-index: 2; background: var(--color-paper); min-width: 11rem; white-space: normal; }
-.compare thead b { display: block; font-size: 0.92rem; font-weight: 600; color: var(--color-ink); }
+.compare thead b { display: block; font-size: 0.88rem; font-weight: 600; color: var(--color-ink); }
 .compare thead small { display: block; font-size: 0.82rem; font-weight: 400; }
 .compare .group th { padding-top: 0.9rem; font-weight: 600; }
 .compare { width: auto; min-width: min(100%, 34rem); }
@@ -396,7 +402,7 @@ kbd, code { font: 550 0.82rem/1 var(--font-sans); background: var(--color-ivory)
   .with-strip > .alerts { grid-area: alerts; }
   .with-strip > .asks { grid-area: asks; }
   .with-strip .opt { display: flex; align-items: center; gap: 0.7rem; }
-  .with-strip .opt h2 { font-size: 0.84rem; }
+  .with-strip .opt h2 { font-size: 0.82rem; }
   .with-strip .slide { flex: 0 1 34rem; grid-template-columns: auto minmax(8rem, 1fr) 72px; gap: 0 0.8rem; }
   .with-strip .slide-label { grid-column: auto; }
   .with-strip .dates { display: flex; gap: 0.9rem; }
@@ -457,7 +463,7 @@ kbd, code { font: 550 0.82rem/1 var(--font-sans); background: var(--color-ivory)
   .topic-head > :is(.figures, .chain) { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .chain :is(li, dl) { display: block; }
   .figure { grid-row: auto; grid-template: auto auto / minmax(0, 1fr) auto; align-items: center; gap: 0 1rem; padding: 0.42rem 0; border-top: 1px solid var(--color-line); }
-  .figure dt { grid-area: 1 / 1; font-size: 0.9rem; color: var(--color-ink); }
+  .figure dt { grid-area: 1 / 1; font-size: 0.88rem; color: var(--color-ink); }
   .figure dt:nth-last-child(2) { grid-row: 1 / 3; align-self: center; }
   .figure dd:not(.figure-sub) { grid-area: 1 / 2 / 3 / 3; font-size: 1.45rem; white-space: nowrap; }
   .figure .figure-sub { grid-area: 2 / 1; text-wrap: pretty; }
@@ -551,7 +557,7 @@ kbd, code { font: 550 0.82rem/1 var(--font-sans); background: var(--color-ivory)
    charts share it in proportion to their usual heights; opening a line never changes it. Under their least room the page
    scrolls rather than squeeze them. */
 @media (min-width: 1000px) {
-  :root:not(.presenting) .lead { --free: calc(100dvh - 11.1rem - var(--asks) * 2.43rem - var(--wraps, 0rem) - var(--strip, 0rem)); min-height: clamp(20rem, var(--free), var(--most, 46rem)); }
+  :root:not(.presenting) .lead { --free: calc(100dvh - 11.2rem - var(--asks) * 2.43rem - var(--wraps, 0rem) - var(--strip, 0rem)); min-height: clamp(20rem, var(--free), var(--most, 46rem)); }
   /* Rows stretched further than this no longer read as a list. */
   .lead:has(.book, .falls) { --most: 38rem; }
   .lead:has(.shifts:not(.is-dense)) { --most: 39.5rem; }
@@ -614,8 +620,8 @@ kbd, code { font: 550 0.82rem/1 var(--font-sans); background: var(--color-ivory)
   .presenting .pairs .choice + .choice { border-top: 1px solid var(--color-line); }
   .presenting .book-row { grid-template-columns: minmax(0, 14rem) 5.6rem 4.8rem minmax(0, 1fr); font-size: 1.05rem; }
   .presenting .book:has([aria-expanded='true']) .book-row:not(.is-item) { min-height: 2.3rem; }
-  .presenting .book .book-key { min-height: 2rem; font-size: 0.86rem; }
-  .presenting .book-row.is-item { min-height: 1.7rem; font-size: 0.9rem; }
+  .presenting .book .book-key { min-height: 2rem; font-size: 0.88rem; }
+  .presenting .book-row.is-item { min-height: 1.7rem; font-size: 0.88rem; }
   .presenting .fall { grid-template-columns: minmax(0, calc(13rem * var(--swell, 1))) minmax(0, 1fr) calc(4.4rem * var(--swell, 1)); font-size: 1.05rem; }
   /* All the holdings: smaller rows, and a list that scrolls only where even those do not fit. */
   .presenting .shifts.is-dense { flex: 1 1 0; min-height: 12rem; overflow-y: auto; position: relative; }
@@ -623,9 +629,12 @@ kbd, code { font: 550 0.82rem/1 var(--font-sans); background: var(--color-ivory)
   .presenting .shifts.is-dense tbody tr { height: auto; }
   .presenting .shifts.is-dense :is(thead, tfoot) tr { height: 1.1rem; }
   .presenting .shifts.is-dense small { top: 0.15rem; line-height: 1.2; }
-  .presenting .tbl { max-width: 58rem; font-size: 1.05rem; }
-  .presenting .tbl th { font-size: 0.9rem; }
-  .presenting .tbl tbody tr { height: min(3.2rem, 5.6vh); }
+  .presenting .said { font-size: 1.1rem; margin-bottom: 0.2rem; }
+  .presenting .tbl { font-size: 1.15rem; }
+  .presenting .tbl th { font-size: 0.95rem; }
+  .presenting .tbl tbody tr { height: min(4.4rem, 7.6vh); }
+  .presenting .tbl tbody tr:nth-last-child(n + 7), .presenting .tbl tbody tr:nth-last-child(n + 7) ~ tr { height: min(3.4rem, 5.8vh); }
+  .presenting .tbl tbody tr:nth-last-child(n + 9), .presenting .tbl tbody tr:nth-last-child(n + 9) ~ tr { height: min(2.7rem, 5vh); }
   .presenting .tall { min-height: 12rem; }
   .presenting .tall .tbl { max-width: none; font-size: 0.82rem; line-height: 1.3; }
   .presenting .tall .tbl tbody tr { height: auto; }
@@ -648,3 +657,8 @@ kbd, code { font: 550 0.82rem/1 var(--font-sans); background: var(--color-ivory)
 .presenting .wrap { max-width: 1900px; }
 
 .hint { margin-top: 0.3rem; color: var(--color-muted); font-size: 0.82rem; }
+
+/* A shade on the side where a wide table goes on: it leaves when the end is reached. */
+.scroll-x { background: linear-gradient(to left, var(--color-paper) 40%, transparent) right / 2.4rem 100% no-repeat local, linear-gradient(to left, rgb(16 36 58 / 0.18), transparent) right / 0.8rem 100% no-repeat scroll; }
+/* On a low window the page scrolls rather than flatten the history. */
+@media (min-width: 1000px) { :root:not(.presenting) [aria-labelledby='t-rischio'] .lead .named:has(~ .named) .chart { min-height: 9.4rem; } }

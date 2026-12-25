@@ -1,6 +1,6 @@
 @theme {
-  --font-sans: 'Public Sans Variable', system-ui, sans-serif;
-  --font-serif: 'Spectral', Georgia, serif;
+  --font-sans: 'Public Sans Variable', 'UNICA Segni', system-ui, sans-serif;
+  --font-serif: 'Spectral', 'UNICA Segni Serif', Georgia, serif;
   --color-midnight: #00203f;
   --color-navy: #0b4a82;
   --color-ink: #10243a;
@@ -17,7 +17,7 @@
 
 @layer base {
   html { font-size: 16px; -webkit-text-size-adjust: 100%; }
-  body { background: var(--color-ivory); color: var(--color-ink); font-family: var(--font-sans); font-variant-numeric: tabular-nums; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+  body { background: var(--color-ivory); color: var(--color-ink); font-family: var(--font-sans); line-height: 1.5; -webkit-font-smoothing: antialiased; }
   h1, h2, h3 { font-family: var(--font-serif); font-weight: 500; line-height: 1.15; text-wrap: balance; }
   h1, .display { font-weight: 400; letter-spacing: -0.012em; }
   a { color: var(--color-navy); text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); text-underline-offset: 3px; }
@@ -80,6 +80,8 @@
 .col-name { max-height: 110px; }
 .flow-label { font-size: 13.5px; fill: currentColor; }
 /* On a phone the pillars stand under the drawing: name on the left, share of the result on the right. */
+/* Names cross the ribbons: an edge in the colour of the background keeps them readable. */
+.flow-name { paint-order: stroke; stroke: #00203f; stroke-width: 5px; stroke-linejoin: round; }
 .flow-sums { margin-top: 0.8rem; }
 .flow-sums li + li { border-top: 1px solid var(--color-line); }
 .flow-sums button { width: 100%; min-height: 2.6rem; display: grid; grid-template-columns: 0.7rem minmax(0, 1fr) auto; gap: 0 0.6rem; align-items: center; text-align: left; font-size: 0.94rem; }

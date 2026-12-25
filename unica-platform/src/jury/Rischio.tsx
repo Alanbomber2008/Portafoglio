@@ -3,11 +3,12 @@ import { drawdowns, episodes, historicalVar, summary, toReturns, versus, type Ep
 import { INK, Lines, Switches, useSeries } from '../charts/charts';
 import { Gate } from '../components/Gate';
 import { Scroll, Seg } from '../components/ui';
-import { PUBLISHED } from '../data/portfolio';
+import { HOLDINGS, PUBLISHED } from '../data/portfolio';
 import type { Vec } from '../engine/linalg';
-import { backtest, type Rebalance, WEEKS } from '../engine/market';
+import { backtest, longPanel, type Rebalance, WEEKS } from '../engine/market';
 import { ORIGINAL_VEC } from '../engine/model';
-import { parametricVar, type Confidence, type Tail } from '../engine/risk';
+import { parametricVar, type Confidence } from '../engine/risk';
+import { yearLoss, type YearTail } from '../engine/year';
 import { day, frac, it, month, num, pct } from '../utils/format';
 import { usePortfolio, type Portfolio } from '../utils/store';
 import { Frame, Group, Keep, Named, NoMarket, Table, usePresenting } from './kit';
@@ -23,17 +24,21 @@ export function history(p: Portfolio, reb: Rebalance, period: [string, string] |
   const line = (path: Vec) => { const r = toReturns(path); return { path, r, s: summary(r, WEEKS, RF), dd: drawdowns(r).path, vs: bench && versus(r, bench, WEEKS), falls: episodes(path) }; };
   const run = (x: Vec) => line(backtest(cut, x, reb, p.slippage / 1e4, p.fee / 100));
   const now = run(w), was = p.reweighted ? run(ORIGINAL_VEC) : null, world = bench && line(bench.reduce((s, r) => [...s, s[s.length - 1] * (1 + r)], [1]));
-  return { dates, n: cut[0].length, whole: a === 0 && b === P.dates.length - 1, now, was, world,
+  // Two plain rivals, on the same prices: every holding in equal parts, and the same defences with the market in place of the shares.
+  const equal = w.map((x) => (x > 0 ? 1 / w.filter((y) => y > 0).length : 0)), shares = w.reduce((s, x, i) => s + (HOLDINGS[i].assetClass === 'Equity' ? x : 0), 0);
+  const plain = run(equal), blend = bench && line(backtest([...cut, bench], [...w.map((x, i) => (HOLDINGS[i].assetClass === 'Equity' ? 0 : x)), shares], reb, p.slippage / 1e4, p.fee / 100));
+  return { plain, blend, dates, n: cut[0].length, whole: a === 0 && b === P.dates.length - 1, now, was, world,
     value: dates.map((x, i) => ({ x, n: now.path[i] * 100, o: was ? was.path[i] * 100 : null, w: world ? world.path[i] * 100 : null })), fall: dates.map((x, i) => ({ x, n: now.dd[i] * 100, o: was ? was.dd[i] * 100 : null, w: world ? world.dd[i] * 100 : null })) };
 }
-const HORIZONS: { key: string; label: string; years: number; tail: Tail }[] = [{ key: 'wn', label: '1 settimana, normale', years: 1 / WEEKS, tail: 'normal' }, { key: 'wt', label: '1 settimana, Student-t', years: 1 / WEEKS, tail: 't5' }, { key: 'yn', label: '1 anno, normale', years: 1, tail: 'normal' }, { key: 'yt', label: '1 anno, Student-t', years: 1, tail: 't5' }];
+const WEEK = [['wn', 'curva a campana', 'normal'], ['wt', 'code grasse', 't5']] as const, YEAR: [string, string, YearTail][] = [['yn', 'curva a campana', 'normal'], ['yt', 'code grasse', 't5'], ['yc', 'se la crisi dura', 'crisis']];
 /** Observed and modelled thresholds side by side, always over the same horizon. */
 export function lossRows(p: Portfolio, r: Vec | null) {
   const a = p.current!, cells = (f: (c: Confidence) => { var: number; cvar: number } | null) => ([95, 99] as const).flatMap((c) => { const v = f(c); return v ? [frac(-v.var), frac(-v.cvar)] : ['–', '–']; });
   return [
     // Under a hundred weeks one week in a hundred has not been seen yet.
     ...(r ? [{ key: 'h', cells: ['1 settimana, osservato', ...cells((c) => (r.length * (100 - c) >= 100 ? historicalVar(r, c) : null))] }] : []),
-    ...HORIZONS.map((h) => ({ key: h.key, cells: [h.label, ...cells((c) => parametricVar(a.ret, a.risk.vol, h.years, c, h.tail))] })),
+    ...WEEK.map(([key, name, tail]) => ({ key, cells: [`1 settimana, ${name}`, ...cells((c) => parametricVar(a.ret, a.risk.vol, 1 / WEEKS, c, tail))] })),
+    ...YEAR.map(([key, name, tail]) => ({ key, cells: [`1 anno, ${name}`, ...cells((c) => yearLoss(a.ret, a.risk.vol, c, tail))] })),
   ];
 }
 export const LOSS_HEAD = ['Orizzonte e metodo', 'VaR 95%', 'CVaR 95%', 'VaR 99%', 'CVaR 99%'];
@@ -51,7 +56,9 @@ export function Rischio() {
   const [reb, setReb] = useControl('rebalance');
   const late = useDeferredValue(period), bench = benchName(p);
   const h = useMemo(() => history(p, reb, late), [p.panel, p.current, p.reweighted, p.slippage, p.fee, reb, late]);
-  const mine = p.reweighted ? 'Attuale' : 'Portafoglio', names = [...(p.reweighted ? [{ key: 'o', name: 'Originale', color: INK.grey }] : []), { key: 'n', name: mine, color: INK.navy }, ...(h?.world ? [{ key: 'w', name: bench, color: INK.gold }] : [])];
+  const mine = p.reweighted ? 'Attuale' : 'Portafoglio', names = [...(p.reweighted ? [{ key: 'o', name: 'Originale', color: INK.was, dash: true }] : []), { key: 'n', name: mine, color: INK.navy }, ...(h?.world ? [{ key: 'w', name: bench, color: INK.bench }] : [])];
+  /** The deepest fall when the weeks before the last listing count too. */
+  const whole = useMemo(() => { const P = p.current && longPanel(p.market, p.current.w); return P && P !== p.panel && P.dates[0] < COVID_LOW ? Math.min(...drawdowns(toReturns(backtest(P.rets, p.current!.w, reb, p.slippage / 1e4, p.fee / 100))).path) : null; }, [p.market, p.panel, p.current, reb, p.slippage, p.fee]);
   const legend = useSeries(names), all = p.panel?.dates ?? [], last = all.length - 1;
   const preset = !period ? 'all' : (['260', '156', '52'].find((n) => period[1] === all[last] && period[0] === all[last - Number(n)]) ?? ''), back = (n: string) => setPeriod(n === 'all' ? null : [all[Math.max(0, last - Number(n))], all[last]]);
   const list = (h?.now.falls ?? []).slice(0, 5).map((e): Fall => { const d = h!.dates, at = all.indexOf(d[0]); return { from: d[e.from], low: d[e.low], to: e.to === null ? null : d[e.to], depth: e.depth, weeks: spell(e, d.length), down: e.low - e.from, way: (e.to ?? e.low) - e.low, around: [all[Math.max(0, at + e.from - 6)], all[Math.min(last, at + (e.to ?? h!.n) + 6)]] }; });
@@ -59,14 +66,14 @@ export function Rischio() {
   const [picked, setPicked] = useState<{ list: Fall[]; one: Fall } | null>(null), kept = picked && picked.one.around.join() === period?.join() ? picked : null, falls = kept?.list ?? list, worst = falls[0];
   const zoom = (one: Fall, from: Element) => { setPicked({ list: falls, one }); setPeriod(one.around); from.closest('.stage')?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); };
   /** One measure for the past of each line and, where it exists, for the forecast. */
-  const row = (label: string, of: (x: NonNullable<typeof h>['now']) => string, ahead = '–', market?: string) => ({ key: label, cells: [label, of(h!.now), ...(h!.was ? [of(h!.was)] : []), ...(h!.world ? [market ?? of(h!.world)] : []), ahead] });
+  const row = (label: string, of: (x: NonNullable<typeof h>['now']) => string, ahead = '–', market?: string) => ({ key: label, cells: [label, of(h!.now), ...(h!.was ? [of(h!.was)] : []), ...(h!.world ? [market ?? of(h!.world)] : []), ...(h!.blend ? [of(h!.blend)] : []), of(h!.plain), ahead] });
   return (
     <Gate p={p}>{(a, _, o) => (
       <Frame id="rischio" strip
         figures={[
           { label: 'Rendimento storico annuo', value: h ? frac(h.now.s.annual) : '–', sub: h?.world && `${bench} ${frac(h.world.s.annual)}`, hint: 'Composto. Gli strumenti sono scelti oggi, conoscendo i risultati: non è una previsione' },
           { label: 'Rendimento atteso annuo', value: frac(a.ret), sub: p.reweighted || p.edited ? `originale ${frac(o.ret)}` : 'a 12 mesi, dal report', hint: 'Black-Litterman: non deriva dalla storia' },
-          { label: 'Caduta massima', value: h ? frac(h.now.s.maxDD) : '–', tone: 'text-loss', sub: h && [...(h.world ? [`${bench} ${frac(h.world.s.maxDD)}`] : []), ...(h.whole && h.dates[0] > COVID_LOW ? ['crollo COVID escluso'] : [])].join('; '), hint: `Drawdown massimo dal ${h ? day(h.dates[0]) : 'primo giorno'}, su chiusure settimanali` },
+          { label: 'Caduta massima', value: h ? frac(h.now.s.maxDD) : '–', tone: 'text-loss', sub: h && [...(h.whole && h.dates[0] > COVID_LOW ? [whole ? `con il COVID ${frac(whole)}` : 'crollo COVID escluso'] : []), ...(h.world ? [`${bench} ${frac(h.world.s.maxDD)}`] : [])].join('; '), hint: `Drawdown massimo dal ${h ? day(h.dates[0]) : 'primo giorno'}, su chiusure settimanali` },
         ]}
         title="Andamento storico" kind="historical" pick={h && <Seg label="Periodo" value={preset} onChange={back} options={[{ id: 'all', label: 'Tutto' }, { id: '260', label: '5 anni' }, { id: '156', label: '3 anni' }, { id: '52', label: '1 anno' }]} />}
         controls={h && <>
@@ -79,10 +86,10 @@ export function Rischio() {
             body: () => <><Scroll><Table caption="VaR e CVaR per orizzonte e metodo" head={LOSS_HEAD} rows={lossRows(p, h?.now.r ?? null)} /></Scroll><p className="hint">VaR: la soglia superata una volta su 20 (95%) o su 100 (99%). CVaR: la perdita media quando succede. Vanno confrontate solo righe con lo stesso orizzonte.</p></> },
           ...(h ? [
             { id: 'confronto', title: h.world ? `Confronto con ${bench}` : 'Storico e atteso', kind: 'historical' as const, answer: h.world ? `Volatilità ${frac(h.now.s.vol)} contro ${frac(h.world.s.vol)}, Sharpe ${num(h.now.s.sharpe)} contro ${num(h.world.s.sharpe)}, beta ${num(h.now.vs!.beta)}.` : `Volatilità storica ${frac(h.now.s.vol)}, attesa ${frac(a.risk.vol)}.`,
-              body: () => <><Scroll><Table caption="Misure storiche accanto a quelle attese" head={['', mine, ...(h.was ? ['Originale'] : []), ...(h.world ? [bench] : []), 'Atteso']} rows={[
+              body: () => <><Scroll><Table caption="Misure storiche accanto a quelle attese" head={['', mine, ...(h.was ? ['Originale'] : []), ...(h.world ? [bench] : []), ...(h.blend ? [`Stesse difese e ${bench}`] : []), 'Pesi uguali', 'Atteso']} rows={[
                 row('Rendimento annuo', (x) => frac(x.s.annual), frac(a.ret)), row('Volatilità annua', (x) => frac(x.s.vol), frac(a.risk.vol)), row('Indice di Sharpe', (x) => num(x.s.sharpe), num(a.sharpe)), row('Indice di Sortino', (x) => num(x.s.sortino)), row('Caduta massima (drawdown)', (x) => frac(x.s.maxDD)),
                 ...(h.world ? [row('Beta', (x) => num(x.vs!.beta), '–', '1'), row('Correlazione', (x) => num(x.vs!.correlation), '–', '1'), row('Tracking error', (x) => frac(x.vs!.trackingError), '–', '–'), row('Information ratio', (x) => num(x.vs!.information), '–', '–')] : [])]} /></Scroll>
-                <p className="hint">Le colonne storiche riguardano {h.whole ? 'tutta la finestra' : 'il periodo scelto'}; l’ultima è una stima a 12 mesi.</p></> },
+                <p className="hint">Le colonne storiche riguardano {h.whole ? 'tutta la finestra' : 'il periodo scelto'}; l’ultima è una stima a 12 mesi. {h.blend && `«Stesse difese e ${bench}»: obbligazioni e materie prime come nel portafoglio, l’indice al posto delle azioni.`}</p></> },
             { id: 'cadute', title: 'Cadute peggiori', kind: 'historical' as const, answer: worst ? `La più profonda: ${worst.down} settimane di discesa dal ${day(worst.from)}, ${worst.to === null ? 'non ancora recuperate' : `poi ${worst.way} per risalire`}.` : 'Nessuna in questo periodo.',
               body: () => (falls.length ? <><Scroll><Table caption="Cadute dal massimo, dalla più profonda" text={[0, 1, 2]} head={['Dal massimo del', 'Minimo', 'Recuperata', 'Perdita', SPELL_HEAD]} rows={falls.map((e) => ({ key: e.from, className: e.from === kept?.one.from ? 'is-now' : '', cells: [show ? day(e.from) : <button type="button" className="row link" title="Ingrandisci questo periodo" onClick={(x) => zoom(e, x.currentTarget)}>{day(e.from)}</button>, day(e.low), e.to === null ? 'non ancora' : day(e.to), <span className="text-loss">{frac(e.depth)}</span>, e.weeks] }))} /></Scroll>
                 {!show && <p className="hint">{kept ? 'L’elenco resta quello di prima; il grafico mostra la caduta scelta.' : 'Una data ingrandisce quel periodo nel grafico.'}{all[0] > COVID_LOW && <> Il crollo COVID viene prima di questa storia: è nello <a href="#stress">Stress test</a>.</>}</p>}</> : <p>Il portafoglio non è mai sceso sotto un massimo precedente.</p>) },
@@ -92,7 +99,7 @@ export function Rischio() {
         source={source.prices(p)[1]} basis={[['historical', 'Pesi di oggi applicati al passato, costi inclusi: nessuno li ha tenuti davvero in quegli anni.'], source.risk(p), source.expected(p)]} notes={limits(p)}
         method={<>
           <p><b>Drawdown</b> = V ÷ massimo precedente − 1. <b>Sharpe</b> = (media settimanale × 52 − 1,5%) ÷ volatilità; <b>Sortino</b> divide per la sola volatilità al ribasso. <b>Tracking error</b> = deviazione standard annua di rₚ − r<sub>b</sub>; <b>information ratio</b> = extrarendimento medio ÷ tracking error. <b>Beta</b> = Cov(rₚ, r<sub>b</sub>) ÷ Var(r<sub>b</sub>). Lo Sharpe atteso usa il tasso del {pct(PUBLISHED.riskFree)}.</p>
-          <p>Il VaR a un anno è solo stimato: sei anni di storia contengono appena sei anni indipendenti.</p>
+          <p>Il VaR a un anno è solo stimato: sei anni di storia contengono appena sei anni indipendenti. Settimana: zσ√t − μt. Anno: 52 settimane indipendenti e composte, normali o Student-t a 5 gradi di libertà; «se la crisi dura» dà all’anno intero le code di una sola settimana.</p>
         </>}>
         <Keep on={[h, legend.off.join(), show, bench, p.reweighted]}>{h ? <>
           <Named y="Valore di 100 investiti" grow={240} legend={names.length > 1 && <Switches series={names} off={legend.off} toggle={legend.toggle} />}>

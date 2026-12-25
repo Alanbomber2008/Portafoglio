@@ -21,14 +21,14 @@ export function blSetup(base: RiskModel, x: BlInput) {
 export function blProblem(cov: Mat, mu: Vec, mandate: boolean): Problem {
   const row = (f: (h: (typeof HOLDINGS)[number]) => boolean, lo: number, hi: number) => ({ a: HOLDINGS.map((h) => (f(h) ? 1 : 0)), lo: lo / 100, hi: hi / 100 });
   return {
-    cov, mu, rf: PUBLISHED.riskFree / 100, lo: HOLDINGS.map(() => 0), hi: HOLDINGS.map((h) => (!mandate ? 1 : h.assetClass === 'Equity' ? LIMITS.stock / 100 : 0.1)),
+    cov, mu, rf: PUBLISHED.riskFree / 100, lo: HOLDINGS.map(() => 0), hi: HOLDINGS.map((h) => (!mandate ? 1 : h.assetClass === 'Equity' ? LIMITS.stock / 100 : 1)),
     groups: mandate ? [...CLASSES.map((c) => row((h) => h.assetClass === c.id, LIMITS[c.id][0], LIMITS[c.id][1])), ...(['ai', 'pqs'] as const).map((t) => row((h) => h.pillar === t, 0, LIMITS.theme))] : [],
   };
 }
-/** Percent with two decimals; the largest position absorbs the rounding, so the total is exactly 100. */
+/** Percent with four decimals, so that sums of weights at a limit do not seem to exceed it; the largest position absorbs the rounding, so the total is exactly 100. */
 export function roundWeights(w: Vec): Record<string, number> {
-  const r = w.map((x) => Math.round(x * 1e4) / 100), big = r.indexOf(Math.max(...r));
-  r[big] = +(r[big] + 100 - r.reduce((a, b) => a + b, 0)).toFixed(2);
+  const r = w.map((x) => Math.round(x * 1e6) / 1e4), big = r.indexOf(Math.max(...r));
+  r[big] = +(r[big] + 100 - r.reduce((a, b) => a + b, 0)).toFixed(4);
   return Object.fromEntries(IDS.map((id, i) => [id, r[i]]));
 }
 /** `traded` adds purchases and sales; one-way turnover is half of it. */

@@ -129,9 +129,9 @@ export const METRICS: Record<string, Metric> = {
 
 export interface View { id: string; label: string; q: number; confidence: number; relative: boolean }
 export const VIEWS: View[] = [
-  { id: 'govt', label: 'Titoli di Stato EUR 1–3 anni', q: 2.6, confidence: 90, relative: false },
+  { id: 'govt', label: 'Titoli di Stato 1–3 anni', q: 2.6, confidence: 90, relative: false },
   { id: 'long', label: 'Titoli di Stato EUR, tutte le scadenze rispetto a 1–3 anni', q: -1.5, confidence: 55, relative: true },
-  { id: 'linkers', label: 'Obbligazioni EUR indicizzate all’inflazione', q: 3.5, confidence: 55, relative: false },
+  { id: 'linkers', label: 'Titoli di Stato indicizzati', q: 3.5, confidence: 55, relative: false },
   { id: 'pqs', label: 'Sicurezza post-quantistica rispetto alle azioni', q: 4, confidence: 50, relative: true },
   { id: 'gold', label: 'Oro', q: 10, confidence: 45, relative: false },
   { id: 'ai', label: 'AI di qualità', q: 10, confidence: 45, relative: false },

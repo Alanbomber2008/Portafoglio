@@ -5,7 +5,8 @@ import { KindTag, Metric, NumField, Notice, Page, Panel, Scroll, Seg, Swatch } f
 import { HOLDINGS, METRICS, PILLAR, PILLARS, PUBLISHED } from '../data/portfolio';
 import { portfolioReturns, summary } from '../analytics/series';
 import { sum } from '../engine/linalg';
-import { parametricVar, type Tail } from '../engine/risk';
+import type { Tail } from '../engine/risk';
+import { yearLoss } from '../engine/year';
 import { eur, frac, num, pct } from '../utils/format';
 import { go } from '../utils/router';
 import { usePortfolio } from '../utils/store';
@@ -50,7 +51,7 @@ export function Risk() {
               note="Perdita rispetto al capitale iniziale: quantile × σ × √T − μ × T. Scalare per √T presuppone rendimenti indipendenti e sottostima i ribassi lunghi. Il CVaR è la perdita media oltre il VaR.">
               <NumField className="mb-4 max-w-[180px]" label="Orizzonte in anni" value={years} min={0.02} max={10} step={0.25} onChange={setYears} />
               <Scroll><table className="tbl"><thead><tr><th>Metodo</th><th>Periodo</th><th>Confidenza</th><th className="num">VaR</th><th className="num">VaR in euro</th><th className="num">CVaR</th><th className="num">CVaR in euro</th></tr></thead><tbody>
-                {([95, 99] as const).map((c) => { const v = parametricVar(a.ret, a.risk.vol, years, c, tail); return <tr key={c}><td>Parametrico</td><td>{num(years, years % 1 ? 2 : 0)} {years === 1 ? 'anno' : 'anni'}</td><td>{c}%</td><td className="num text-loss">{frac(-v.var)}</td><td className="num">{eur(-v.var * p.capital)}</td><td className="num text-loss">{frac(-v.cvar)}</td><td className="num">{eur(-v.cvar * p.capital)}</td></tr>; })}
+                {([95, 99] as const).map((c) => { const v = yearLoss(a.ret, a.risk.vol, c, tail, years); return <tr key={c}><td>Parametrico</td><td>{num(years, years % 1 ? 2 : 0)} {years === 1 ? 'anno' : 'anni'}</td><td>{c}%</td><td className="num text-loss">{frac(-v.var)}</td><td className="num">{eur(-v.var * p.capital)}</td><td className="num text-loss">{frac(-v.cvar)}</td><td className="num">{eur(-v.cvar * p.capital)}</td></tr>; })}
                 {hist ? ([['95%', hist.var95], ['99%', hist.var99]] as const).map(([c, v]) => <tr key={c}><td>Storico, dai tuoi prezzi</td><td>{per}</td><td>{c}</td><td className="num text-loss">{frac(-v.var)}</td><td className="num">{eur(-v.var * p.capital)}</td><td className="num text-loss">{frac(-v.cvar)}</td><td className="num">{eur(-v.cvar * p.capital)}</td></tr>)
                   : <tr><td>Storico</td><td colSpan={6} className="text-muted">Non calcolabile: la fonte non ha serie di prezzi. <a href="#/data">Importa i prezzi</a> per aggiungerlo.</td></tr>}
               </tbody></table></Scroll>

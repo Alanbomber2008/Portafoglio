@@ -2,6 +2,7 @@ import { HOLDINGS } from '../data/portfolio';
 import type { PillarId } from '../data/types';
 import { scaleGroup, type Group, type Weights } from './portfolio';
 import { tailProbability } from './risk';
+import { yearThrough } from './year';
 import { SCENARIOS, type Shock } from './stress';
 
 /** Multiplies a shock. No price can fall by more than 100%. */
@@ -43,34 +44,12 @@ export function protectedReturn(r: number, cover: number, strike: number, vol: n
   return (1 - cover * putPrice(strike, vol, rate)) * (1 + r) + cover * Math.max(0, strike - (1 + r)) - 1;
 }
 
-/** Evenly spaced quantiles of a Student-t with 5 degrees of freedom and unit variance. Worked out on first use. */
-let grid: Float64Array | null = null;
-function t5Grid(n = 4000): Float64Array {
-  if (grid) return grid;
-  grid = new Float64Array(n);
-  for (let k = 0; k < n / 2; k++) {
-    const p = (k + 0.5) / n;
-    let lo = -60, hi = 0;
-    for (let i = 0; i < 50; i++) { const m = (lo + hi) / 2; if (tailProbability(m, 't5') < p) lo = m; else hi = m; }
-    grid[k] = lo; grid[n - 1 - k] = -lo;
-  }
-  return grid;
-}
-/**
- * Mean, VaR and CVaR of a year whose return goes through `f`, such as a put. The loss of the average bad year is not
- * the average of the losses: the whole distribution has to be transformed and ranked again. No year loses more than all.
- */
-export function yearThrough(mu: number, vol: number, f: (r: number) => number) {
-  const y = t5Grid().map((z) => f(Math.max(-1, mu + vol * z))).sort(), tail = y.length / 20;
-  return { mean: y.reduce((s, x) => s + x, 0) / y.length, var95: y[tail], cvar95: y.subarray(0, tail).reduce((s, x) => s + x, 0) / tail };
-}
-
 /** The put experiment as the page describes it: everything in percent. */
 export interface Put { cover: number; strike: number; iv: number; rate: number }
 /** The put experiment in one place. Below `even` it pays; above, its premium is lost. */
 export function hedge(x: Put, ret: number, vol: number) {
   const c = x.cover / 100, k = x.strike / 100, iv = x.iv / 100, rf = x.rate / 100, one = putPrice(k, iv, rf), f = (r: number) => protectedReturn(r, c, k, iv, rf);
-  return { cost: c * one, f, even: k / (1 + one) - 1, with: yearThrough(ret, vol, f), without: yearThrough(ret, vol, (r) => r) };
+  return { cost: c * one, f, even: k / (1 + one) - 1, with: yearThrough(ret, vol, f), without: yearThrough(ret, vol, (r) => r), /** The same if a crisis fills the year. */ long: { with: yearThrough(ret, vol, f, 'crisis'), without: yearThrough(ret, vol, (r) => r, 'crisis') } };
 }
 
 /** Growth of 1 when the best (or the worst) weeks are left out, one more each time. */

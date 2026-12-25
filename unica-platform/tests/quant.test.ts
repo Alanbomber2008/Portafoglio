@@ -81,6 +81,9 @@ describe('multivariate Monte Carlo', () => {
   it.each([['t', 5, 0.25, 24], ['t', 4, 0.25, 23], ['t', 3, 1, 23], ['normal', 5, 0.25, 23], ['bootstrap', 5, 0.25, 24]] as const)('%s, ν %i, %f years, %i holdings: split in any way, the same paths', (method, df, years, held) => {
     const i = mv({ method, df, years, sims: 230, w: IDS.map((_, k) => (k < held ? 1 / held : 0)), seed: 4294967295 }), whole = simulateMany(i);
     expect(gather(i, [runPaths(i, 0, 100), runPaths(i, 100, 102), runPaths(i, 102, 230)])).toEqual(whole);
+    // Red bars and the stated probability of a loss are the same thing, and no path is left out.
+    expect(whole.histogram.filter((b) => b.to <= whole.invested).reduce((s, b) => s + b.count, 0) / whole.input.sims).toBeCloseTo(whole.probLoss, 12);
+    expect(whole.histogram.reduce((s, b) => s + b.count, 0)).toBe(whole.input.sims);
   });
   it('dividing a task changes nothing, and an invalid one still says why', () => {
     const same = (t: Task) => { const { parts, join } = divide(t), r = parts.map(perform); expect(join(r.map((x) => (x as { result: unknown }).result))).toEqual((perform(t) as { result: unknown }).result); return parts.length; };

@@ -60,14 +60,14 @@ export function Scenari({ open, close, p }: { open: boolean; close: () => void; 
       <p className="text-muted">Salva pesi, capitale, ipotesi, view, simulazione e shock.{p.scenarios.length > 0 && ' Carica riporta tutto com’era.'}</p>
       {!wide && <Notice>Per ora c’è solo l’originale. Cambia un peso o applica Black-Litterman: il confronto compare qui anche senza salvare.</Notice>}
       <div className="line">{wide && <Seg label="Mostra" value={mode} onChange={setMode} options={[{ id: 'value', label: 'Valori' }, { id: 'diff', label: 'Differenze dall’originale' }]} />}
-        <span className="flex flex-wrap gap-1.5"><button type="button" className="btn" onClick={table}>Confronto in CSV</button><button type="button" className="btn" onClick={weights}>Pesi in CSV</button></span></div>
-      <Scroll><table className="tbl compare"><caption className="sr-only">Confronto tra configurazioni</caption>
+        <span className="flex flex-wrap gap-1.5">{wide && <button type="button" className="btn" onClick={table}>Confronto in CSV</button>}<button type="button" className="btn" onClick={weights}>Pesi in CSV</button></span></div>
+      {wide && <Scroll><table className="tbl compare"><caption className="sr-only">Confronto tra configurazioni</caption>
         <thead><tr><th scope="col"><span className="sr-only">Misura</span></th>{cols.map((c) => <th key={c.id} scope="col" className="num"><b>{c.name}</b><small>{eurC(c.setup.capital)}{c.saved && <>, {c.now ? 'in uso' : day(c.saved.savedAt)}</>}</small>{c.saved && <span className="col-tools"><button type="button" className="btn" onClick={() => { openAll(c.saved!); close(); }}>Carica</button><button type="button" className="btn" aria-label={`Elimina ${c.name}`} onClick={() => deleteScenario(c.saved!.id)}>Elimina</button></span>}</th>)}</tr></thead>
         {groups.map((g) => <tbody key={g.title}><tr className="group"><th scope="rowgroup" colSpan={cols.length + 1}>{g.title}</th></tr>
           {g.rows.map((r) => <tr key={r.id}><th scope="row">{r.color && <Swatch color={r.color} />}{r.label}</th>{cols.map((c, i) => <td key={c.id} className="num">{cell(r, c.m, i === 0)}</td>)}</tr>)}
           {g.title === 'Composizione' && <tr><th scope="row">Limiti del mandato</th>{cols.map((c) => <td key={c.id} className="num wrapped">{'error' in c.m ? c.m.error : limits(c.m)}</td>)}</tr>}
         </tbody>)}
-      </table></Scroll>
+      </table></Scroll>}
       {wide && <p className="text-muted">Base di rischio, prezzi, costi e shock (quello attivo in Stress) sono uguali per ogni colonna.</p>}
     </>}</Drawer>
   );

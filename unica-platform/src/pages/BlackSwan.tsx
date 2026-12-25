@@ -9,7 +9,8 @@ import { HOLDINGS, PILLARS, PUBLISHED } from '../data/portfolio';
 import type { Analysis } from '../engine/portfolio';
 import { covFrom } from '../engine/linalg';
 import type { RiskModel } from '../engine/model';
-import { decompose, diversificationRatio, parametricVar, stressCorrelation, tailProbability } from '../engine/risk';
+import { decompose, diversificationRatio, stressCorrelation, tailProbability } from '../engine/risk';
+import { yearLoss } from '../engine/year';
 import { SCENARIOS } from '../engine/stress';
 import { protectedReturn, putPrice } from '../engine/swan';
 import { rng, sampler } from '../simulations/montecarlo';
@@ -125,7 +126,7 @@ function Tails({ a, capital }: { a: Analysis; capital: number }) {
 
 function Crisis({ a, m }: { a: Analysis; m: RiskModel }) {
   const [k, setK] = useState(50);
-  const at = (q: number) => { const cov = covFrom(stressCorrelation(m.corr, q), m.vols); const r = decompose(a.w, cov); return { r, v: parametricVar(a.ret, r.vol, 1, 95, 't5'), d: diversificationRatio(a.w, m.vols, r.vol) }; };
+  const at = (q: number) => { const cov = covFrom(stressCorrelation(m.corr, q), m.vols); const r = decompose(a.w, cov); return { r, v: yearLoss(a.ret, r.vol, 95, 't5'), d: diversificationRatio(a.w, m.vols, r.vol) }; };
   const x = at(k / 100);
   const path = Array.from({ length: 21 }, (_, i) => ({ x: i * 5, v: at(i / 20).r.vol }));
   const inc = HOLDINGS.reduce((s, h, i) => s + (h.assetClass === 'Bond' ? x.r.share[i] : 0), 0);

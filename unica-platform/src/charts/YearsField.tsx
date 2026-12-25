@@ -2,26 +2,29 @@ import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { KindTag, Seg } from '../components/ui';
 import { Zoom } from './charts';
 import { sampler } from '../simulations/montecarlo';
+import { outcome, type YearTail } from '../engine/year';
 import { tailProbability } from '../engine/risk';
 import { eurM, num, pct } from '../utils/format';
 
 const N = 1000, TOP = 14;
-type Shape = 'normal' | 't5';
+type Shape = YearTail;
 const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** The thousand years and what is asked of them, apart from the drawing: controls and figures can stand elsewhere on the page. */
 export function useYears(mu: number, vol: number) {
-  const [shape, setShape] = useState<Shape>('t5');
+  const [shape, setShape] = useState<Shape>('crisis');
   const [cut, setCut] = useState(-30);
   const [seed, setSeed] = useState(42);
   const years = useMemo(() => {
-    const draw = (d: Shape) => { const s = sampler(seed, d); return Array.from({ length: N }, () => Math.max(-100, (mu + vol * s()) * 100)).sort((a, b) => a - b); };
-    return { normal: draw('normal'), t5: draw('t5') };
+    // Each year is a chance between 0 and 1, read on the three distributions: the same thousand years, in three shapes.
+    const s = sampler(seed, 'normal'), luck = Array.from({ length: N }, () => tailProbability(s(), 'normal')).sort((a, b) => a - b);
+    const draw = (d: Shape) => { const q = outcome(mu, vol, d).quantiles; return luck.map((u) => q[Math.min(q.length - 1, Math.floor(u * q.length))] * 100); };
+    return { normal: draw('normal'), t5: draw('t5'), crisis: draw('crisis') };
   }, [mu, vol, seed]);
-  return { years, shape, setShape, cut, setCut, /** Another thousand years. */ redraw: () => setSeed((s) => s + 1), /** Years at the threshold or worse, among those drawn. */ n: years[shape].filter((r) => r <= cut).length, /** How many there would be on average, drawing again and again. */ usual: (s: Shape) => tailProbability((cut / 100 - mu) / vol, s) * N };
+  return { years, shape, setShape, cut, setCut, /** Another thousand years. */ redraw: () => setSeed((s) => s + 1), /** Years at the threshold or worse, among those drawn. */ n: years[shape].filter((r) => r <= cut).length, /** How many there would be on average, drawing again and again. */ usual: (s: Shape) => outcome(mu, vol, s).below(cut / 100) * N };
 }
 export type Years = ReturnType<typeof useYears>;
-export const SHAPES: { id: Shape; label: string }[] = [{ id: 't5', label: 'Code grasse' }, { id: 'normal', label: 'Curva a campana' }];
+export const SHAPES: { id: Shape; label: string }[] = [{ id: 'crisis', label: 'La crisi dura' }, { id: 't5', label: 'Code grasse' }, { id: 'normal', label: 'Curva a campana' }];
 
 /** One dot per simulated year, stacked into a distribution. Changing the shape moves the same dots. */
 export function YearsDots({ y: { years, shape, cut, setCut, n }, fixed }: { y: Years; /** On paper: no handle to drag. */ fixed?: boolean }) {
@@ -41,7 +44,7 @@ export function YearsDots({ y: { years, shape, cut, setCut, n }, fixed }: { y: Y
   }, []);
 
   const lay = useMemo(() => {
-    const all = [...years.normal, ...years.t5];
+    const all = [...years.normal, ...years.t5, ...years.crisis];
     const lo = Math.floor(Math.min(-60, ...all) / 10) * 10, hi = Math.ceil(Math.max(70, ...all) / 10) * 10;
     let best = { bin: 1, pitch: 0 };
     for (const bin of [0.5, 1, 2, 2.5, 4, 5]) {
@@ -112,7 +115,7 @@ export function YearsField({ mu, vol, capital, fixed }: { mu: number; vol: numbe
     <div className="years">
       <YearsDots y={y} fixed={fixed} />
       <div className="years-read mt-6 grid items-center gap-x-12 gap-y-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <p className="big-text font-serif text-[1.5rem] leading-snug" aria-live="polite"><strong className="font-medium text-[#e6bf66]">{n} su 1.000</strong> anni perdono il {pct(-cut, 0)} o più, cioè almeno {eurM((-cut * capital) / 100, 1)}. Ripetendo l’estrazione molte volte sarebbero in media {usual('t5')} con le code grasse e {usual('normal')} con una curva a campana.</p>
+        <p className="big-text font-serif text-[1.5rem] leading-snug" aria-live="polite"><strong className="font-medium text-[#e6bf66]">{n} su 1.000</strong> anni perdono il {pct(-cut, 0)} o più, cioè almeno {eurM((-cut * capital) / 100, 1)}. Ripetendo l’estrazione molte volte sarebbero in media {usual('crisis')} se una crisi durasse tutto l’anno, {usual('t5')} con settimane indipendenti e code grasse, {usual('normal')} con la curva a campana.</p>
         {!fixed && <div>
           <label className="block"><span className="mb-1 block text-[0.9rem] text-muted">Un anno così negativo: {pct(cut, 0)}</span><input type="range" className="w-full" min={-60} max={0} value={cut} onChange={(e) => setCut(Number(e.target.value))} /></label>
           <div className="mt-4 flex flex-wrap items-center gap-3"><Seg label="Forma della distribuzione" value={shape} onChange={setShape} options={SHAPES} /><button type="button" className="btn" onClick={y.redraw}>Nuova estrazione</button><KindTag kind="simulated" /></div>

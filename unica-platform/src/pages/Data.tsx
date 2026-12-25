@@ -96,7 +96,7 @@ const METHODS: [string, string, string][] = [
   ['Calibrazione', 'sei incognite, sei obiettivi', 'Le sei volatilità sono risolte in modo che i pesi originali diano una volatilità del 15,0%, la quota di rischio pubblicata per ogni pilastro e l’8,0% per Thales. Un effetto collaterale: Allianz risulta poco sopra Thales, anche se il report indica Thales come la maggiore.'],
   ['Correlazione', '276 coppie', 'Lette dalla mappa pubblicata confrontando il colore di ogni cella con la scala. Le celle speculari coincidono entro 0,011 e le medie coincidono con il report entro 0,01.'],
   ['Contributo al rischio', 'MCTRᵢ = (Σw)ᵢ ÷ σ,  CCTRᵢ = wᵢ · MCTRᵢ', 'I contributi sommano esattamente a σ.'],
-  ['VaR e CVaR parametrici', 'VaR = q · σ√T − RT', 'q viene da una normale, oppure da una Student-t con 5 gradi di libertà riscalata alla stessa volatilità. Il CVaR è la perdita media oltre il VaR.'],
+  ['VaR e CVaR parametrici', 'VaR = −quantile del rendimento a T', 'Settimane indipendenti e composte, normali oppure Student-t con 5 gradi di libertà riscalate alla stessa volatilità. Il CVaR è la perdita media oltre il VaR.'],
   ['VaR e CVaR storici', 'percentile dei rendimenti osservati', 'Solo con prezzi importati, su un periodo del file.'],
   ['Covarianza importata', '½ Ledoit–Wolf + ½ EWMA (λ 0,97)', 'La stessa ricetta della presentazione, annualizzata.'],
   ['Indice di Sharpe', '(R − r) ÷ σ', 'r = 2,5%, come nel report.'],

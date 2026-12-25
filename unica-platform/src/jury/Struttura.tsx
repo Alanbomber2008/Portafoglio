@@ -4,10 +4,10 @@ import { NumField, Scroll, Seg, Swatch } from '../components/ui';
 import { HOLDING, HOLDINGS, LIMITS, ORIGINAL_WEIGHTS, PILLAR, PILLARS, PUBLISHED } from '../data/portfolio';
 import type { PillarId } from '../data/types';
 import { over } from '../engine/compare';
-import { betas, CRISES, replay } from '../engine/market';
+import { betas, CRISES, estimate, longPanel, replay } from '../engine/market';
 import { ORIGINAL_VEC, toVec } from '../engine/model';
 import { checkLimits, normalise, scaleGroup, type Check, type Group } from '../engine/portfolio';
-import { hhi } from '../engine/risk';
+import { decompose, hhi } from '../engine/risk';
 import { rebalanceGroup, rebalanceHolding, shortName } from '../engine/swan';
 import { CLASS_NAME, CLASSES } from '../pages/shared';
 import { eur, eurC, eurM, frac, num, pct, points } from '../utils/format';
@@ -28,6 +28,8 @@ const Track = ({ name, color, capital, risk, full, onChange }: { name: string; c
 );
 const five = (v: number[]) => HOLDINGS.map((h, i) => ({ h, v: v[i] })).sort((x, y) => y.v - x.v).slice(0, 5);
 
+/** Software, chips and American cybersecurity, whichever pillar they sit in. */
+const TECH: Group = (h) => h.pillar === 'ai' || h.bucket === 'cyber';
 export function Struttura({ sub }: { sub: string }) {
   const p = usePortfolio(), show = usePresenting(), wide = useWide();
   const [by, setBy] = useState<'pillar' | 'class' | 'holding'>('pillar');
@@ -46,6 +48,7 @@ export function Struttura({ sub }: { sub: string }) {
 
   const a = p.current, o = p.original, m = p.model, w = toVec(p.weights), moved = p.reweighted || p.edited;
   const beta = useMemo(() => p.panel && betas(p.panel), [p.panel]), covid = useMemo(() => (p.market ? replay(p.market, CRISES[0], ORIGINAL_VEC)?.moves ?? null : null), [p.market]);
+  const long = useMemo(() => { const P = a && longPanel(p.market, a.w); return P && P !== p.panel && p.basis === 'market' ? decompose(a.w, estimate(P.rets, p.cov).cov).vol : null; }, [p.market, p.panel, a, p.basis, p.cov]);
   const kinds: { id: string; name: string; color: string; test: Group }[] = by === 'class' ? CLASSES.map((x) => ({ id: x.id, name: x.label, color: x.color, test: (h) => h.assetClass === x.id })) : PILLARS.map((x) => ({ id: x.id, name: x.name, color: x.color, test: (h) => h.pillar === x.id }));
   const groups = kinds.map((g) => ({ ...g, capital: over(w, g.test), was: over(ORIGINAL_VEC, g.test), risk: a ? over(a.risk.share, g.test) : null }));
   // Without sliders the bars use the width up to the next round figure. With them the scale is half of the portfolio, or all of it when something needs it. It changes only after the hand has let go: under a moving hand the weight would jump.
@@ -82,7 +85,7 @@ export function Struttura({ sub }: { sub: string }) {
   return (
     <Frame id="struttura" thesis={broken.length ? 'Con questi pesi almeno un limite del mandato è superato.' : heavy && heavy.risk - heavy.capital > 0.02 ? `${heavy.name} è il ${frac(heavy.capital).replace(',0%', '%')} del capitale, ma porta il ${frac(heavy.risk)} del rischio.` : undefined}
       figures={[
-        { label: 'Rendimento atteso', value: a ? frac(a.ret) : '–', sub: own(a && o && <Delta now={a.ret} then={o.ret} better="up" fmt={points} />, 'a 12 mesi, dal report'), hint: 'Stima Black-Litterman del report, a 12 mesi' },
+        { label: 'Rendimento atteso', value: a ? frac(a.ret) : '–', sub: own(a && o && <Delta now={a.ret} then={o.ret} fmt={points} />, 'a 12 mesi, dal report'), hint: 'Stima Black-Litterman del report, a 12 mesi. Se cambi i pesi cresce con il rischio, per costruzione: non è un guadagno gratuito' },
         { label: 'Volatilità attesa', value: a ? frac(a.risk.vol) : '–', sub: own(a && o && <Delta now={a.risk.vol} then={o.risk.vol} better="down" fmt={points} />, `limite del mandato ${pct(LIMITS.vol, 0)}`), hint: `Quanto il rendimento di un anno si allontana di solito dalla media. Il mandato la limita al ${pct(LIMITS.vol, 0)}` },
         { label: 'Sharpe atteso', value: a ? num(a.sharpe) : '–', sub: own(a && o && <Delta now={a.sharpe} then={o.sharpe} better="up" fmt={(n) => num(n)} />, 'rendimento su rischio'), hint: `Rendimento oltre il tasso privo di rischio (${pct(PUBLISHED.riskFree)}), diviso la volatilità` },
       ]}
@@ -95,8 +98,8 @@ export function Struttura({ sub }: { sub: string }) {
       </>}
       panels={[
         { id: 'limiti', title: 'Limiti del mandato', kind: 'actual', answer: broken.length ? <span className="text-loss">{broken.length === 1 ? 'Superato' : 'Superati'}: {broken.map((c) => c.label).join(', ')}.</span> : `Tutti rispettati${tight ? `, ma ${tight} su ${checks.length} sono già al massimo` : ''}.`,
-          body: () => <ul className="limits">{checks.map((c) => <li key={c.id}><span>{c.label}</span><Gauge c={c} /><b>{c.id === 'stock' || c.id === 'theme' ? pct(c.value) : c.detail}</b><span className={c.ok ? 'text-muted' : 'text-loss'}>{c.room === null ? '–' : !c.ok ? `oltre di ${num(-c.room, 1)} punti` : c.room < 0.05 ? 'al limite' : `margine ${num(c.room, 1)} punti`}</span></li>)}</ul> },
-        { id: 'concentrazione', title: 'Concentrazione', kind: 'estimated', answer: a ? <>I primi cinque strumenti pesano il {pct(a.top5)}: è come avere {num(a.effective, 1)} posizioni uguali.</> : '–',
+          body: () => <><ul className="limits">{checks.map((c) => <li key={c.id}><span>{c.label}</span><Gauge c={c} /><b>{c.id === 'stock' || c.id === 'theme' ? pct(c.value) : c.detail}</b><span className={c.ok ? 'text-muted' : 'text-loss'}>{c.room === null ? '–' : !c.ok ? `oltre di ${num(-c.room, 1)} punti` : c.room < 0.05 ? 'al limite' : `margine ${num(c.room, 1)} punti`}</span></li>)}</ul>{long && <p className="hint">Contando anche il crollo COVID la volatilità sarebbe circa il {frac(long, 0)}.</p>}</> },
+        { id: 'concentrazione', title: 'Concentrazione', kind: 'estimated', answer: a && over(w, TECH) < 0.0005 ? <>È come avere {num(a.effective, 1)} posizioni uguali.</> : a ? <>La tecnologia è il {frac(over(w, TECH))} del capitale e il {frac(over(a.risk.share, TECH))} del rischio.</> : '–',
           body: () => a && <><Scroll><Table caption="I cinque strumenti più grandi, per capitale e per rischio" text={[0, 2]} head={['I primi cinque per capitale', 'Quota', 'I primi cinque per rischio', 'Quota']} rows={[...five(a.w).map((x, i) => { const y = five(a.risk.share)[i]; return { key: String(i), cells: [x.h.name, frac(x.v), y.h.name, frac(y.v)] }; }),
             { key: 'somma', className: 'is-total', cells: ['Insieme', pct(a.top5), 'Insieme', frac(five(a.risk.share).reduce((s, x) => s + x.v, 0))] }, { key: 'pari', cells: ['Posizioni equivalenti', num(a.effective, 1), 'Posizioni equivalenti', num(1 / hhi(a.risk.share), 1)] }]} /></Scroll>
             <p className="hint">Posizioni equivalenti: 1 diviso la somma delle quote al quadrato.</p></> },

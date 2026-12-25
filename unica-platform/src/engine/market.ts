@@ -30,6 +30,48 @@ export function panelOf(m: Market | null): Panel | null {
   if (!panels.has(m)) panels.set(m, panel(m));
   return panels.get(m)!;
 }
+const longs = new WeakMap<Market, WeakMap<Vec, Panel | null>>();
+/**
+ * All the weeks on file, also those before a small holding was listed (at most a tenth of the weights): until then it moves
+ * like the average of the others, which is the same as leaving it out and scaling them up. Where nothing is missing, the usual panel.
+ */
+export function longPanel(m: Market | null, w: Vec): Panel | null {
+  if (!m) return null;
+  const known = longs.get(m) ?? new WeakMap<Vec, Panel | null>();
+  longs.set(m, known);
+  if (!known.has(w)) known.set(w, stretch(m, w));
+  return known.get(w)!;
+}
+function stretch(m: Market, w: Vec): Panel | null {
+  const short = panelOf(m);
+  if (!short) return null;
+  const first = IDS.map((id) => m.series[id].findIndex((x) => x !== null)), world = short.bench ? m.series.benchmark : null, total = w.reduce((s, x) => s + x, 0);
+  const start = m.dates.findIndex((_, k) => (!world || world[k] !== null) && w.reduce((s, x, i) => s + (first[i] > k ? x : 0), 0) <= total / 10 && first.filter((f) => f > k).length <= 2);
+  const late = IDS.map((_, i) => first[i] > start);
+  if (start < 0 || !late.includes(true)) return short;
+  const ks = m.dates.flatMap((_, k) => (k >= start && (!world || world[k] !== null) && IDS.every((id, i) => m.series[id][k] !== null || (late[i] && k < first[i])) ? [k] : []));
+  const move = (s: (number | null)[], j: number) => s[ks[j + 1]]! / s[ks[j]]! - 1, n = ks.length - 1;
+  const rets = IDS.map((id, i) => Array.from({ length: n }, (_, j) => (late[i] && ks[j] < first[i] ? NaN : move(m.series[id], j))));
+  for (let j = 0; j < n; j++) {
+    let sum = 0, kept = 0;
+    rets.forEach((r, i) => { if (!Number.isNaN(r[j])) { sum += w[i] * r[j]; kept += w[i]; } });
+    rets.forEach((r) => { if (Number.isNaN(r[j])) r[j] = kept > 0 ? sum / kept : 0; });
+  }
+  return { dates: ks.map((k) => m.dates[k]), rets, bench: world && Array.from({ length: n }, (_, j) => move(world, j)) };
+}
+/** How the holdings moved together in the quarter that opened with the crash of 2020: those already listed, 13 weekly returns from the week of the market's peak. */
+export function crashQuarter(m: Market | null, w: Vec, weeks = 13): { mean: number; removed: number; weeks: number } | null {
+  const at = m?.dates.indexOf(CRISIS_PEAK) ?? -1;
+  if (!m || at < 1 || at + weeks > m.dates.length) return null;
+  const rows = IDS.flatMap((id, i) => { const s = m.series[id].slice(at - 1, at + weeks); return s.length > weeks && s.every((x) => x !== null) ? [{ w: w[i], r: s.slice(1).map((x, k) => x! / s[k]! - 1) }] : []; });
+  if (rows.length < 2) return null;
+  const mean = (x: number[]) => x.reduce((s, v) => s + v, 0) / x.length, off = rows.map(({ r }) => { const c = mean(r); return r.map((v) => v - c); }), sd = off.map((x) => Math.sqrt(mean(x.map((v) => v * v))));
+  let sum = 0, n = 0;
+  off.forEach((x, i) => off.forEach((y, j) => { if (j > i) { sum += mean(x.map((v, k) => v * y[k])) / (sd[i] * sd[j]); n++; } }));
+  const all = Array.from({ length: weeks }, (_, k) => off.reduce((s, x, i) => s + rows[i].w * x[k], 0)), alone = rows.reduce((s, x, i) => s + x.w * sd[i], 0);
+  return { mean: sum / n, removed: 1 - Math.sqrt(mean(all.map((v) => v * v))) / alone, weeks };
+}
+const CRISIS_PEAK = '2020-02-21';
 /** The prices inside this file. Screens read the active ones from `usePortfolio()`, which may be the user's own. */
 export const PANEL = panelOf(MARKET);
 
@@ -168,6 +210,19 @@ export function replay(m: Market, range: { from: string; to: string }, w: Vec, c
     if (k === z) { traded = val.reduce((s, x, i) => s + Math.abs(x - v0[i] * hold), 0) / hold; const net = hold * (1 - traded * cost); units = v0.map((x, i) => (x * net) / last[i]); }
   }
   return { start: m.dates[a], end: m.dates[z], until: m.dates[stop], weeksAfter: stop - z, absent: IDS.filter((_, i) => !ok[i] && w[i] > 0), absentWeight: 1 - kept / w.reduce((s, x) => s + x, 0), moves: IDS.map((id, i) => (ok[i] ? m.series[id][z]! / m.series[id][a]! - 1 : null)), bench: worst, loss: path[z - a].hold - 1, hold: hold - 1, rebalanced: reb - 1, traded, path };
+}
+
+/** The worst that today's weights could have done inside an episode, bought on one week and held to a later one: on the portfolio's own dates, not the market's. */
+export function ownFall(m: Market, range: { from: string; to: string }, w: Vec): { start: string; end: string; loss: number } | null {
+  const ks = m.dates.flatMap((d, k) => (d >= range.from && d <= range.to ? [k] : [])), S = IDS.map((id) => m.series[id]);
+  let best: { start: string; end: string; loss: number } | null = null;
+  for (const a of ks) for (const z of ks) {
+    if (z <= a) continue;
+    let v = 0, kept = 0;
+    for (let i = 0; i < w.length; i++) { const p = S[i]?.[a], q = S[i]?.[z]; if (p && q) { v += (w[i] * q) / p; kept += w[i]; } }
+    if (kept > 0.5 && v / kept - 1 < (best?.loss ?? 0)) best = { start: m.dates[a], end: m.dates[z], loss: v / kept - 1 };
+  }
+  return best;
 }
 
 /** The same before/after comparison for an invented shock: prices fall by `moves`, then regain `back` of the loss. */
