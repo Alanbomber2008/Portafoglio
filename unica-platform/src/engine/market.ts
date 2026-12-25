@@ -225,6 +225,15 @@ export function ownFall(m: Market, range: { from: string; to: string }, w: Vec):
   return best;
 }
 
+/** The worst stretch of a few weeks in a row, with the weights kept at their targets. */
+export function worstRun(P: Panel | null, w: Vec, weeks = 4): { loss: number; end: string } | null {
+  if (!P || P.rets[0].length < weeks) return null;
+  const g = P.rets[0].map((_, k) => 1 + w.reduce((s, x, i) => s + x * P.rets[i][k], 0));
+  let best = { loss: Infinity, end: '' };
+  for (let k = weeks; k <= g.length; k++) { const v = g.slice(k - weeks, k).reduce((s, x) => s * x, 1) - 1; if (v < best.loss) best = { loss: v, end: P.dates[k] }; }
+  return best;
+}
+
 /** The same before/after comparison for an invented shock: prices fall by `moves`, then regain `back` of the loss. */
 export function rebound(w: Vec, moves: Vec, back: number, cost = 0) {
   const after = w.map((x, i) => x * (1 + moves[i])), v = after.reduce((s, x) => s + x, 0);

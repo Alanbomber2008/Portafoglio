@@ -10,7 +10,7 @@ import { dot } from '../engine/linalg';
 import { buildModel, IDS, ORIGINAL_VEC } from '../engine/model';
 import { shortName } from '../engine/swan';
 import type { Outcome } from '../optimization/optimizer';
-import { eur, frac, num, pct, points } from '../utils/format';
+import { eur, frac, num, pct, points, the } from '../utils/format';
 import { setState, usePortfolio } from '../utils/store';
 import { useTask } from '../utils/useTask';
 import { Frame, Keep, Named, signed, Slide, Table, usePresenting, Working } from './kit';
@@ -79,7 +79,7 @@ export function BlackLitterman() {
   const main = [1, -1].flatMap((side) => trades.find((x) => x.d * side > 0.05) ?? []).map((x) => `${label(x.h)} ${signed(x.d, num(x.d, 1))}`).join(' e ');
   const om = omega(base.cov, views), diff = (x: number, s: string) => (/[1-9]/.test(s) ? signed(x, s) : '–'), cost = n.traded * p.slippage / 1e4, still = n.traded < 1e-3;
   /** How much of the capital would move with this much of every confidence. */
-  const shift = (c: number) => { const q = sweep.result?.[SWEEP.indexOf(c)]; return swept && q?.ok ? HOLDINGS.reduce((s, h, i) => s + Math.abs(q.best.w[i] - h.weight / 100), 0) / 2 : null; }, none = shift(0), half = shift(50), busy = <span aria-live="off"><Working progress={sweep.progress} /></span>;
+  const shift = (c: number) => { const q = sweep.result?.[SWEEP.indexOf(c)]; return swept && q?.ok ? HOLDINGS.reduce((s, h, i) => s + Math.abs(q.best.w[i] - h.weight / 100), 0) / 2 : null; }, none = shift(0), half = shift(50), bare = swept && moved === 'all' && sweep.result?.[SWEEP.indexOf(0)], bareVol = bare && bare.ok ? blStats(base.cov, base.mu, bare.best.w).vol : null, busy = <span aria-live="off"><Working progress={sweep.progress} /></span>;
 
   return (
     <Frame id="bl" stale={!current}
@@ -115,19 +115,19 @@ export function BlackLitterman() {
             { key: 't', cells: ['Tracking error sull’originale', '–', frac(n.te), ''] }, { key: 'q', cells: ['Capitale da spostare', '–', frac(n.traded / 2), eur((n.traded / 2) * p.capital)] }, { key: 'c', cells: ['Costo degli scambi', '–', eur(cost * p.capital), `${num(cost * 1e4, 1)} punti base`] }]} /></Scroll>
             <p className="hint">Capitale da spostare: metà di acquisti più vendite. Il costo si applica a entrambi.</p>
             {!show && <Scroll><table className="tbl"><caption className="sr-only">Gli strumenti che cambiano peso, dal più scambiato</caption><thead><tr><th>Che cosa si scambia</th><th className="num">Peso originale</th><th className="num">Peso ottimo</th><th className="num">Differenza</th><th className="num">In euro</th></tr></thead><tbody>{trades.map(({ h, i, d }) => <tr key={h.id}><td><Swatch color={PILLAR[h.pillar].color} />{label(h)}</td><td className="num">{pct(h.weight, 2)}</td><td className="num">{pct(w[i] * 100, 2)}</td><td className="num">{signed(d, num(d))}</td><td className="num">{signed(d, eur((d * p.capital) / 100))}</td></tr>)}</tbody></table></Scroll>}</> }]),
-        { id: 'fiducia', title: 'Se la fiducia fosse un’altra', kind: 'hypothetical', answer: sweep.error ?? (none === null || half === null ? busy : moved === 'all' ? `Senza view si sposterebbe il ${frac(none)} del capitale; con fiducia dimezzata il ${frac(half)}.` : `Con fiducia al 50% in «${HELD.find((v) => v.id === moved)!.label}» si sposterebbe il ${frac(half)} del capitale.`),
+        { id: 'fiducia', title: 'Se la fiducia fosse un’altra', kind: 'hypothetical', answer: sweep.error ?? (none === null || half === null ? busy : moved === 'all' ? `Senza view si sposterebbe ${the('il', frac(none))} del capitale; con fiducia dimezzata ${the('il', frac(half))}.` : `Con fiducia al 50% in «${HELD.find((v) => v.id === moved)!.label}» si sposterebbe ${the('il', frac(half))} del capitale.`),
           body: () => <>{!show && <select className="field w-auto" aria-label="Fiducia da variare" value={moved} onChange={(e) => setMoved(e.target.value)}><option value="all">In tutte le view</option>{HELD.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}</select>}
             <div className={`plot ${swept ? '' : 'stale'}`}>{path ? <Keep on={[path, show, moved]}><Named y="Peso ottimo dei pilastri" x={moved === 'all' ? 'Quota mantenuta di ogni fiducia' : 'Fiducia di questa view'}><Lines numericX height={250} label="Peso ottimo dei pilastri al variare della fiducia" data={path} series={PILLARS.map((x) => ({ key: x.id, name: x.name, color: x.color }))} fmt={(v) => pct(v, v % 1 ? 1 : 0)} xFmt={(x) => pct(Number(x), 0)} /></Named></Keep> : <div className="empty">{sweep.error ?? busy}</div>}</div>
-            {!show && <p className="hint">{moved === 'all' ? 'A 0% contano solo i rendimenti prior, a 100% le fiducie attuali.' : 'Le altre view restano ferme.'}</p>}</> },
+            {!show && <p className="hint">{moved === 'all' ? `A 0% contano solo i rendimenti prior, a 100% le fiducie attuali.${mandate && bareVol && bareVol > LIMITS.vol / 100 + 5e-4 ? ` Senza view la volatilità arriverebbe ${the('al', frac(bareVol))}, oltre il limite: il calcolo vincola i pesi, non la volatilità.` : ''}` : 'Le altre view restano ferme.'}</p>}</> },
       ]}
       alerts={[...alerts(p).filter((x) => !x.startsWith('Settimane')), ...(p.reweighted ? ['Il calcolo parte dal portafoglio originale, non dai pesi che hai modificato.'] : []),
-        ...(!untouched && n.vol > LIMITS.vol / 100 + 5e-4 ? [`Con questi pesi la volatilità arriva al ${frac(n.vol)}, oltre il limite del ${LIMITS.vol}%${mandate ? ': il calcolo vincola i pesi, non la volatilità' : ''}.`] : [])]}
+        ...(!untouched && n.vol > LIMITS.vol / 100 + 5e-4 ? [`Con questi pesi la volatilità arriva ${the('al', frac(n.vol))}, oltre il limite del ${LIMITS.vol}%${mandate ? ': il calcolo vincola i pesi, non la volatilità' : ''}.`] : [])]}
       source={`View e fiducie del report${edited ? `, ${edited} ${edited === 1 ? 'modificata' : 'modificate'} da te` : ' del team'}; prior ${from === 'report' ? 'calcolato a ritroso dai pesi e dall’8,3%: ritrovarli non è una conferma' : 'di equilibrio, da pesi uguali'}.`}
       basis={[...(from === 'report' ? [['estimated', 'Prior ricostruito in modo che le view riportino all’8,3% e ai pesi originali. Per singolo strumento è indicativo.'] as ['estimated', string]] : []), source.risk(p)]}
       notes={['Due view pubblicate (NVIDIA e titoli di Stato di tutte le scadenze) riguardano strumenti non posseduti: non possono agire.']}
       method={<>
         <p className="formula">μ = Π + τΣPᵀ(PτΣPᵀ + Ω)⁻¹(q − PΠ), Ω = diag[(1 − c) ÷ c · τ₀pΣpᵀ], w = argmax wᵀμ − (δ ÷ 2)wᵀΣw</p>
-        <p>Con τ₀ = 0,05 la fiducia c sposta la view esattamente di c dal prior verso il suo valore; un τ più alto fa pesare meno il prior. Le view relative sono contro le 19 azioni del portafoglio. δ è l’avversione al rischio per cui i pesi originali sono i migliori con i rendimenti del report ({num(blSetup(base, BL_DEFAULT).lambda)}); quello pubblicato (2,5) si riferisce a un portafoglio di mercato che il report non descrive. <b>Incertezza dei rendimenti</b>: Σ + M, con M = [(τΣ)⁻¹ + PᵀΩ⁻¹P]⁻¹. Il report usa Σ: qui è un’opzione, spenta in partenza.</p>
+        <p>Con τ₀ = 0,05 una view da sola si sposta dal prior verso il suo valore esattamente della fiducia c; più view insieme si influenzano; un τ più alto fa pesare meno il prior. Le view relative sono contro le 19 azioni del portafoglio. δ è l’avversione al rischio per cui i pesi originali sono i migliori con i rendimenti del report ({num(blSetup(base, BL_DEFAULT).lambda)}); quello pubblicato (2,5) si riferisce a un portafoglio di mercato che il report non descrive. <b>Incertezza dei rendimenti</b>: Σ + M, con M = [(τΣ)⁻¹ + PᵀΩ⁻¹P]⁻¹. Il report usa Σ: qui è un’opzione, spenta in partenza.</p>
         <p>√Ω annua: {HELD.filter((v) => om[v.id]).map((v) => `${v.label} ${frac(Math.sqrt(om[v.id]))}`).join('; ')}.</p>
       </>}>
       {error && <Notice tone="error">{error}</Notice>}

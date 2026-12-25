@@ -14,7 +14,7 @@ Dati al 18 dicembre 2026. Riguarda il sito (`UNICA.html`). Le presentazioni sono
 | 4 | Alta | Crisi misurate solo sulle date dell'indice: il 2022 sembrava costare −2,9% | Accanto, la caduta propria con le sue date: −12,8% |
 | 5 | Alta | «Settimane reali» era il modello più rassicurante perché mancava il COVID | Comprende il COVID: perdita media dei casi peggiori −28,2%, la più severa dei tre |
 | 6 | Alta | Volatilità e caduta massima senza dire quanto cambia con il COVID | «Circa 15%» e «−25,5% con il COVID» accanto alle cifre |
-| 7 | Alta | Black-Litterman usava un tetto del 10% per ogni fondo e metallo, mai dichiarato | Tolto: contano solo i sei limiti del mandato |
+| 7 | Alta | Black-Litterman usava un tetto del 10% per ogni fondo e metallo, mai dichiarato | Tolto: contano solo i cinque limiti sui pesi. La volatilità non è vincolata: senza view arriverebbe al 17,1%, ed è scritto |
 | 8 | Alta | «Applica al portafoglio» creava falsi superamenti dei limiti, per arrotondamento | Pesi a quattro decimali: nessun falso superamento |
 | 9 | Alta | Più rischio appariva in verde come più rendimento | Nessun colore: il rendimento cresce con il rischio per costruzione, ed è scritto |
 | 10 | Alta | Unico confronto: un indice tutto azionario | Aggiunti «Pesi uguali» e «Stesse difese e MSCI World» |
@@ -132,10 +132,10 @@ Dati al 18 dicembre 2026. Riguarda il sito (`UNICA.html`). Le presentazioni sono
 | Crollo COVID | −20,7% | −24,7% | −24,7%; propria −25,1% | peso × variazione | il report usa altre date; causa non dimostrabile qui | −24,7% sulle date dell'indice |
 | 2022 | −6,6% | −2,9% | −2,9%; propria −12,8% | come sopra | date | entrambe, con le date |
 | Settimana peggiore | – | −7,8% | −13,0% | minimo su 367 settimane | mancava il COVID | −13,0% |
-| Black-Litterman senza view | – | si sposta il 35,2% | 40,7% | ottimo con i limiti del mandato | tetto nascosto del 10% | 40,7% |
+| Black-Litterman senza view | – | si sposta il 35,2% | 40,7% | ottimo con i cinque limiti sui pesi | tetto nascosto del 10% | 40,7% |
 | Premio della put | – | 1,26% | 1,26% | Black-Scholes, strike 80%, volatilità 22% | – | 1,26%, teorico |
 
-Due differenze minime tra sito e formula esatta sono volute: nell'ipotesi «la crisi dura» il sito si ferma a una perdita del 100%, quindi al 99% mostra −40,1% e non −40,3%.
+Una differenza minima tra sito e formula esatta è voluta: nell'ipotesi «la crisi dura» il sito si ferma a una perdita del 100%, quindi al 99% mostra −40,1% e non −40,3%.
 
 ## 5. Chi ha controllato che cosa
 
@@ -152,6 +152,14 @@ Otto ruoli, definiti in `.claude/agents/`: sette revisori (rischio, dati, portaf
 - Il revisore ha letto i rilievi prima di ricalcolare: è indipendente nel codice, non nelle domande.
 - Gli agenti sono modelli linguistici, non esperti certificati.
 - Gli interventi di grafica fatti dopo l'ultima relazione di design sono stati controllati con prove automatiche e schermate, non da un secondo revisore.
+
+**Verifica finale**
+
+Un revisore ha ricalcolato le cifre nuove sulla pagina finita, con codice proprio: tornano tutte. Ha trovato altri 13 difetti, tutti corretti dopo il suo rapporto e controllati con le prove automatiche, non con una seconda revisione. I principali:
+- «Un mese così ogni 220 anni» ora ha accanto il fatto che lo smentisce: quattro settimane a −25,6%, fino al 20 marzo 2020.
+- La tabella delle perdite ha una riga osservata con il COVID (CVaR 99% −8,7%, contro −5,5% senza).
+- La caduta massima confronta periodi uguali: −13,3% contro −18,8%; con il COVID −25,5% contro −29,1%.
+- Il PDF conteneva solo una parte delle correzioni: ora riporta le stesse del sito.
 
 ## 6. Che cosa resta aperto
 

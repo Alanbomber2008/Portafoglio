@@ -4,7 +4,7 @@ import { Zoom } from './charts';
 import { sampler } from '../simulations/montecarlo';
 import { outcome, type YearTail } from '../engine/year';
 import { tailProbability } from '../engine/risk';
-import { eurM, num, pct } from '../utils/format';
+import { eurM, num, pct, the } from '../utils/format';
 
 const N = 1000, TOP = 14;
 type Shape = YearTail;
@@ -115,7 +115,7 @@ export function YearsField({ mu, vol, capital, fixed }: { mu: number; vol: numbe
     <div className="years">
       <YearsDots y={y} fixed={fixed} />
       <div className="years-read mt-6 grid items-center gap-x-12 gap-y-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <p className="big-text font-serif text-[1.5rem] leading-snug" aria-live="polite"><strong className="font-medium text-[#e6bf66]">{n} su 1.000</strong> anni perdono il {pct(-cut, 0)} o più, cioè almeno {eurM((-cut * capital) / 100, 1)}. Ripetendo l’estrazione molte volte sarebbero in media {usual('crisis')} se una crisi durasse tutto l’anno, {usual('t5')} con settimane indipendenti e code grasse, {usual('normal')} con la curva a campana.</p>
+        <p className="big-text font-serif text-[1.5rem] leading-snug" aria-live="polite"><strong className="font-medium text-[#e6bf66]">{n} su 1.000</strong> anni perdono {the('il', pct(-cut, 0))} o più, cioè almeno {eurM((-cut * capital) / 100, 1)}. Ripetendo l’estrazione molte volte sarebbero in media {usual('crisis')} se una crisi durasse tutto l’anno, {usual('t5')} con settimane indipendenti e code grasse, {usual('normal')} con la curva a campana.</p>
         {!fixed && <div>
           <label className="block"><span className="mb-1 block text-[0.9rem] text-muted">Un anno così negativo: {pct(cut, 0)}</span><input type="range" className="w-full" min={-60} max={0} value={cut} onChange={(e) => setCut(Number(e.target.value))} /></label>
           <div className="mt-4 flex flex-wrap items-center gap-3"><Seg label="Forma della distribuzione" value={shape} onChange={setShape} options={SHAPES} /><button type="button" className="btn" onClick={y.redraw}>Nuova estrazione</button><KindTag kind="simulated" /></div>

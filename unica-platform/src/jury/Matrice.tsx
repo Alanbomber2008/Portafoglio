@@ -9,7 +9,7 @@ import { crashQuarter, rollingCorrelation } from '../engine/market';
 import { pairs, regimes, similarityOrder, type Regime } from '../engine/regimes';
 import { decompose, groupCorrelation, meanCorrelation, shockAt, stressCorrelation, volAt } from '../engine/risk';
 import { shortName } from '../engine/swan';
-import { frac, month, num, pct } from '../utils/format';
+import { frac, month, num, pct, the } from '../utils/format';
 import { usePortfolio } from '../utils/store';
 import { Frame, Group, Keep, Named, NoMarket, Slide, usePresenting } from './kit';
 import { alerts, source, useControl } from './shared';
@@ -49,7 +49,7 @@ export function Matrice() {
     <Gate p={p}>{(a) => {
       const corr = stressCorrelation(base!, k / 100), vol0 = decompose(a.w, covFrom(base!, m!.vols)).vol, vol = volAt(a.w, m!.vols, vol0, k / 100), sumRisk = dot(a.w, m!.vols), limit = LIMITS.vol / 100, breach = shockAt(a.w, m!.vols, vol0, limit);
       const cross = EQ.reduce((s, x) => s + OTHER.reduce((t, y) => t + corr[x][y], 0), 0) / (EQ.length * OTHER.length), kind = now ? 'historical' as const : 'estimated' as const;
-      const list = (focus === null ? linked : linked.filter((x) => x.i === focus || x.j === focus)).slice(0, 6), top = list[0], last = roll?.at(-1), seen = roll?.map((x) => x.v) ?? [];
+      const list = (focus === null ? linked : linked.filter((x) => x.i === focus || x.j === focus)).slice(0, 6), top = list.find((x) => a.w[x.i] > 0 && a.w[x.j] > 0) ?? list[0], last = roll?.at(-1), seen = roll?.map((x) => x.v) ?? [];
       const at = pair.map((q) => seq.indexOf(q)) as [number, number];
       const splits = by === 'holding' && order === 'pillar' ? GROUPS.slice(0, -1).map((_, g) => GROUPS.slice(0, g + 1).flat().length - 1) : [];
       return (
@@ -66,10 +66,10 @@ export function Matrice() {
             {by === 'holding' && <Group title="Ordine"><Seg label="Ordine" value={order} onChange={setOrder} options={[{ id: 'pillar', label: 'Per pilastro' }, { id: 'similar', label: 'Per somiglianza' }]} /></Group>}
           </>}
           panels={[
-            { id: 'soglia', title: 'Se le correlazioni salgono', kind: 'hypothetical', answer: breach === null ? 'Il limite di volatilità regge anche con correlazioni pari a 1.' : breach === 0 ? `Il limite del ${LIMITS.vol}% di volatilità è già superato senza alcuno shock.` : `Il limite del ${LIMITS.vol}% di volatilità si supera già con uno shock del ${pct(breach * 100, 0)}.`,
+            { id: 'soglia', title: 'Se le correlazioni salgono', kind: 'hypothetical', answer: breach === null ? 'Il limite di volatilità regge anche con correlazioni pari a 1.' : breach === 0 ? `Il limite del ${LIMITS.vol}% di volatilità è già superato senza alcuno shock.` : `Il limite del ${LIMITS.vol}% di volatilità si supera già con uno shock ${the('del', pct(breach * 100, 0))}.`,
               body: () => <Keep on={[a, base, k, show]}><Named y="Volatilità del portafoglio" x="Shock di correlazione"><Lines numericX height={230} label="Volatilità del portafoglio al crescere dello shock di correlazione" data={Array.from({ length: 21 }, (_, q) => ({ x: q * 5, v: volAt(a.w, m!.vols, vol0, q / 20) * 100 }))} series={[{ key: 'v', name: 'Volatilità', color: INK.navy }]} fmt={(v) => pct(v, v % 1 ? 1 : 0)} xFmt={(x) => pct(Number(x), 0)} refs={[{ y: LIMITS.vol, name: `Limite ${LIMITS.vol}%`, color: INK.gold }, ...(breach && !k ? [{ x: Math.round(breach * 100), name: `Shock ${pct(breach * 100, 0)}` }] : []), ...(k ? [{ x: k, name: `Shock ${k}%` }] : [])]} /></Named>
-                {crash && <p className="hint">È già successo: nelle {crash.weeks} settimane del COVID la correlazione media salì a {num(crash.mean)} e la diversificazione tolse solo il {frac(crash.removed, 0)} del rischio.</p>}</Keep> },
-            { id: 'coppie', title: focus === null ? 'Coppie più legate' : `I più legati a ${NAMES[focus]}`, kind, answer: top && `${NAMES[top.i]} e ${NAMES[top.j]}, ${num(top.v)}: insieme sono il ${frac(a.w[top.i] + a.w[top.j])} del capitale.`,
+                {crash && <p className="hint">È già successo: nelle {crash.weeks} settimane del COVID la correlazione media salì a {num(crash.mean)} e la diversificazione tolse solo {the('il', frac(crash.removed, 0))} del rischio.</p>}</Keep> },
+            { id: 'coppie', title: focus === null ? 'Coppie più legate' : `I più legati a ${NAMES[focus]}`, kind, answer: top && `${NAMES[top.i]} e ${NAMES[top.j]}, ${num(top.v)}: insieme sono ${the('il', frac(a.w[top.i] + a.w[top.j]))} del capitale.`,
               body: () => <><div className="list pairs">{list.map((x) => { const on = (x.i === i && x.j === j) || (x.i === j && x.j === i); return <button key={`${x.i}-${x.j}`} type="button" className="choice" aria-pressed={on} onClick={() => setPair([x.i, x.j])}><span><span className="mr-1 whitespace-nowrap"><Swatch color={PILLAR[HOLDINGS[x.i].pillar].color} />{NAMES[x.i]} e</span>{' '}<span className="whitespace-nowrap"><Swatch color={PILLAR[HOLDINGS[x.j].pillar].color} />{NAMES[x.j]}</span></span><span className="text-muted">{frac(a.w[x.i] + a.w[x.j])} del capitale</span><b>{num(x.v)}</b></button>; })}</div>
                 {!show && <p className="hint">{focus === null ? 'Nella matrice, il nome di una riga mostra i legami di quello strumento.' : <button type="button" className="link" onClick={() => setFocus(null)}>Torna a tutte le coppie</button>}</p>}</> },
             { id: 'tempo', title: `${NAMES[i]} e ${NAMES[j]} nel tempo`, kind: 'historical', answer: i === j ? 'Scegli due strumenti diversi.' : last ? `Nell’ultimo anno ${num(last.v)}; in passato tra ${num(Math.min(...seen))} e ${num(Math.max(...seen))}.` : 'Servono i prezzi reali.',

@@ -1,9 +1,10 @@
-import { useContext, useLayoutEffect, useRef, useState } from 'react';
+import { useContext, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { HOLDINGS, PILLARS } from '../data/portfolio';
 import { recovery, readSwan, scaleShock, shortName, swanName } from '../engine/swan';
 import { useDense } from '../components/ui';
 import { Swell } from './charts';
 import type { Analysis } from '../engine/portfolio';
+import { longPanel, worstRun } from '../engine/market';
 import { outcome } from '../engine/year';
 import { runStress, SCENARIOS } from '../engine/stress';
 import { every, ON_DARK } from '../pages/shared';
@@ -58,6 +59,7 @@ export function SwanFlow({ p, a, fill, bare, links = true }: { p: Portfolio; a: 
   });
   const rib = (xa: number, ya: number, xb: number, yb: number, h: number) => { const m = (xa + xb) / 2, t = Math.max(h, 0.6); return `M${xa},${ya} C${m},${ya} ${m},${yb} ${xb},${yb} L${xb},${yb + t} C${m},${yb + t} ${m},${ya + t} ${xa},${ya + t} Z`; };
   const lit = (pillar: string, id?: string) => on === null || on === pillar || (id ? on === id : HOLDINGS.some((h) => h.id === on && h.pillar === pillar));
+  const run = useMemo(() => (bare ? null : worstRun(longPanel(p.market, a.w), a.w)), [bare, p.market, a]);
   const rare = bare ? null : withinMonth(r.total, a), to = (where: string) => (links ? `#/${where}` : undefined);
   const strongness = preset && <label className="block"><span className="mb-1 block text-muted">Intensità dell’evento: {strength}×</span><input type="range" className="w-full" min={0.5} max={2.5} step={0.25} value={strength} onChange={(e) => setSwan(preset.id, Number(e.target.value))} /></label>;
 
@@ -70,7 +72,7 @@ export function SwanFlow({ p, a, fill, bare, links = true }: { p: Portfolio; a: 
         <div aria-live="polite"><div className="text-muted">{p.shockName}</div><div className="big font-serif text-[4rem] leading-none sm:text-[5.2rem]">{frac(r.total, 1, true)}</div><div className="mt-1 text-[1.1rem]">{eur(r.total * p.capital)}</div></div>
         <div>
           {strongness || <p className="text-muted">Hai modificato questo shock negli <a href="#/stress">Stress test</a>. Scegli un evento qui sopra per cambiarne l’intensità.</p>}
-          <p className="mt-2 max-w-[62ch]">{r.total < -0.005 ? <>Per recuperare serve un {frac(recovery(-r.total), 0, true)}. In un solo mese accadrebbe una volta in {every(rare.t5)} con le code grasse, in {every(rare.normal)} con la curva a campana.</> : 'Questo evento lascia il portafoglio vicino al punto di partenza, o sopra.'}</p>
+          <p className="mt-2 max-w-[62ch]">{r.total < -0.005 ? <>Per recuperare serve un {frac(recovery(-r.total), 0, true)}. In un solo mese accadrebbe una volta in {every(rare.t5)} con le code grasse, in {every(rare.normal)} con la curva a campana, se le settimane fossero indipendenti.{run && <> Nei prezzi osservati quattro settimane di fila sono arrivate a {frac(run.loss, 1, true)}.</>}</> : 'Questo evento lascia il portafoglio vicino al punto di partenza, o sopra.'}</p>
         </div>
       </div>}
       <div ref={box} className="flow-box mt-8">

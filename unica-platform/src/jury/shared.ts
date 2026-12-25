@@ -2,8 +2,9 @@ import { useCallback, useSyncExternalStore } from 'react';
 import { HOLDINGS, PUBLISHED, VIEWS } from '../data/portfolio';
 import type { Kind } from '../data/types';
 import { PUBLISHED_VIEWS, type ViewSet } from '../engine/bl';
-import { COV_NAME, CRISES, longPanel, type Rebalance } from '../engine/market';
+import { COV_NAME, CRISES, estimate, longPanel, type Panel, type Rebalance } from '../engine/market';
 import type { Regime } from '../engine/regimes';
+import { decompose } from '../engine/risk';
 import type { Factors, Shock } from '../engine/stress';
 import type { McMethod, MvInput } from '../simulations/multivariate';
 import { day, it, pct } from '../utils/format';
@@ -152,6 +153,10 @@ export function alerts(p: Portfolio): string[] {
 }
 /** The week of the lowest prices of 2020: a history that starts later has not seen that crash. */
 export const COVID_LOW = '2020-03-27';
+/** All the weeks on file when they hold the crash of 2020 and the usual ones do not. */
+export function withCovid(p: Portfolio): Panel | null { const P = p.current && longPanel(p.market, p.current.w); return P && P !== p.panel && P.dates[0] < COVID_LOW ? P : null; }
+/** The expected volatility, had that crash been counted. */
+export function covidVol(p: Portfolio): number | null { const P = withCovid(p); return P && p.current && p.basis === 'market' ? decompose(p.current.w, estimate(P.rets, p.cov).cov).vol : null; }
 /** Standing limits of the prices in use, kept with the sources. */
 export function limits(p: Portfolio): string[] {
   const m = p.market, from = p.panel?.dates[0];

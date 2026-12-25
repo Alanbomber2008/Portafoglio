@@ -585,7 +585,9 @@ kbd, code { font: 550 0.82rem/1 var(--font-sans); background: var(--color-ivory)
   .lead .heat-map > :last-child { flex: 1 1 auto; display: flex; }
   .lead .cells { flex: 1 1 auto; grid-template-rows: repeat(var(--rows), minmax(0.72rem, 1fr)) auto; }
   .lead .heat-map .cells button { min-height: 0; }
-  .lead .cells .sticky { line-height: 0.72rem; align-self: center; }
+  .lead .cells .sticky { line-height: 1.3; align-self: center; margin-block: -0.2rem; }
+  /* Nothing scrolls sideways here, so a name needs no background, which would cover the tails of the one above. */
+  .lead .cells:not(.digits) .sticky { background: none; }
   .lead .flow-box { flex: 1 1 0; min-height: 21rem; position: relative; }
   .lead .flow-box svg { position: absolute; inset: 0; }
   .lead .years canvas { flex: 1 1 0; height: auto; min-height: 14rem; }

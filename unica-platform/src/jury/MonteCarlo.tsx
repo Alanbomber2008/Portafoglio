@@ -8,8 +8,8 @@ import { longPanel, shape } from '../engine/market';
 import { outcome } from '../engine/year';
 import { PCTS } from '../simulations/montecarlo';
 import { reaching, samplingError, validateMv, type McMethod, type MvInput, type MvResult } from '../simulations/multivariate';
-import { both, csv, download, eur, eurM, frac, it, num, pct, stamp } from '../utils/format';
-import { setState, usePortfolio } from '../utils/store';
+import { both, csv, download, eur, eurM, frac, it, num, pct, stamp, the } from '../utils/format';
+import { setState, usePortfolio, type Portfolio } from '../utils/store';
 import { inBackground, useTask } from '../utils/useTask';
 import { Facts, Frame, Keep, Money, Named, Slide, Table, usePresenting, Working, type Panel } from './kit';
 import { alerts, mcInput, origin, source, useControl } from './shared';
@@ -27,6 +27,13 @@ export const MODEL_ROWS: { label: string; of: (r: MvResult, target: number) => s
 /** The rows keep their place while the first simulation runs, so that nothing jumps when it ends. */
 const WAITING: Panel[] = [['finale', 'Valore finale'], ['modelli', 'Confronto tra modelli'], ['report', 'Confronto con il report']].map(([id, title]) => ({ id, title, quiet: id === 'report', answer: 'Calcolo in corso…', body: () => null }));
 
+/** What an error in the expected return would do: one standard error lower, as Black-Litterman itself measures it. */
+export function lowerReturn(p: Portfolio, over: number) {
+  const a = p.current, m = p.model;
+  if (!a || !m) return null;
+  const off = Math.sqrt(Math.max(0, dot(a.w, matVec(predictiveCov(m.cov, PUBLISHED_VIEWS), a.w)) - a.risk.vol ** 2)), ret = a.ret - off;
+  return { ret, loss: outcome(ret, a.risk.vol, 't5', over).below(0) };
+}
 export function MonteCarlo() {
   const p = usePortfolio(), show = usePresenting(), a = p.current, m = p.model;
   const [method, setMethod] = useControl('mcMethod');
@@ -55,13 +62,7 @@ export function MonteCarlo() {
   const r = result, want = r ? goal(r, target) : 0, hit = r ? reaching(r, want) : 0;
   const observed = useMemo(() => { const P = a && longPanel(p.market, a.w); return P && a ? shape(P.rets[0].map((_, k) => a.w.reduce((s, x, i) => s + x * P.rets[i][k], 0))) : null; }, [p.panel, a]);
   const rel = (x: number) => frac((x - r!.invested) / r!.paidIn, 1, true), give = (x: number) => `± ${num(samplingError(x, r!.input.sims) * 100, 1)}`, span = `dopo ${years(r ? r.input.years : f.years)}`;
-  /** What an error in the expected return would do: one standard error lower, as Black-Litterman itself measures it. */
-  const lower = useMemo(() => {
-    const m = p.model;
-    if (!a || !m || f.monthly) return null;
-    const off = Math.sqrt(Math.max(0, dot(a.w, matVec(predictiveCov(m.cov, PUBLISHED_VIEWS), a.w)) - a.risk.vol ** 2)), ret = a.ret - off;
-    return { ret, loss: outcome(ret, a.risk.vol, 't5', f.years).below(0) };
-  }, [a, p.model, f.years, f.monthly]);
+  const lower = useMemo(() => (f.monthly ? null : lowerReturn(p, f.years)), [p.current, p.model, f.years, f.monthly]);
   const model = (id: McMethod) => (id === method ? r : sideFresh ? side.result?.[others.findIndex((x) => x.id === id)] ?? null : null);
   // Everything needed to run it again, taken from the result and not from the sliders.
   const save = () => {
@@ -100,15 +101,15 @@ export function MonteCarlo() {
         <p role="status" className={problem || error ? 'text-loss' : fresh && r ? 'opacity-0' : 'text-muted'}>{problem ?? error ?? (fresh && r ? 'Risultato aggiornato.' : <Working progress={progress} />)}</p>
       </>}
       panels={r ? [
-        { id: 'finale', title: 'Valore finale', kind: 'simulated', answer: `Un percorso su venti ${r.var95 < 0 ? `perde il ${frac(-r.var95)} o più; in quei casi, in media il ${frac(-r.cvar95)}` : `rende il ${frac(r.var95)} o meno`}.`,
+        { id: 'finale', title: 'Valore finale', kind: 'simulated', answer: `Un percorso su venti ${r.var95 < 0 ? `perde ${the('il', frac(-r.var95))} o più; in quei casi, in media ${the('il', frac(-r.cvar95))}` : `rende ${the('il', frac(r.var95))} o meno`}.`,
           body: () => <div className={`view ${fresh ? '' : 'stale'}`}><Keep on={[r, target, show]}><Named y="Quota dei percorsi" x="Valore finale"><Histogram r={r} height={270} marks={[{ at: r.finals[3], name: 'Mediana', color: '#10243a' }, { at: want, name: 'Obiettivo', color: INK.gold }]} /></Named></Keep>
             {!show && <><Facts items={[['VaR 95%', frac(r.var95, 1, true)], ['CVaR 95%', frac(r.cvar95, 1, true)], ['Caduta massima mediana', frac(-r.ddMedian)], ['Una caduta su venti oltre', frac(-r.dd95, 0)], ['Percorso peggiore', eurM(r.worst)]]} />
               <Scroll><table className="tbl"><thead><tr><th>Percentile</th>{PCTS.map((q) => <th key={q} className="num">P{q}</th>)}</tr></thead><tbody><tr><td>Valore</td>{r.finals.map((x, i) => <td key={i} className="num">{eurM(x)}</td>)}</tr><tr><td>Rendimento</td>{r.finals.map((x, i) => <td key={i} className="num">{rel(x)}</td>)}</tr></tbody></table></Scroll>
               <p className="hint">VaR e CVaR sull’intero orizzonte, sul capitale versato. La prima e l’ultima barra raccolgono anche i percorsi più estremi. <button type="button" className="link" disabled={!fresh} onClick={save}>Percentili in CSV</button></p></>}</div> },
         { id: 'modelli', title: 'Confronto tra modelli', kind: 'simulated', answer: sideFresh ? `Secondo il modello, la probabilità di perdita è ${range((x) => x.probLoss, (n) => frac(n))}.` : waiting,
           body: () => <><Scroll><Table caption="Confronto dei modelli a parità di orizzonte, percorsi e seme" head={['', ...METHODS.map((x) => `${x.plain} (${x.id === 't' ? x.label : x.label.toLowerCase()})`)]} rows={MODEL_ROWS.map((row) => ({ key: row.label, cells: [row.label, ...METHODS.map((x) => { const q = model(x.id); return q ? row.of(q, target) : x.id === 'bootstrap' && !p.panel ? 'servono i prezzi' : '…'; })] }))} /></Scroll>
-            {side.error && <p className="hint text-loss">{side.error}</p>}{show && !sideFresh && <p>{waiting}</p>}<p className="hint">Stesso orizzonte, stessi percorsi, stesso seme.{lower && <> Più del modello conta il rendimento atteso: se fosse {frac(lower.ret)} invece di {frac(a!.ret)}, si perderebbe nel {frac(lower.loss, 0)} dei casi.</>}</p></> },
-        { id: 'report', title: 'Confronto con il report', kind: 'simulated', quiet: true, answer: twin ? `Nel report mediana ${pct(twin.median, 1, true)} e perdita nel ${pct(twin.loss, 0)} dei casi; qui la mediana è ${rel(r.finals[3])}.` : 'Il report pubblica Student-t e bootstrap storico a 1 e 3 anni.',
+            {side.error && <p className="hint text-loss">{side.error}</p>}{show && !sideFresh && <p>{waiting}</p>}<p className="hint">Stesso orizzonte, stessi percorsi, stesso seme.{lower && <> Più del modello conta il rendimento atteso: se fosse {frac(lower.ret)} invece di {frac(a!.ret)}, si perderebbe {the('nel', frac(lower.loss, 0))} dei casi.</>}</p></> },
+        { id: 'report', title: 'Confronto con il report', kind: 'simulated', quiet: true, answer: twin ? `Nel report mediana ${pct(twin.median, 1, true)} e perdita ${the('nel', pct(twin.loss, 0))} dei casi; qui la mediana è ${rel(r.finals[3])}.` : 'Il report pubblica Student-t e bootstrap storico a 1 e 3 anni.',
           body: () => <Scroll><table className="tbl"><thead><tr><th>Pubblicato nel report</th><th className="num">Anni</th><th className="num">P5</th><th className="num">Mediana</th><th className="num">P95</th><th className="num">Prob. perdita</th><th className="num">CVaR 95%</th></tr></thead><tbody>{PUBLISHED_MC.map((x) => <tr key={x.model + x.years} className={x === twin ? 'is-now' : ''}><td>{x.model}</td><td className="num">{x.years}</td><td className="num">{pct(x.p5, 1, true)}</td><td className="num">{pct(x.median, 1, true)}</td><td className="num">{pct(x.p95, 1, true)}</td><td className="num">{pct(x.loss, 0)}</td><td className="num">{pct(x.cvar, 1, true)}</td></tr>)}
             {twin && <tr className="is-total"><td>Questa simulazione</td><td className="num">{num(r.input.years, 0)}</td><td className="num">{rel(r.finals[0])}</td><td className="num">{rel(r.finals[3])}</td><td className="num">{rel(r.finals[6])}</td><td className="num">{frac(r.probLoss, 0)}</td><td className="num">{frac(r.cvar95, 1, true)}</td></tr>}</tbody></table></Scroll> },
       ] : problem ? [] : WAITING}

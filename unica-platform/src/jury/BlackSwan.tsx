@@ -8,11 +8,11 @@ import { dot, type Vec } from '../engine/linalg';
 import { shape } from '../engine/market';
 import { tailProbability } from '../engine/risk';
 import { outcome } from '../engine/year';
-import { longPanel } from '../engine/market';
+import { longPanel, worstRun } from '../engine/market';
 import { runStress, SCENARIOS } from '../engine/stress';
 import { hedge, readSwan, recovery, withoutExtremes } from '../engine/swan';
 import { every } from '../pages/shared';
-import { day, eur, eurM, frac, it, num, pct } from '../utils/format';
+import { day, eur, eurM, frac, it, num, pct, the } from '../utils/format';
 import { usePortfolio, type Portfolio } from '../utils/store';
 import { Frame, Group, Keep, Menu, Named, NoMarket, Slide, Table, usePresenting, useWide } from './kit';
 import { alerts, benchName, source, useControl } from './shared';
@@ -59,20 +59,21 @@ export function BlackSwan({ sub }: { sub: string }) {
   return (
     <Gate p={p}>{(a) => {
       if (view === 'flusso') {
-        const { preset, size } = readSwan(p.shockName), total = runStress(p.weights, p.shock).total, rare = withinMonth(total, a), bad = total < -0.005;
+        const { preset, size } = readSwan(p.shockName), total = runStress(p.weights, p.shock).total, rare = withinMonth(total, a), run = worstRun(longPanel(p.market, a.w), a.w), bad = total < -0.005;
         return (
           <Frame {...part} thesis="Un evento che si può elencare è al massimo un cigno grigio: qui si vede dove colpirebbe."
             figures={[
               { label: 'Risultato del portafoglio', value: frac(total, 1, true), tone: signTone(total), sub: eur(total * p.capital), hint: p.shockName },
-              { label: 'Un mese così ogni', value: bad ? every(rare.t5) : '–', sub: bad ? `con la curva a campana, ${every(rare.normal)}` : undefined, hint: 'Con le code grasse. Quanto sarebbe raro un risultato così in un mese, dati rendimento e volatilità attesi' },
+              { label: 'Un mese così ogni', value: bad ? every(rare.t5) : '–', sub: bad ? `con la curva a campana, ${every(rare.normal)}` : undefined, hint: 'Con le code grasse e settimane indipendenti. Quanto sarebbe raro un risultato così in un mese, dati rendimento e volatilità attesi' },
+              ...(run ? [{ label: 'Le quattro settimane peggiori', value: frac(run.loss, 1, true), tone: 'text-loss', sub: `fino al ${day(run.end)}`, hint: 'Osservate sui prezzi, con i pesi di oggi. Nelle crisi le settimane cattive si seguono: la rarità calcolata dai modelli è quindi ottimistica' }] : []),
             ]}
             title="Dall’evento ai singoli strumenti" kind="hypothetical" dark
             pick={show && <span className="picks">{preset && <label className="size">Intensità {num(size, size % 0.5 ? 2 : size % 1 ? 1 : 0)}×<input type="range" min={0.5} max={2.5} step={0.25} value={size} onChange={(e) => pickSwan(preset.id, Number(e.target.value))} /></label>}<Menu label="Evento" value={preset?.id} other={p.shockName} options={SCENARIOS} onChange={(id) => pickSwan(id, size)} /></span>}
             controls={<><h2>Evento<small>un mese così ogni</small></h2>
-              <div className="list" role="group" aria-label="Scegli un evento">{SCENARIOS.map((s) => { const x = runStress(p.weights, s.shock).total; return <button key={s.id} type="button" className="choice" aria-pressed={preset?.id === s.id} title={s.story} onClick={() => pickSwan(s.id, size)}><span>{s.name}</span><b>{x < -0.005 ? every(withinMonth(x, a).t5) : '–'}</b></button>; })}</div>
+              <div className="list" role="group" aria-label="Scegli un evento">{SCENARIOS.map((s) => { const x = runStress(p.weights, s.shock).total; return <button key={s.id} type="button" className="choice" aria-pressed={preset?.id === s.id} title={s.story} onClick={() => pickSwan(s.id, size)}><span>{s.name}</span><b className="whitespace-nowrap">{x < -0.005 ? every(withinMonth(x, a).t5).replace('oltre ', '> ') : '–'}</b></button>; })}</div>
               <Slide label="Intensità" unit="(×)" value={size} min={0.5} max={2.5} step={0.25} disabled={!preset} onChange={(k) => preset && pickSwan(preset.id, k)} />
               {!preset && <p className="text-muted">Lo shock attivo è «{p.shockName}», dallo <a href="#stress">Stress test</a>. Scegli un evento per cambiarne l’intensità.</p>}</>}
-            source="Eventi illustrativi, gli stessi dello Stress test: non sono previsioni." basis={[['estimated', 'Rarità in un mese: rendimento e volatilità attesi del portafoglio, settimane indipendenti con la curva a campana e con una Student-t a 5 gradi di libertà.']]}
+            source="Eventi illustrativi, gli stessi dello Stress test: non sono previsioni." basis={[['estimated', 'Rarità in un mese: rendimento e volatilità attesi del portafoglio, settimane indipendenti con la curva a campana e con una Student-t a 5 gradi di libertà. Nelle crisi vere le settimane cattive si seguono, quindi la stima è ottimistica.']]}
             method={<p>Lo spessore è il denaro perso o guadagnato. La differenza tra cigno nero e cigno grigio è di Taleb: il primo non si può elencare prima che accada.</p>}>
             <SwanFlow p={p} a={a} fill={wide} bare links={false} />
           </Frame>);
@@ -94,7 +95,7 @@ export function BlackSwan({ sub }: { sub: string }) {
               {again}
             </>}
             panels={[{ id: 'frequenza', title: 'Quanto spesso capita un anno così', kind: 'estimated', answer: `Un anno da ${worst[0]}: ${worst[5]} se la crisi dura, ${worst[4]} se le settimane sono indipendenti.`,
-              body: () => <><Scroll><Table caption="Frequenza attesa di una perdita annua, per modello" head={LOSS_YEARS_HEAD} rows={rows} /></Scroll>{!show && <p className="hint">Per le perdite moderate i modelli quasi coincidono; divergono proprio dove il danno è grande.</p>}</> }]}
+              body: () => <><Scroll><Table caption="Frequenza attesa di una perdita annua, per modello" head={LOSS_YEARS_HEAD} rows={rows} /></Scroll>{!show && <p className="hint">Per le perdite moderate i modelli restano vicini; divergono proprio dove il danno è grande.</p>}</> }]}
             source={`Mille anni estratti con rendimento ${frac(a.ret)} e volatilità ${frac(a.risk.vol)}: simulazioni, non previsioni.`} basis={[source.risk(p), source.expected(p)]}
             method={<p>Stessa volatilità, tre forme. <b>Curva a campana</b> e <b>code grasse</b>: 52 settimane indipendenti e composte, normali o Student-t a 5 gradi di libertà. <b>La crisi dura</b>: la Student-t vale per l’anno intero, come se le settimane cattive si chiamassero a vicenda. La tabella usa le distribuzioni esatte, non i punti estratti.</p>}>
             <div className="years"><YearsDots y={y} /><p className="axis axis-x">Rendimento dell’anno</p></div>
@@ -117,7 +118,7 @@ export function BlackSwan({ sub }: { sub: string }) {
             <p className="text-muted">{cover > 100 ? 'Oltre il 100% non è più una protezione: è una scommessa a leva su un crollo, pagata ogni anno in cui il crollo non arriva.' : 'Fino al 100% la put limita le perdite sotto lo strike, meno il premio.'}</p>
           </>}
           panels={[{ id: 'costo', title: 'Che cosa costa e che cosa evita', kind: 'estimated', answer: `Anno medio ${frac(put.with.mean, 1, true)} anziché ${frac(put.without.mean, 1, true)}; se il portafoglio perde il 40%, ${frac(put.f(-0.4), 1, true)}.`,
-            body: () => <Scroll><Table caption="Il portafoglio con e senza la put" head={['', 'Senza la put', 'Con la put']} rows={[{ key: 'm', cells: ['Anno medio', frac(put.without.mean, 1, true), frac(put.with.mean, 1, true)] }, ...([['CVaR 95%', put.without.cvar95, put.with.cvar95], ['CVaR 95%, se la crisi dura', put.long.without.cvar95, put.long.with.cvar95], ['CVaR 99%', put.without.cvar99, put.with.cvar99]] as const).map(([q, x, y]) => ({ key: q, cells: [q, frac(x, 1, true), frac(y, 1, true)] })), ...[-0.2, -0.4, -0.6].map((x) => ({ key: String(x), cells: [`Se il portafoglio perde il ${frac(-x, 0)}`, frac(x, 1, true), frac(put.f(x), 1, true)] }))]} /></Scroll> }]}
+            body: () => <Scroll><Table caption="Il portafoglio con e senza la put" head={['', 'Senza la put', 'Con la put']} rows={[{ key: 'm', cells: ['Anno medio', frac(put.without.mean, 1, true), frac(put.with.mean, 1, true)] }, ...([['CVaR 95%', put.without.cvar95, put.with.cvar95], ['CVaR 95%, se la crisi dura', put.long.without.cvar95, put.long.with.cvar95], ['CVaR 99%', put.without.cvar99, put.with.cvar99]] as const).map(([q, x, y]) => ({ key: q, cells: [q, frac(x, 1, true), frac(y, 1, true)] })), ...[-0.2, -0.4, -0.6].map((x) => ({ key: String(x), cells: [`Se il portafoglio perde ${the('il', frac(-x, 0))}`, frac(x, 1, true), frac(put.f(x), 1, true)] }))]} /></Scroll> }]}
           source="Volatilità implicita e tasso sono ipotesi modificabili, non prezzi di mercato. Il portafoglio non contiene opzioni."
           basis={[['hypothetical', 'Nessun’altra sezione tiene conto della put.']]} notes={['Una sola volatilità per ogni strike: sul mercato le put lontane dal prezzo costano di solito di più.']}
           method={<>
@@ -142,7 +143,7 @@ export function BlackSwan({ sub }: { sub: string }) {
             { id: 'settimane', title: 'Settimane estreme', kind: 'historical', answer: `La peggiore finisce il ${day(real.weeks[0].date)}, la migliore il ${day(real.weeks.at(-1)!.date)}: ${frac(real.weeks.at(-1)!.v, 1, true)}.`,
               body: () => <div className="split even">{([['Le cinque settimane peggiori', real.weeks.slice(0, 5)], ['Le cinque settimane migliori', real.weeks.slice(-5).reverse()]] as const).map(([t, list]) => <div key={t}><h3>{t}</h3><Scroll><Table caption={t} head={['Settimana al', 'Portafoglio', 'Deviazioni standard', bench]} rows={list.map(weekRow)} /></Scroll></div>)}</div> },
           ] : []}
-          source={source.weeks(p)[1]} basis={[['historical', 'Pesi di oggi ribilanciati ogni settimana, senza costi.'], ['estimated', 'Le due curve teoriche hanno la stessa media e la stessa volatilità delle settimane osservate; quella a code grasse è una Student-t con 5 gradi di libertà.']]} notes={real ? [`${it(real.n)} settimane sono poche per le code: una sola osservazione spiega il ${frac(real.s.dominance, 0)} della curtosi.`] : []}
+          source={source.weeks(p)[1]} basis={[['historical', 'Pesi di oggi ribilanciati ogni settimana, senza costi.'], ['estimated', 'Le due curve teoriche hanno la stessa media e la stessa volatilità delle settimane osservate; quella a code grasse è una Student-t con 5 gradi di libertà.']]} notes={real ? [`${it(real.n)} settimane sono poche per le code: una sola osservazione spiega ${the('il', frac(real.s.dominance, 0))} della curtosi.`] : []}
           method={<p><b>Curtosi in eccesso</b> = E[z⁴] − 3; <b>asimmetria</b> = E[z³]. I gradi di libertà suggeriti sono 4 + 6 ÷ curtosi{real && real.s.nu < 30 ? `, qui circa ${real.s.nu}` : ''}. La linea osservata si ferma dove finiscono i dati: oltre, nessuna settimana è avvenuta, il che non prova che non possa avvenire. Togliere settimane non è una strategia: mostra quanto il risultato dipenda da pochi giorni che nessuno sa indicare in anticipo.</p>}>
           {real ? <Keep on={[real, z, show]}><Named y="Frequenza (scala logaritmica)" x="Caduta settimanale, in deviazioni standard"><Lines numericX height={360} yWidth={96} label="Probabilità di una settimana peggiore di x deviazioni standard, scala logaritmica" data={real.curve} series={[{ key: 'n', name: 'Curva a campana', color: INK.grey }, { key: 't', name: 'Code grasse', color: INK.gold }, { key: 'o', name: 'Osservato', color: INK.navy }]} fmt={(v) => rarity(10 ** v)} xFmt={(x) => num(Number(x), Number(x) % 1 ? 1 : 0)} refs={[{ x: z, name: `Soglia ${num(z, 1)}` }]} /></Named></Keep> : <NoMarket what="Il confronto con le code osservate" />}
         </Frame>);
