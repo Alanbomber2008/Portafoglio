@@ -2,7 +2,10 @@ import { useEffect, useMemo } from 'react';
 import { Fan, Histogram, INK } from '../charts/charts';
 import { Notice, NumField, Scroll, Seg } from '../components/ui';
 import { PUBLISHED_MC } from '../data/portfolio';
+import { predictiveCov, PUBLISHED_VIEWS } from '../engine/bl';
+import { dot, matVec } from '../engine/linalg';
 import { longPanel, shape } from '../engine/market';
+import { outcome } from '../engine/year';
 import { PCTS } from '../simulations/montecarlo';
 import { reaching, samplingError, validateMv, type McMethod, type MvInput, type MvResult } from '../simulations/multivariate';
 import { both, csv, download, eur, eurM, frac, it, num, pct, stamp } from '../utils/format';
@@ -52,6 +55,13 @@ export function MonteCarlo() {
   const r = result, want = r ? goal(r, target) : 0, hit = r ? reaching(r, want) : 0;
   const observed = useMemo(() => { const P = a && longPanel(p.market, a.w); return P && a ? shape(P.rets[0].map((_, k) => a.w.reduce((s, x, i) => s + x * P.rets[i][k], 0))) : null; }, [p.panel, a]);
   const rel = (x: number) => frac((x - r!.invested) / r!.paidIn, 1, true), give = (x: number) => `± ${num(samplingError(x, r!.input.sims) * 100, 1)}`, span = `dopo ${years(r ? r.input.years : f.years)}`;
+  /** What an error in the expected return would do: one standard error lower, as Black-Litterman itself measures it. */
+  const lower = useMemo(() => {
+    const m = p.model;
+    if (!a || !m || f.monthly) return null;
+    const off = Math.sqrt(Math.max(0, dot(a.w, matVec(predictiveCov(m.cov, PUBLISHED_VIEWS), a.w)) - a.risk.vol ** 2)), ret = a.ret - off;
+    return { ret, loss: outcome(ret, a.risk.vol, 't5', f.years).below(0) };
+  }, [a, p.model, f.years, f.monthly]);
   const model = (id: McMethod) => (id === method ? r : sideFresh ? side.result?.[others.findIndex((x) => x.id === id)] ?? null : null);
   // Everything needed to run it again, taken from the result and not from the sliders.
   const save = () => {
@@ -97,7 +107,7 @@ export function MonteCarlo() {
               <p className="hint">VaR e CVaR sull’intero orizzonte, sul capitale versato. La prima e l’ultima barra raccolgono anche i percorsi più estremi. <button type="button" className="link" disabled={!fresh} onClick={save}>Percentili in CSV</button></p></>}</div> },
         { id: 'modelli', title: 'Confronto tra modelli', kind: 'simulated', answer: sideFresh ? `Secondo il modello, la probabilità di perdita è ${range((x) => x.probLoss, (n) => frac(n))}.` : waiting,
           body: () => <><Scroll><Table caption="Confronto dei modelli a parità di orizzonte, percorsi e seme" head={['', ...METHODS.map((x) => `${x.plain} (${x.id === 't' ? x.label : x.label.toLowerCase()})`)]} rows={MODEL_ROWS.map((row) => ({ key: row.label, cells: [row.label, ...METHODS.map((x) => { const q = model(x.id); return q ? row.of(q, target) : x.id === 'bootstrap' && !p.panel ? 'servono i prezzi' : '…'; })] }))} /></Scroll>
-            {side.error && <p className="hint text-loss">{side.error}</p>}{show && !sideFresh && <p>{waiting}</p>}<p className="hint">Stesso orizzonte, stessi percorsi, stesso seme.</p></> },
+            {side.error && <p className="hint text-loss">{side.error}</p>}{show && !sideFresh && <p>{waiting}</p>}<p className="hint">Stesso orizzonte, stessi percorsi, stesso seme.{lower && <> Più del modello conta il rendimento atteso: se fosse {frac(lower.ret)} invece di {frac(a!.ret)}, si perderebbe nel {frac(lower.loss, 0)} dei casi.</>}</p></> },
         { id: 'report', title: 'Confronto con il report', kind: 'simulated', quiet: true, answer: twin ? `Nel report mediana ${pct(twin.median, 1, true)} e perdita nel ${pct(twin.loss, 0)} dei casi; qui la mediana è ${rel(r.finals[3])}.` : 'Il report pubblica Student-t e bootstrap storico a 1 e 3 anni.',
           body: () => <Scroll><table className="tbl"><thead><tr><th>Pubblicato nel report</th><th className="num">Anni</th><th className="num">P5</th><th className="num">Mediana</th><th className="num">P95</th><th className="num">Prob. perdita</th><th className="num">CVaR 95%</th></tr></thead><tbody>{PUBLISHED_MC.map((x) => <tr key={x.model + x.years} className={x === twin ? 'is-now' : ''}><td>{x.model}</td><td className="num">{x.years}</td><td className="num">{pct(x.p5, 1, true)}</td><td className="num">{pct(x.median, 1, true)}</td><td className="num">{pct(x.p95, 1, true)}</td><td className="num">{pct(x.loss, 0)}</td><td className="num">{pct(x.cvar, 1, true)}</td></tr>)}
             {twin && <tr className="is-total"><td>Questa simulazione</td><td className="num">{num(r.input.years, 0)}</td><td className="num">{rel(r.finals[0])}</td><td className="num">{rel(r.finals[3])}</td><td className="num">{rel(r.finals[6])}</td><td className="num">{frac(r.probLoss, 0)}</td><td className="num">{frac(r.cvar95, 1, true)}</td></tr>}</tbody></table></Scroll> },

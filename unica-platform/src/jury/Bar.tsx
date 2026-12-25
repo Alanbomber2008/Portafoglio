@@ -93,6 +93,7 @@ export function Bar({ at, p, go, open }: { at: Place; p: Portfolio; go: (id: Sli
     <header className="bar">
       <div className="wrap bar-row" ref={row}>
         {shape.filter((k) => k !== 'mode').map((k) => <div key={k} className={`at-${k}`}>{pieces[k]}</div>)}
+        {at.show && <p className="fine">Progetto didattico, non consulenza finanziaria</p>}
         <div className="tools"><More items={items} mark={changed} />{shape.includes('mode') && pieces.mode}</div>
         <span role="status" className="sr-only">{undo && 'Portafoglio, ipotesi e shock sono tornati ai valori iniziali.'}</span>
       </div>

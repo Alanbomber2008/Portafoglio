@@ -59,6 +59,7 @@ export function Method({ open, close, p }: { open: boolean; close: () => void; p
         <div className="line"><span>Base</span><Seg label="Base di rischio" value={model ? 'market' : 'report'} onChange={(basis) => setState({ basis })} options={P ? [{ id: 'market', label: p.own ? 'Il tuo file' : 'Prezzi reali' }, { id: 'report', label: 'Calibrata sul report' }] : [{ id: 'report', label: 'Calibrata sul report' }]} /></div>
         {model && <label className="line"><span>Covarianza</span><select className="field" value={p.cov} onChange={(e) => setState({ cov: e.target.value as CovMethod })}>{Object.entries(COV_NAME).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>}
         {model && <p className="text-muted">Definita positiva: autovalore minimo delle correlazioni {num(model.minEigen, 3)}, condizionamento {it(Math.round(model.condition))}, shrinkage {frac(model.shrinkage)}{model.ridge ? `, regolarizzazione ${model.ridge.toExponential(1)}` : ''}.</p>}
+        {!model && <p className="text-muted">Una sola volatilità per pilastro, scelta per ritrovare il 15,0% del report; correlazioni lette dalla sua figura, con un errore di circa 0,02.</p>}
         <p className="text-muted">{source.expected(p)[1]}</p>
         <Published p={p} />
       </section>

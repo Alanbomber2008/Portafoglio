@@ -662,3 +662,6 @@ kbd, code { font: 550 0.82rem/1 var(--font-sans); background: var(--color-ivory)
 .scroll-x { background: linear-gradient(to left, var(--color-paper) 40%, transparent) right / 2.4rem 100% no-repeat local, linear-gradient(to left, rgb(16 36 58 / 0.18), transparent) right / 0.8rem 100% no-repeat scroll; }
 /* On a low window the page scrolls rather than flatten the history. */
 @media (min-width: 1000px) { :root:not(.presenting) [aria-labelledby='t-rischio'] .lead .named:has(~ .named) .chart { min-height: 9.4rem; } }
+.bar .fine { flex: 1 1 0; min-width: 0; text-align: right; color: #c3d3e4; font-size: 0.82rem; white-space: nowrap; }
+.bar .fine + .tools { margin-left: 0.5rem; }
+@media (max-width: 999px) { .bar .fine { display: none; } }

@@ -55,6 +55,7 @@ It starts on real prices. The user’s own file, once imported, replaces them ev
 | `scripts/instruments.mjs`, `ingest.mjs`, `ingest-lib.mjs` | Tickers and declared proxies; download, checks, conversion to euro, log |
 | `src/engine/dataset.ts` | Turns a user’s CSV into the same weekly shape, or refuses it with the reason |
 | `src/engine/market.ts` | Returns, covariance (sample, Ledoit-Wolf, half Ledoit-Wolf and half EWMA), positive-definite check, historical runs, real crises |
+| `src/engine/year.ts` | How a year can end: 52 independent weeks compounded, normal or Student-t, or one crisis that never lets go |
 | `src/engine/regimes.ts` | Correlations in calm and turbulent weeks, with the value expected if nothing had changed; similarity order |
 | `src/engine/bl.ts`, `blRun.ts` | Prior, views, Ω, posterior, Σ + M, tracking error; one complete run and its sensitivity to confidence |
 | `src/engine/stress.ts`, `swan.ts` | Hypothetical shocks, the eight-factor shock, size of an event, the put and the year seen through it |
