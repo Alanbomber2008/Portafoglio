@@ -12,6 +12,7 @@
     "build:giuria": "tsc --noEmit && vite build --config vite.giuria.config.ts",
     "check": "node scripts/check.mjs",
     "pdf": "node scripts/pdf.mjs",
+    "copia": "node scripts/copia.mjs",
     "data": "NODE_USE_ENV_PROXY=1 node scripts/ingest.mjs",
     "preview": "vite preview"
   },

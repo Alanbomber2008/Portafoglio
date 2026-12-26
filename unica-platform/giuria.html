@@ -8,6 +8,17 @@
     <meta name="claude:search" content="Analisi interattiva in italiano di un portafoglio didattico di 24 strumenti, su prezzi storici reali. Sette sezioni collegate: struttura, rischio, correlazioni, Black-Litterman, simulazione Monte Carlo, stress test e Black Swan. Salva e confronta scenari, importa prezzi in CSV, si presenta da tastiera e si stampa in un dossier PDF." />
   </head>
   <body>
+    <script>
+      /* Old syntax on purpose. Where code runs, the written copy waits out of sight; if the page has not started, it comes back. */
+      (function (d) {
+        d.className += ' js';
+        function look() { var r = document.getElementById('root'); if (!r || !r.firstChild) d.className = d.className.replace(/\bjs\b/g, ''); }
+        addEventListener('error', function () { setTimeout(look, 300); });
+        addEventListener('load', function () { setTimeout(look, 4000); });
+        document.addEventListener('DOMContentLoaded', function () { setTimeout(look, 1500); });
+      })(document.documentElement);
+    </script>
+    <main id="copia" class="copia"><p class="copia-note"><b>Copia da leggere.</b> Qui il codice della pagina non è in funzione: succede nelle anteprime dentro chat e posta. Le analisi ci sono tutte, con i valori iniziali. Per cursori e simulazioni scarica il file UNICA.html e aprilo con Chrome, Edge, Firefox o Safari.</p><div class="sheets"><!--copia--></div></main>
     <div id="root"></div>
     <script type="module" src="/src/jury/main.tsx"></script>
   </body>

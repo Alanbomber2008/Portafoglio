@@ -161,6 +161,12 @@ Un revisore ha ricalcolato le cifre nuove sulla pagina finita, con codice propri
 - La caduta massima confronta periodi uguali: −13,3% contro −18,8%; con il COVID −25,5% contro −29,1%.
 - Il PDF conteneva solo una parte delle correzioni: ora riporta le stesse del sito.
 
+**Schermata bianca nelle anteprime (26 dicembre 2026)**
+
+- Causa: il corpo di `UNICA.html` era vuoto e ogni parola veniva scritta dal codice in fondo al file. Dove il codice non parte (anteprime di chat e posta), viene tolto o arriva tagliato, restava il bianco. Riprodotto con sette situazioni simulate; le app ChatGPT e Gemini non sono raggiungibili da qui e non sono state provate.
+- Correzione: il file contiene ora la copia scritta delle 22 pagine del dossier (`npm run copia`), prima di caratteri e codice. Il sito interattivo la sostituisce appena parte; se si ferma, la copia torna. Il codice non è più un modulo e funziona anche se spostato nella testa della pagina.
+- Controlli fissi: codice spento, tolto, spostato, file tagliato, riquadro isolato, errore all’avvio, indirizzo `data:` (sotto i 2 MB di Chrome), copia uguale al dossier.
+
 **Terzo giro, calcoli e grafica (26 dicembre 2026)**
 
 Agenti separati per calcoli, testi, geometria e fluidità; un revisore ha contestato i rilievi prima delle correzioni. Che cosa era sbagliato:

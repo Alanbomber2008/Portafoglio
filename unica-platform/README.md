@@ -15,6 +15,7 @@ npm run build          # type check and production build, into dist/
 npm run preview        # serve the production build locally
 npm run build:giuria   # rebuild UNICA.html, the single-file version
 npm run check          # use UNICA.html in a real browser and check it (needs Playwright; -- --firefox <path> for Firefox)
+npm run copia          # refresh the written copy inside UNICA.html, shown where a preview does not run code (needs Playwright)
 npm run pdf            # UNICA.html to UNICA-dossier.pdf, checked (needs Playwright)
 npm run validate       # recalculate the reference figures in Python (needs NumPy, SciPy, scikit-learn)
 npm run data           # refresh the real prices (needs network)
@@ -28,6 +29,7 @@ npm run data           # refresh the real prices (needs network)
 - **One state.** A change to weights, views, assumptions, prices or shocks reaches every section and the PDF. Menu → “Ripristina i valori iniziali” takes everything back and can be undone.
 - **Salva e confronta** (Menu or `S`) saves whole setups and compares them with the original: return, volatility, Sharpe, VaR, CVaR, stress losses, risk by pillar, limits.
 - **Prezzi e modello** (Menu or `M`) shows sources, dates, gaps and the quality log, sets the covariance and the costs, and imports your own prices.
+- **Never a white page.** Previews inside ChatGPT, Gemini, mail or phones may not run the page's code, or may cut the file short. `UNICA.html` therefore starts with a written copy of all 22 dossier pages, text and charts included. Where the code runs, the interactive site replaces it at once. After changing figures, texts or prices run `npm run copia`.
 - **Presenta** (`P`) shows one view at a time, as large as the screen. `←` `→`, `K` `J` or the page keys of a presentation remote change section, `↑` `↓` change view.
 
 **PDF:** choose Menu → “Dossier PDF”, or run `npm run pdf`. The dossier has 22 fixed A4 sheets, plus one that compares setups when the portfolio is changed or scenarios are saved. It prints the settings chosen in the sections. Names for the cover: `npm run pdf -- --autori "…" --corso "…"`.
