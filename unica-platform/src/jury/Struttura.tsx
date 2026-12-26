@@ -31,6 +31,8 @@ const five = (v: number[]) => HOLDINGS.map((h, i) => ({ h, v: v[i] })).sort((x, 
 
 /** Software, chips and American cybersecurity, whichever pillar they sit in. */
 export const TECH: Group = (h) => h.pillar === 'ai' || h.bucket === 'cyber';
+/** Leonardo, Rheinmetall and Thales: they sit in two different pillars. */
+export const ARMS: Group = (h) => h.bucket === 'defence';
 /** Read only where the limits are open, and after the hand has moved on. */
 function WithCovid({ p }: { p: Portfolio }) {
   const late = useDeferredValue(p), x = useMemo(() => covidVol(late), [late.market, late.panel, late.current, late.basis, late.cov]);
@@ -55,6 +57,7 @@ export function Struttura({ sub }: { sub: string }) {
   }, [sub]);
 
   const a = p.current, o = p.original, m = p.model, w = toVec(p.weights), moved = p.reweighted || p.edited;
+  useEffect(() => setStuck(false), [p.weights, m]);
   const beta = useMemo(() => p.panel && betas(p.panel), [p.panel]), covid = useMemo(() => (p.market ? replay(p.market, CRISES[0], ORIGINAL_VEC)?.moves ?? null : null), [p.market]);
   // Six years of covariances: worked out for the weights at rest, never while they move.
   const long = useMemo(() => (moved ? null : covidVol(p)), [moved, p.market, p.panel, p.basis, p.cov]);
@@ -70,8 +73,10 @@ export function Struttura({ sub }: { sub: string }) {
   const full = show ? Math.min(1, Math.ceil(most * 10) / 10) : scale;
   const rows = HOLDINGS.map((h, i) => ({ h, i, weight: p.weights[h.id], vol: m?.vols[i] ?? 0, risk: a?.risk.share[i] ?? 0 })).sort((x, y) => y[sort] - x[sort]);
   const chosen = groups.find((g) => g.id === group) ?? null, one = open ? HOLDINGS.findIndex((h) => h.id === open) : -1;
-  const traded = HOLDINGS.reduce((s, h) => s + Math.abs(p.weights[h.id] - h.weight), 0) / 100, checks = checkLimits(p.weights, a?.risk.vol ?? null), broken = checks.filter((c) => !c.ok), tight = checks.filter((c) => c.ok && c.room !== null && c.room < 0.05).length;
+  const traded = HOLDINGS.reduce((s, h) => s + Math.abs(p.weights[h.id] - h.weight), 0) / 100, checks = checkLimits(p.weights, a?.risk.vol ?? null), /* Without a volatility that limit is unknown, not broken. */ broken = checks.filter((c) => !c.ok && c.value !== null), tight = checks.filter((c) => c.ok && c.room !== null && c.room < 0.05).length;
 
+  /** The button pressed goes away with what it has put right: the keyboard starts again from the title. */
+  const settle = () => document.getElementById('t-struttura')?.focus({ preventScroll: true });
   const move = (test: Group, v: number) => setState((s) => ({ weights: keep ? normalise(rebalanceGroup(s.weights, test, v)) ?? s.weights : scaleGroup(s.weights, test, v) }));
   const setOne = (id: string, n: number) => (keep ? setState((s) => ({ weights: rebalanceHolding(s.weights, id, n) })) : setWeight(id, n));
   const pickGroup = (id: string) => { setGroup(group === id ? null : id); setOpen(null); };
@@ -96,9 +101,9 @@ export function Struttura({ sub }: { sub: string }) {
   return (
     <Frame id="struttura" thesis={broken.length ? `${broken.length === 1 ? 'Un limite superato' : `${broken.length} limiti superati`}: ${broken.map((c) => c.label.replace(/ (fino al )?\d.*$/, '').replace(/^(?!AI)./, (x) => x.toLowerCase())).join(', ')}.` : heavy && heavy.risk - heavy.capital > 0.02 ? `${heavy.name} è ${the('il', frac(heavy.capital).replace(',0%', '%'))} del capitale, ma porta ${the('il', frac(heavy.risk))} del rischio.` : undefined}
       figures={[
-        { label: 'Rendimento atteso', value: a ? frac(a.ret) : '–', sub: own(a && o && <Delta now={a.ret} then={o.ret} fmt={points} />, 'a 12 mesi, dal report'), hint: 'Stima Black-Litterman del report, a 12 mesi. Se cambi i pesi cresce con il rischio, per costruzione: non è un guadagno gratuito' },
+        { label: 'Rendimento atteso', value: a ? frac(a.ret) : '–', sub: own(a && o && <Delta now={a.ret} then={o.ret} fmt={points} />, 'a 12 mesi, dal report'), hint: m?.userMu.length ? 'Pesi per rendimenti attesi modificati da te, a 12 mesi' : 'Stima Black-Litterman del report, a 12 mesi. Dipende dai pesi: i rendimenti dei singoli strumenti sono ricavati dal portafoglio originale' },
         { label: 'Volatilità attesa', value: a ? frac(a.risk.vol) : '–', sub: own(a && o && <Delta now={a.risk.vol} then={o.risk.vol} better="down" fmt={points} />, long ? `limite ${pct(LIMITS.vol, 0)}; con il COVID circa ${frac(long, 0)}` : `limite del mandato ${pct(LIMITS.vol, 0)}`), hint: `Quanto il rendimento di un anno si allontana di solito dalla media. Il mandato la limita ${the('al', pct(LIMITS.vol, 0))}` },
-        { label: 'Sharpe atteso', value: a ? num(a.sharpe) : '–', sub: own(a && o && <Delta now={a.sharpe} then={o.sharpe} better="up" fmt={(n) => num(n)} />, a ? `(${num(a.ret * 100, 1)} − ${num(PUBLISHED.riskFree, 1)}) ÷ ${num(a.risk.vol * 100, 1)}` : ''), hint: `Rendimento oltre il tasso privo di rischio (${pct(PUBLISHED.riskFree)}), diviso la volatilità` },
+        { label: 'Sharpe atteso', value: a ? num(a.sharpe) : '–', sub: own(a && o && <Delta now={a.sharpe} then={o.sharpe} better="up" fmt={(n) => num(n)} />, a ? `(${num(a.ret * 100, 1)} − ${num(PUBLISHED.riskFree, 1)}) ÷ ${num(a.risk.vol * 100, 1)}` : ''), hint: `Rendimento oltre il tasso privo di rischio (${pct(PUBLISHED.riskFree)}), diviso la volatilità.${m?.userMu.length ? '' : ' Massimo ai pesi originali, per costruzione: i rendimenti attesi sono ricavati da quelli'}` },
       ]}
       title="Capitale e rischio" kind="estimated" pickFor="lead" pick={<Seg label="Dettaglio" value={by} onChange={(v) => { setBy(v); setGroup(null); setOpen(null); }} options={[{ id: 'pillar', label: 'Pilastri' }, { id: 'class', label: 'Classi' }, { id: 'holding', label: 'Strumenti' }]} />}
       controls={<>
@@ -107,18 +112,18 @@ export function Struttura({ sub }: { sub: string }) {
         <label className="check"><input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} />Mantieni il totale al 100%</label>
         <p className="text-muted empty:hidden" aria-live="polite">{traded > 1e-6 && `Capitale spostato: ${frac(traded / 2)}. Costo: ${eur(traded * p.capital * p.slippage / 1e4)}.`}</p>
         {moved && <div className="fix">
-          {broken.length > 0 && m && <button type="button" className="btn btn-primary" title="I pesi più vicini ai tuoi che rispettano tutti e sei i limiti" onClick={() => { const x = nearestWithin(w, m.cov); if (x) setState({ weights: roundWeights(x) }); else setStuck(true); }}>Riporta nei limiti</button>}
-          {p.reweighted && <button type="button" className="btn" title="Tornano i pesi del report" onClick={() => setState({ weights: { ...ORIGINAL_WEIGHTS } })}>Torna ai pesi originali</button>}
+          {broken.length > 0 && m && <button type="button" className="btn btn-primary" title="I pesi più vicini ai tuoi che rispettano tutti e sei i limiti" onClick={() => { const x = nearestWithin(w, m.cov); if (x) setState({ weights: roundWeights(x) }); else setStuck(true); settle(); }}>Riporta nei limiti</button>}
+          {p.reweighted && <button type="button" className="btn" title="Tornano i pesi del report" onClick={() => { setState({ weights: { ...ORIGINAL_WEIGHTS } }); settle(); }}>Torna ai pesi originali</button>}
           {stuck && broken.length > 0 && <p className="text-loss">Nessun portafoglio rispetta tutti i limiti con queste volatilità.</p>}
         </div>}
       </>}
       panels={[
         { id: 'limiti', title: 'Limiti del mandato', kind: 'estimated', answer: broken.length ? <span className="text-loss">{broken.length === 1 ? 'Superato' : 'Superati'}: {broken.map((c) => c.label).join(', ')}.</span> : `Tutti rispettati${tight ? `, ma ${tight} su ${checks.length} sono già al massimo` : ''}.`,
-          body: () => <><ul className="limits">{checks.map((c) => <li key={c.id}><span>{c.label}</span><Gauge c={c} /><b>{c.id === 'stock' || c.id === 'theme' ? pct(c.value) : c.detail}</b><span className={c.ok ? 'text-muted' : 'text-loss'}>{c.room === null ? '–' : !c.ok ? `oltre di ${num(-c.room, 1)} punti` : c.room < 0.05 ? 'al limite' : `margine ${num(c.room, 1)} punti`}</span></li>)}</ul><WithCovid p={p} /></> },
+          body: () => <><ul className="limits">{checks.map((c) => <li key={c.id}><span>{c.label}</span><Gauge c={c} /><b>{c.value === null ? '–' : c.id === 'stock' || c.id === 'theme' ? pct(c.value) : c.detail}</b><span className={c.ok || c.value === null ? 'text-muted' : 'text-loss'}>{c.value === null ? 'non calcolabile' : c.room === null ? '–' : !c.ok ? `oltre di ${num(-c.room, 1)} punti` : c.room < 0.05 ? 'al limite' : `margine ${num(c.room, 1)} punti`}</span></li>)}</ul>{moved && <WithCovid p={p} />}</> },
         { id: 'concentrazione', title: 'Concentrazione', kind: 'estimated', answer: a && over(w, TECH) < 0.0005 ? <>È come avere {num(a.effective, 1)} posizioni uguali.</> : a ? <>La tecnologia è {the('il', frac(over(w, TECH)))} del capitale e {the('il', frac(over(a.risk.share, TECH)))} del rischio.</> : '–',
           body: () => a && <><Scroll><Table caption="I cinque strumenti più grandi, per capitale e per rischio" text={[0, 2]} head={['I primi cinque per capitale', 'Quota', 'I primi cinque per rischio', 'Quota']} rows={[...five(a.w).map((x, i) => { const y = five(a.risk.share)[i]; return { key: String(i), cells: [x.h.name, frac(x.v), y.h.name, frac(y.v)] }; }),
             { key: 'somma', className: 'is-total', cells: ['Insieme', pct(a.top5), 'Insieme', frac(five(a.risk.share).reduce((s, x) => s + x.v, 0))] }, { key: 'pari', cells: ['Posizioni equivalenti', num(a.effective, 1), 'Posizioni equivalenti', num(1 / hhi(a.risk.share), 1)] }]} /></Scroll>
-            <p className="hint">Posizioni equivalenti: 1 diviso la somma delle quote al quadrato.</p></> },
+            <p className="hint">Posizioni equivalenti: 1 diviso la somma delle quote al quadrato.{over(w, ARMS) > 5e-4 && ` La difesa, divisa tra due pilastri, è ${the('il', frac(over(w, ARMS)))} del capitale e ${the('il', frac(over(a.risk.share, ARMS)))} del rischio.`}</p></> },
       ]}
       alerts={alerts(p)} source={origin.model(p)} basis={[['actual', 'Pesi originali, view e limiti: report del team, 11 dicembre 2026.'], source.risk(p), source.expected(p)]}
       method={<>
@@ -133,7 +138,7 @@ export function Struttura({ sub }: { sub: string }) {
             {open === h.id && <tr className="is-open"><td colSpan={p.reweighted ? 5 : 4}>{detail(h, i)}</td></tr>}
           </Fragment>; })}</tbody></table></Scroll>
           : <div className={`book ${hot && groups.some((g) => g.id === hot) ? 'has-hot' : ''}`} onPointerDown={hold}>
-            <p className="book-row book-key"><span /><span><i />Capitale</span><span><i />Rischio</span><span className="track">{!show && 'Trascina le barre'}</span></p>
+            <p className="book-row book-key"><span /><span><i />Capitale</span><span><i />Rischio</span><span className="track">{!show && `Trascina le barre, scala 0–${pct(full * 100, 0)}`}</span></p>
             <ul>{groups.map((g) => <li key={g.id} id={`gruppo-${g.id}`} className={hot === g.id ? 'is-hot' : ''}>
               <div className="book-row"><button type="button" className="book-name" aria-expanded={group === g.id} onClick={() => pickGroup(g.id)}><Swatch color={g.color} /><span>{g.name}{was(g.capital, g.was)}</span></button>
                 {show ? <b>{frac(g.capital)}</b> : <NumField hideLabel className="cell" label={`${g.name}, valore`} value={+(g.capital * 100).toFixed(2)} min={0} max={100} step={0.5} onChange={(v) => move(g.test, v)} />}

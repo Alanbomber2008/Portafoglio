@@ -12,11 +12,16 @@ import { both, csv, download, eur, eurM, frac, it, num, pct, stamp, the } from '
 import { setState, usePortfolio, type Portfolio } from '../utils/store';
 import { inBackground, useTask } from '../utils/useTask';
 import { Facts, Frame, Keep, Money, Named, Slide, Table, usePresenting, Working, type Panel } from './kit';
-import { alerts, mcInput, origin, source, useControl } from './shared';
+import { alerts, mcInput, origin, source, useControl, withCovid } from './shared';
 
-export const METHODS: { id: McMethod; label: string; /** What it means, for those who do not know the name. */ plain: string }[] = [{ id: 't', label: 'Student-t', plain: 'Code grasse' }, { id: 'normal', label: 'Normale', plain: 'A campana' }, { id: 'bootstrap', label: 'Bootstrap', plain: 'Settimane reali' }];
+export const METHODS: { id: McMethod; label: string; /** What it means, for those who do not know the name. */ plain: string }[] = [{ id: 't', label: 'Student-t', plain: 'Code grasse' }, { id: 'normal', label: 'Normale', plain: 'Curva a campana' }, { id: 'bootstrap', label: 'Bootstrap', plain: 'Settimane reali' }];
 /** The money a goal amounts to: growth on what is paid in, plus or minus the flows. */
 export const goal = (r: { invested: number; paidIn: number }, percent: number) => r.invested + (r.paidIn * percent) / 100;
+/** What the weeks on file say of the degrees of freedom. An estimate from the kurtosis can never go below four. */
+export function suggested(p: Portfolio, df: number, long: number) {
+  const P = p.current && p.panel, near = P ? shape(P.rets[0].map((_, k) => p.current!.w.reduce((s, x, i) => s + x * P.rets[i][k], 0))).nu : long, all = withCovid(p) ? `circa ${long} con il COVID e circa ${near} senza` : `circa ${long}`;
+  return `le settimane osservate ne suggeriscono ${all}${df <= Math.min(long, near) ? `: ${df} è la scelta prudente` : ''}`;
+}
 export const years = (y: number) => `${num(y, y % 1 ? 2 : 0)} ${y === 1 ? 'anno' : 'anni'}`;
 /** The figures shown side by side for each model. */
 export const MODEL_ROWS: { label: string; of: (r: MvResult, target: number) => string }[] = [
@@ -62,6 +67,8 @@ export function MonteCarlo() {
   const r = result, want = r ? goal(r, target) : 0, hit = r ? reaching(r, want) : 0;
   const observed = useMemo(() => { const P = a && longPanel(p.market, a.w); return P && a ? shape(P.rets[0].map((_, k) => a.w.reduce((s, x, i) => s + x * P.rets[i][k], 0))) : null; }, [p.panel, a]);
   const rel = (x: number) => frac((x - r!.invested) / r!.paidIn, 1, true), give = (x: number) => `± ${num(samplingError(x, r!.input.sims) * 100, 1)}`, span = `dopo ${years(r ? r.input.years : f.years)}`;
+  /** Withdrawals count as money had: the threshold goes down with them. */
+  const under = (r ? r.input.monthly : f.monthly) < 0 ? 'sotto il versato, contando i prelievi' : 'sotto il capitale versato';
   const lower = useMemo(() => (f.monthly ? null : lowerReturn(p, f.years)), [p.current, p.model, f.years, f.monthly]);
   const model = (id: McMethod) => (id === method ? r : sideFresh ? side.result?.[others.findIndex((x) => x.id === id)] ?? null : null);
   // Everything needed to run it again, taken from the result and not from the sliders.
@@ -82,13 +89,13 @@ export function MonteCarlo() {
     <Frame id="mc" stale={!fresh}
       figures={r ? [
         { label: `Mediana ${span}`, value: eurM(r.finals[3]), sub: `media ${eurM(r.mean)}`, hint: `Metà dei percorsi finisce sopra, metà sotto: ${rel(r.finals[3])} in ${years(r.input.years)}. La media è più alta perché pochi percorsi crescono molto` },
-        { label: 'Probabilità di perdita', value: frac(r.probLoss), sub: r.probRuin ? `capitale esaurito ${frac(r.probRuin)}` : 'sotto il capitale versato', hint: `Finire sotto il capitale versato. Errore campionario ${give(r.probLoss)}` },
-        { label: `Probabilità di almeno ${pct(target, 0, true)}`, value: frac(hit), sub: 'obiettivo scelto da te', hint: `Finire ad almeno ${eur(want)}. Errore campionario ${give(hit)}` },
-      ] : [{ label: `Mediana ${span}`, value: '–', sub: problem ? undefined : <Working progress={progress} /> }, { label: 'Probabilità di perdita', value: '–', sub: 'sotto il capitale versato' }, { label: `Probabilità di almeno ${pct(target, 0, true)}`, value: '–', sub: 'obiettivo scelto da te' }]}
+        { label: 'Probabilità di perdita', value: frac(r.probLoss), sub: r.probRuin ? `capitale esaurito ${frac(r.probRuin)}` : under, hint: `Finire ${under}. Errore campionario ${give(r.probLoss)}` },
+        { label: `Probabilità di almeno ${pct(target, 0, true)}`, value: frac(hit), sub: `almeno ${eurM(want)}`, hint: `Finire ad almeno ${eur(want)}. Errore campionario ${give(hit)}` },
+      ] : [{ label: `Mediana ${span}`, value: '–', sub: problem ? undefined : <Working progress={progress} /> }, { label: 'Probabilità di perdita', value: '–', sub: under }, { label: `Probabilità di almeno ${pct(target, 0, true)}`, value: '–', sub: `almeno ${eurM(want)}` }]}
       title="Valore nel tempo" kind="simulated" pick={<Seg label="Modello" value={method} onChange={setMethod} options={METHODS.map((x) => ({ id: x.id, label: x.plain }))} />}
       controls={<>
         <Money label="Capitale (€)" value={p.capital} min={1000} max={1e11} step={100000} onChange={(capital) => setState({ capital })} />
-        <Slide label="Obiettivo" unit={`(% sul versato${r ? `, ${eurM(want)}` : ''})`} value={target} min={0} max={100} lo={-90} hi={1000} step={5} onChange={setTarget} />
+        <Slide label="Obiettivo" unit="(% sul versato)" value={target} min={0} max={100} lo={-90} hi={1000} step={5} onChange={setTarget} />
         <Slide label="Orizzonte" unit="(anni)" value={f.years} min={1} max={10} lo={0.25} step={1} onChange={set('years')} />
         <Slide label="Versamento mensile" unit="(€)" value={f.monthly} min={-100000} max={100000} lo={-1e8} hi={1e8} step={5000} onChange={set('monthly')} />
         <details><summary>Parametri della simulazione</summary><div className="controls-in">
@@ -103,19 +110,19 @@ export function MonteCarlo() {
       panels={r ? [
         { id: 'finale', title: 'Valore finale', kind: 'simulated', answer: `Un percorso su venti ${r.var95 < 0 ? `perde ${the('il', frac(-r.var95))} o più; in quei casi, in media ${the('il', frac(-r.cvar95))}` : `rende ${the('il', frac(r.var95))} o meno`}.`,
           body: () => <div className={`view ${fresh ? '' : 'stale'}`}><Keep on={[r, target, show]}><Named y="Quota dei percorsi" x="Valore finale"><Histogram r={r} height={270} marks={[{ at: r.finals[3], name: 'Mediana', color: '#10243a' }, { at: want, name: 'Obiettivo', color: INK.gold }]} /></Named></Keep>
-            {!show && <><Facts items={[['VaR 95%', frac(r.var95, 1, true)], ['CVaR 95%', frac(r.cvar95, 1, true)], ['Caduta massima mediana', frac(-r.ddMedian)], ['Una caduta su venti oltre', frac(-r.dd95, 0)], ['Percorso peggiore', eurM(r.worst)]]} />
-              <Scroll><table className="tbl"><thead><tr><th>Percentile</th>{PCTS.map((q) => <th key={q} className="num">P{q}</th>)}</tr></thead><tbody><tr><td>Valore</td>{r.finals.map((x, i) => <td key={i} className="num">{eurM(x)}</td>)}</tr><tr><td>Rendimento</td>{r.finals.map((x, i) => <td key={i} className="num">{rel(x)}</td>)}</tr></tbody></table></Scroll>
-              <p className="hint">VaR e CVaR sull’intero orizzonte, sul capitale versato. La prima e l’ultima barra raccolgono anche i percorsi più estremi. <button type="button" className="link" disabled={!fresh} onClick={save}>Percentili in CSV</button></p></>}</div> },
+            {!show && <><Facts items={[['Caduta massima mediana', frac(-r.ddMedian)], ['Una caduta su venti oltre', frac(-r.dd95, 0)], ['Percorso peggiore', eurM(r.worst)]]} />
+              <Scroll><table className="tbl"><thead><tr><th>Percentile</th>{PCTS.map((q) => <th key={q} className="num">P{q}</th>)}</tr></thead><tbody><tr><td>Valore</td>{r.finals.map((x, i) => <td key={i} className="num">{eurM(x)}</td>)}</tr><tr><td>Rendimento</td>{r.gains.map((x, i) => <td key={i} className="num">{frac(x, 1, true)}</td>)}</tr></tbody></table></Scroll>
+              <p className="hint">VaR 95%: {frac(r.var95, 1, true)}, la soglia superata da un percorso su venti; CVaR 95%: {frac(r.cvar95, 1, true)}, la media di quei casi. Sono sull’intero orizzonte e sul capitale versato. La prima e l’ultima barra raccolgono anche i percorsi più estremi. <button type="button" className="link" disabled={!fresh} onClick={save}>Percentili in CSV</button></p></>}</div> },
         { id: 'modelli', title: 'Confronto tra modelli', kind: 'simulated', answer: sideFresh ? `Secondo il modello, la probabilità di perdita è ${range((x) => x.probLoss, (n) => frac(n))}.` : waiting,
-          body: () => <><Scroll><Table caption="Confronto dei modelli a parità di orizzonte, percorsi e seme" head={['', ...METHODS.map((x) => `${x.plain} (${x.id === 't' ? x.label : x.label.toLowerCase()})`)]} rows={MODEL_ROWS.map((row) => ({ key: row.label, cells: [row.label, ...METHODS.map((x) => { const q = model(x.id); return q ? row.of(q, target) : x.id === 'bootstrap' && !p.panel ? 'servono i prezzi' : '…'; })] }))} /></Scroll>
-            {side.error && <p className="hint text-loss">{side.error}</p>}{show && !sideFresh && <p>{waiting}</p>}<p className="hint">Stesso orizzonte, stessi percorsi, stesso seme.{lower && <> Più del modello conta il rendimento atteso: se fosse {frac(lower.ret)} invece di {frac(a!.ret)}, si perderebbe {the('nel', frac(lower.loss, 0))} dei casi.</>}</p></> },
+          body: () => <><Scroll><Table caption="Confronto dei modelli a parità di orizzonte, percorsi e seme" head={['', ...METHODS.map((x) => x.plain)]} rows={MODEL_ROWS.map((row) => ({ key: row.label, cells: [row.label, ...METHODS.map((x) => { const q = model(x.id); return q ? row.of(q, target) : x.id === 'bootstrap' && !p.panel ? 'servono i prezzi' : '…'; })] }))} /></Scroll>
+            {side.error && <p className="hint text-loss">{side.error}</p>}{show && !sideFresh && <p>{waiting}</p>}<p className="hint">Differenze di circa un punto sul CVaR sono rumore. Le settimane reali comprendono il crollo COVID.{lower && <> Più del modello conta il rendimento atteso: se fosse {frac(lower.ret)} invece di {frac(a!.ret)}, si perderebbe {the('nel', frac(lower.loss, 0))} dei casi.</>}</p></> },
         { id: 'report', title: 'Confronto con il report', kind: 'simulated', quiet: true, answer: twin ? `Nel report mediana ${pct(twin.median, 1, true)} e perdita ${the('nel', pct(twin.loss, 0))} dei casi; qui la mediana è ${rel(r.finals[3])}.` : 'Il report pubblica Student-t e bootstrap storico a 1 e 3 anni.',
           body: () => <Scroll><table className="tbl"><thead><tr><th>Pubblicato nel report</th><th className="num">Anni</th><th className="num">P5</th><th className="num">Mediana</th><th className="num">P95</th><th className="num">Prob. perdita</th><th className="num">CVaR 95%</th></tr></thead><tbody>{PUBLISHED_MC.map((x) => <tr key={x.model + x.years} className={x === twin ? 'is-now' : ''}><td>{x.model}</td><td className="num">{x.years}</td><td className="num">{pct(x.p5, 1, true)}</td><td className="num">{pct(x.median, 1, true)}</td><td className="num">{pct(x.p95, 1, true)}</td><td className="num">{pct(x.loss, 0)}</td><td className="num">{pct(x.cvar, 1, true)}</td></tr>)}
             {twin && <tr className="is-total"><td>Questa simulazione</td><td className="num">{num(r.input.years, 0)}</td><td className="num">{rel(r.finals[0])}</td><td className="num">{rel(r.finals[3])}</td><td className="num">{rel(r.finals[6])}</td><td className="num">{frac(r.probLoss, 0)}</td><td className="num">{frac(r.cvar95, 1, true)}</td></tr>}</tbody></table></Scroll> },
       ] : problem ? [] : WAITING}
       alerts={alerts(p)}
       source={`${it(f.sims)} percorsi, seme ${f.seed}. ${method === 'bootstrap' ? origin.prices(p) : origin.model(p)}`}
-      basis={[['simulated', 'A parità di dati e seme il risultato è identico.'], method === 'bootstrap' ? source.weeks(p) : source.risk(p), recentre || method !== 'bootstrap' ? source.expected(p) : ['historical', 'Rendimenti medi presi dal passato, che gode del senno di poi.'], ...(method === 't' ? [['assumed', `Code grasse con ${f.df} gradi di libertà${observed ? `; le settimane osservate ne suggeriscono circa ${observed.nu}` : ''}.`] as ['assumed', string]] : [])]}
+      basis={[['simulated', 'A parità di dati e seme il risultato è identico.'], method === 'bootstrap' ? source.weeks(p) : source.risk(p), recentre || method !== 'bootstrap' ? source.expected(p) : ['historical', 'Rendimenti medi presi dal passato, che gode del senno di poi.'], ...(method === 't' ? [['assumed', `Code grasse con ${f.df} gradi di libertà${observed ? `; ${suggested(p, f.df, observed.nu)}` : ''}.`] as ['assumed', string]] : [])]}
       notes={[`L’errore campionario${r ? ` (${give(r.probLoss)} punti sulla perdita, ${give(hit)} sull’obiettivo)` : ''} misura solo il numero di percorsi, non l’errore del modello.`]}
       method={<>
         <p className="formula">rₜ = m + L z √((ν − 2) ÷ χ²ᵥ), LLᵀ = Σ ÷ 52, m = (1 + μ)^(1/52) − 1</p>

@@ -27,7 +27,7 @@ npm run data           # refresh the real prices (needs network)
 - **One question, one screen.** Each section shows up to three figures (five steps for Black-Litterman) and one main view. Top right you choose what to look at; on the left you change the assumptions; underneath, further questions are rows: each gives its answer in one line and opens to the table, chart or formula behind it.
 - **One state.** A change to weights, views, assumptions, prices or shocks reaches every section and the PDF. Menu → “Ripristina i valori iniziali” takes everything back and can be undone.
 - **Salva e confronta** (Menu or `S`) saves whole setups and compares them with the original: return, volatility, Sharpe, VaR, CVaR, stress losses, risk by pillar, limits.
-- **Dati e metodo** (Menu or `M`) shows sources, dates, gaps and the quality log, sets the covariance and the costs, and imports your own prices.
+- **Prezzi e modello** (Menu or `M`) shows sources, dates, gaps and the quality log, sets the covariance and the costs, and imports your own prices.
 - **Presenta** (`P`) shows one view at a time, as large as the screen. `←` `→`, `K` `J` or the page keys of a presentation remote change section, `↑` `↓` change view.
 
 **PDF:** choose Menu → “Dossier PDF”, or run `npm run pdf`. The dossier has 22 fixed A4 sheets, plus one that compares setups when the portfolio is changed or scenarios are saved. It prints the settings chosen in the sections. Names for the cover: `npm run pdf -- --autori "…" --corso "…"`.
@@ -59,7 +59,7 @@ The build is a static site with relative paths and hash routes. Any HTTPS host c
 ## Good to know
 
 - Changes, scenarios and imported prices are stored in the visitor’s own browser. Nothing is uploaded.
-- No live market data is used. To use other prices, import a CSV: Menu → “Dati e metodo” in the single file, Dati e metodi → Importa prezzi in the full site.
+- No live market data is used. To use other prices, import a CSV: Menu → “Prezzi e modello” in the single file, Dati e metodi → Importa prezzi in the full site.
 - Correct the portfolio in `src/data/portfolio.ts`. Every page, chart and report reads from it.
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the structure, the methods and their limits.

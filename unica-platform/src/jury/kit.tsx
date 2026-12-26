@@ -44,11 +44,11 @@ function inSight(row: Element) {
   const stop = () => { size.disconnect(); next.forEach((n) => window.removeEventListener(n, stop)); };
   size.observe(row); next.forEach((n) => window.addEventListener(n, stop, { passive: true }));
 }
-function Ask({ title, answer, kind, body }: Omit<Panel, 'id'>) {
+function Ask({ title, answer, kind, body, lead }: Omit<Panel, 'id'> & { /** The kind of the view above: closed, a line says its own only if it differs. */ lead?: Kind }) {
   const [open, setOpen] = useState(false);
   return (
     <details className="ask" open={open}>
-      <summary onClick={(e) => { e.preventDefault(); setOpen(!open); if (!open) inSight(e.currentTarget.parentElement!); }}><h2>{title}</h2><span className="ask-answer">{answer}</span>{kind && <KindTag kind={kind} />}</summary>
+      <summary onClick={(e) => { e.preventDefault(); setOpen(!open); if (!open) inSight(e.currentTarget.parentElement!); }}><h2>{title}</h2><span className="ask-answer">{answer}</span>{kind && (open || kind !== lead) && <KindTag kind={kind} />}</summary>
       {open && <div className="ask-body">{body()}</div>}
     </details>
   );
@@ -96,7 +96,7 @@ export function Frame({ id, nav, beyond, thesis, figures, stale, chain, title, k
         {controls && !show && <div className="controls" role="group" aria-label="Controlli">{controls}</div>}
         {alerts.length > 0 && <ul className="alerts">{alerts.map((t) => <li key={t}><b>Attenzione</b> {t}</li>)}</ul>}
         {!show && <div className="asks">
-          {panels.map(({ id: k, ...x }) => <Ask key={k} {...x} />)}
+          {panels.map(({ id: k, ...x }) => <Ask key={k} {...x} lead={kind} />)}
           <Ask title="Fonti e metodo" answer={source} body={() => <>{basis.length + notes.length > 0 && <ul className="basis" aria-label="Fonti e ipotesi">{basis.map(([k, t]) => <li key={t}><KindTag kind={k} /><span>{t}</span></li>)}{notes.map((t) => <li key={t}><b>Limite</b><span>{t}</span></li>)}</ul>}{method}</>} />
         </div>}
       </div>
@@ -151,7 +151,7 @@ export function Delta({ now, then, better, fmt }: { now: number; then: number; b
   return <span className={!better ? '' : (d > 0) === (better === 'up') ? 'text-gain' : 'text-loss'}>{signed(d, s)} sull’originale</span>;
 }
 /** Shown where real prices are needed and the pipeline has not run. */
-export const NoMarket = ({ what }: { what: string }) => <div className="empty"><strong>Prezzi reali non presenti in questo file.</strong><span>{what} compare dopo <code>npm run data</code>, o importando i tuoi prezzi dal menu, in «Dati e metodo». Nessun valore viene sostituito.</span></div>;
+export const NoMarket = ({ what }: { what: string }) => <div className="empty"><strong>Prezzi reali non presenti in questo file.</strong><span>{what} compare dopo <code>npm run data</code>, o importando i tuoi prezzi dal menu, in «Prezzi e modello». Nessun valore viene sostituito.</span></div>;
 
 /** Redraws its content only when something in `on` changes: charts are the costly part of every section. */
 export const Keep = memo(({ children }: { on: unknown[]; children: ReactNode }) => <>{children}</>, (a, b) => a.on.length === b.on.length && a.on.every((x, i) => Object.is(x, b.on[i])));

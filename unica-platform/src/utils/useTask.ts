@@ -35,7 +35,7 @@ export function useTask<R>() {
     // Files one piece. True while others are missing. The worker that brings the last one also joins them all.
     const keep = (k: number, r: Reply, w?: Worker) => {
       if (r.ok) got[k] = r.result;
-      if (r.ok && left === 1 && w && last) { left = 0; crew.add(w); w.onmessage = (e: MessageEvent<Reply>) => { crew.delete(w); finish(e.data); rest(w); }; w.postMessage(last(got)); return null; }
+      if (r.ok && left === 1 && w && last) { left = 0; crew.add(w); w.onmessage = (e: MessageEvent<Reply>) => { crew.delete(w); finish(e.data); rest(w); }; try { w.postMessage(last(got)); } catch { give(); } return null; }
       if (!r.ok || !--left) { finish(r.ok ? attempt(() => join(got)) : r); return false; }
       const progress = Math.floor(100 * (1 - left / parts.length));
       set((s) => (s.progress === progress ? s : { ...s, progress }));

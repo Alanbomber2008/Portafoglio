@@ -1,4 +1,4 @@
-import { Activity, Component, startTransition, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Activity, Component, memo, startTransition, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Swell, Zoom } from '../charts/charts';
 import { DenseMode, Notice } from '../components/ui';
 import { isReconciled, normalise, totalWeight } from '../engine/portfolio';
@@ -27,6 +27,9 @@ class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   render() { return this.state.failed ? <Notice tone="error">Questa sezione si è bloccata. Le altre funzionano ancora. <button type="button" className="btn ml-2" onClick={() => this.setState({ failed: false })}>Riprova</button> <button type="button" className="btn ml-1" onClick={() => { restoreAll(); this.setState({ failed: false }); }}>Ripristina i valori iniziali</button></Notice> : this.props.children; }
 }
 
+/** One section. Out of sight it is redrawn only when `at` changes: the one in use would otherwise pay for all of them. */
+const Section = memo(({ id, sub }: { id: SlideId; sub: string; at: unknown }) => { const V = VIEW[id]; return <V sub={sub} />; });
+
 export function App() {
   const at = usePlace();
   const p = usePortfolio();
@@ -34,13 +37,16 @@ export function App() {
   const [subs, setSubs] = useState<Partial<Record<SlideId, string>>>({ [at.id]: at.sub });
   if (subs[at.id] !== at.sub) setSubs({ ...subs, [at.id]: at.sub });
   const n = SLIDES.findIndex((s) => s.id === at.id);
-  const go = useCallback((id: SlideId, show: boolean) => { location.hash = href(id, show); }, []);
+  const go = useCallback((id: SlideId, show: boolean) => { const now = parse(location.hash); /* The same section keeps the part that was open. */ location.hash = href(id, show, id === now.id ? now.sub : ''); }, []);
+  // The sections out of sight take a new portfolio once the hand has stopped, not at every step of a slider.
+  const [calm, setCalm] = useState(p);
+  useEffect(() => { if (calm === p) return; const t = setTimeout(() => startTransition(() => setCalm(p)), 300); return () => clearTimeout(t); }, [calm, p]);
   const first = useRef(true);
   // The next section is prepared while nobody is doing anything, so that turning the page finds it ready.
-  // Not the history: its four long charts cannot be measured unseen, and coming to light all at once they would hold back even the title.
+  // Its charts wait to be seen: they need their true size, and drawn unseen they would hold back even the title.
   useEffect(() => {
     const id = SLIDES[n + 1]?.id;
-    if (!id || id === 'rischio' || at.doc) return;
+    if (!id || at.doc) return;
     const t = setTimeout(() => startTransition(() => setSubs((x) => (id in x ? x : { ...x, [id]: '' }))), 900);
     return () => clearTimeout(t);
   }, [n, at.doc]);
@@ -76,7 +82,7 @@ export function App() {
   // On a touch screen a wide, flat swipe turns the section, unless it starts on something that itself moves sideways.
   useEffect(() => {
     let from: { x: number; y: number; t: number } | null = null;
-    const down = (e: TouchEvent) => { const t = e.touches[0], own = (e.target as Element).closest?.('input, select, canvas, dialog, .bar, .chart, .scroll-x, [role=application]'); from = e.touches.length === 1 && !own && !drawer ? { x: t.clientX, y: t.clientY, t: e.timeStamp } : null; };
+    const down = (e: TouchEvent) => { const t = e.touches[0], own = (e.target as Element).closest?.('input, select, canvas, dialog, .bar, .chart, .track, .slide, .scroll-x, [role=application]'); from = e.touches.length === 1 && !own && !drawer ? { x: t.clientX, y: t.clientY, t: e.timeStamp } : null; };
     const up = (e: TouchEvent) => {
       const t = e.changedTouches[0], dx = from ? t.clientX - from.x : 0, dy = from ? Math.abs(t.clientY - from.y) : 0, { id, show, doc } = parse(location.hash);
       if (from && !doc && Math.abs(dx) > 70 && dy < Math.abs(dx) / 3 && e.timeStamp - from.t < 600) go(step(id, dx < 0 ? 1 : -1), show);
@@ -118,13 +124,13 @@ export function App() {
       <i ref={probe} className="probe" aria-hidden>0</i>
       <Bar at={at} p={p} go={go} open={setDrawer} />
       <main className="wrap">
-        {!isReconciled(p.weights) && <div className="mb-2"><Notice tone="error">I pesi sommano a {num(total)}%: i calcoli tornano a 100%. <button type="button" className="btn ml-2" disabled={!(total > 0)} onClick={() => { const w = normalise(p.weights); if (w) setState({ weights: w }); }}>Riporta a 100%</button></Notice></div>}
+        {!isReconciled(p.weights) && <div className="mb-2"><Notice tone="error">I pesi sommano a {num(total)}%: i calcoli riprendono quando la somma è 100%. <button type="button" className="btn ml-2" disabled={!(total > 0)} onClick={() => { const w = normalise(p.weights); if (w) setState({ weights: w }); }}>Riporta a 100%</button></Notice></div>}
         {p.modelError && <div className="mb-2"><Notice tone="error">{p.modelError}</Notice></div>}
         {storageFailed() && <div className="mb-2"><Notice tone="warn">Questo browser non salva i dati: le modifiche si perdono alla chiusura.</Notice></div>}
         {SLIDES.filter((s) => s.id in subs).map((s) => {
-          const V = VIEW[s.id];
+          const seen = s.id === at.id && !at.doc;
           // Visited slides keep their controls as you left them, without recalculating.
-          return <Activity key={s.id} mode={s.id === at.id && !at.doc ? 'visible' : 'hidden'}><Boundary><V sub={subs[s.id] ?? ''} /></Boundary></Activity>;
+          return <Activity key={s.id} mode={seen ? 'visible' : 'hidden'}><Boundary><Section id={s.id} sub={subs[s.id] ?? ''} at={seen ? {} : calm} /></Boundary></Activity>;
         })}
         {at.doc && <Boundary><Dossier p={p} /></Boundary>}
       </main>

@@ -7,9 +7,9 @@ const KINDS: Record<Kind, { label: string; cls: string; tip: string }> = {
   actual: { label: 'Effettivo', cls: 'border-navy text-navy', tip: 'Un dato del mandato o dell’allocazione pubblicata.' },
   historical: { label: 'Storico', cls: 'border-[#4d5b72] text-[#3d4a60]', tip: 'Storia di mercato, oppure i pesi di oggi applicati al passato.' },
   estimated: { label: 'Stimato', cls: 'border-golddeep text-golddeep', tip: 'Una stima del modello, non un’osservazione.' },
-  assumed: { label: 'Ipotizzato', cls: 'border-golddeep text-golddeep border-dashed', tip: 'Un giudizio o un valore scelto da qualcuno.' },
+  assumed: { label: 'Ipotesi', cls: 'border-golddeep text-golddeep border-dashed', tip: 'Un giudizio o un valore scelto da qualcuno.' },
   simulated: { label: 'Simulato', cls: 'border-[#6a4596] text-[#6a4596]', tip: 'Risultato di una simulazione casuale. Non è una previsione.' },
-  hypothetical: { label: 'Ipotetico', cls: 'border-[#6a4596] text-[#6a4596] border-dashed', tip: 'Un “che cosa succederebbe se” che non è avvenuto.' },
+  hypothetical: { label: 'Scenario', cls: 'border-[#6a4596] text-[#6a4596] border-dashed', tip: 'Un “che cosa succederebbe se” che non è avvenuto.' },
   unavailable: { label: 'Non disponibile', cls: 'border-[#8b94a3] text-muted border-dashed', tip: 'Non calcolabile con i dati disponibili.' },
 };
 

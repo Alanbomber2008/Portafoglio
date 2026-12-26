@@ -11,20 +11,21 @@ type Shape = YearTail;
 const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** The thousand years and what is asked of them, apart from the drawing: controls and figures can stand elsewhere on the page. */
-export function useYears(mu: number, vol: number) {
+export function useYears(mu: number, vol: number, /** False while nobody looks at them: nothing is drawn by lot. */ seen = true) {
   const [shape, setShape] = useState<Shape>('crisis');
   const [cut, setCut] = useState(-30);
   const [seed, setSeed] = useState(42);
   const years = useMemo(() => {
+    if (!seen) return { normal: [], t5: [], crisis: [] } as Record<Shape, number[]>;
     // Each year is a chance between 0 and 1, read on the three distributions: the same thousand years, in three shapes.
     const s = sampler(seed, 'normal'), luck = Array.from({ length: N }, () => tailProbability(s(), 'normal')).sort((a, b) => a - b);
     const draw = (d: Shape) => { const q = outcome(mu, vol, d).quantiles; return luck.map((u) => q[Math.min(q.length - 1, Math.floor(u * q.length))] * 100); };
     return { normal: draw('normal'), t5: draw('t5'), crisis: draw('crisis') };
-  }, [mu, vol, seed]);
+  }, [mu, vol, seed, seen]);
   return { years, shape, setShape, cut, setCut, /** Another thousand years. */ redraw: () => setSeed((s) => s + 1), /** Years at the threshold or worse, among those drawn. */ n: years[shape].filter((r) => r <= cut).length, /** How many there would be on average, drawing again and again. */ usual: (s: Shape) => outcome(mu, vol, s).below(cut / 100) * N };
 }
 export type Years = ReturnType<typeof useYears>;
-export const SHAPES: { id: Shape; label: string }[] = [{ id: 'crisis', label: 'La crisi dura' }, { id: 't5', label: 'Code grasse' }, { id: 'normal', label: 'Curva a campana' }];
+export const SHAPES: { id: Shape; label: string }[] = [{ id: 'crisis', label: 'Settimane legate' }, { id: 't5', label: 'Code grasse' }, { id: 'normal', label: 'Curva a campana' }];
 
 /** One dot per simulated year, stacked into a distribution. Changing the shape moves the same dots. */
 export function YearsDots({ y: { years, shape, cut, setCut, n }, fixed }: { y: Years; /** On paper: no handle to drag. */ fixed?: boolean }) {
@@ -49,7 +50,7 @@ export function YearsDots({ y: { years, shape, cut, setCut, n }, fixed }: { y: Y
     let best = { bin: 1, pitch: 0 };
     for (const bin of [0.5, 1, 2, 2.5, 4, 5]) {
       let most = 0;
-      for (const v of [years.normal, years.t5]) { const c = new Map<number, number>(); for (const r of v) { const b = Math.floor(r / bin); c.set(b, (c.get(b) ?? 0) + 1); } most = Math.max(most, ...c.values()); }
+      for (const v of [years.normal, years.t5, years.crisis]) { const c = new Map<number, number>(); for (const r of v) { const b = Math.floor(r / bin); c.set(b, (c.get(b) ?? 0) + 1); } most = Math.max(most, ...c.values()); }
       const pitch = Math.min((bin / (hi - lo)) * size.w, (size.h - AXIS - TOP) / most);
       if (pitch > best.pitch) best = { bin, pitch };
     }
@@ -76,7 +77,7 @@ export function YearsDots({ y: { years, shape, cut, setCut, n }, fixed }: { y: Y
       const u = moving ? Math.min(1, (t - t0) / 700) : 1, e = 1 - (1 - u) ** 3;
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       g.clearRect(0, 0, size.w, size.h);
-      const cx = X(cut), base = size.h - AXIS;
+      const cx = X(cut), /** The handle stays whole even at the ends. */ hx = Math.min(size.w - 10, Math.max(10, cx)), base = size.h - AXIS;
       g.fillStyle = 'rgba(214,176,92,0.10)'; g.fillRect(0, 0, cx, base);
       for (let i = 0; i < N; i++) {
         now[2 * i] = from[2 * i] + (target[2 * i] - from[2 * i]) * e; now[2 * i + 1] = from[2 * i + 1] + (target[2 * i + 1] - from[2 * i + 1]) * e;
@@ -89,8 +90,8 @@ export function YearsDots({ y: { years, shape, cut, setCut, n }, fixed }: { y: Y
       const step = size.w < 560 * zoom ? 40 : 20;
       for (let r = Math.ceil(lay.lo / step) * step; r <= lay.hi; r += step) { const x = X(r); g.textAlign = x < 20 ? 'left' : x > size.w - 20 ? 'right' : 'center'; g.fillText(pct(r, 0, true), x, base + 16 * zoom); }
       g.strokeStyle = '#e6bf66'; g.lineWidth = 2; g.beginPath(); g.moveTo(cx, 0); g.lineTo(cx, base); g.stroke();
-      if (!fixed) { g.fillStyle = '#e6bf66'; g.beginPath(); g.arc(cx, 12, 9, 0, 7); g.fill();
-      g.strokeStyle = '#00203f'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(cx - 2, 8); g.lineTo(cx - 2, 16); g.moveTo(cx + 2, 8); g.lineTo(cx + 2, 16); g.stroke(); }
+      if (!fixed) { g.fillStyle = '#e6bf66'; g.beginPath(); g.arc(hx, 12, 9, 0, 7); g.fill();
+      g.strokeStyle = '#00203f'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(hx - 2, 8); g.lineTo(hx - 2, 16); g.moveTo(hx + 2, 8); g.lineTo(hx + 2, 16); g.stroke(); }
       if (u < 1) id = requestAnimationFrame(paint);
     };
     paint(t0);
@@ -115,7 +116,7 @@ export function YearsField({ mu, vol, capital, fixed }: { mu: number; vol: numbe
     <div className="years">
       <YearsDots y={y} fixed={fixed} />
       <div className="years-read mt-6 grid items-center gap-x-12 gap-y-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <p className="big-text font-serif text-[1.5rem] leading-snug" aria-live="polite"><strong className="font-medium text-[#e6bf66]">{n} su 1.000</strong> anni perdono {the('il', pct(-cut, 0))} o più, cioè almeno {eurM((-cut * capital) / 100, 1)}. Ripetendo l’estrazione molte volte sarebbero in media {usual('crisis')} se una crisi durasse tutto l’anno, {usual('t5')} con settimane indipendenti e code grasse, {usual('normal')} con la curva a campana.</p>
+        <p className="big-text font-serif text-[1.5rem] leading-snug" aria-live="polite"><strong className="font-medium text-[#e6bf66]">{n} su 1.000</strong> anni perdono {the('il', pct(-cut, 0))} o più, cioè almeno {eurM((-cut * capital) / 100, 1)}. Ripetendo l’estrazione molte volte sarebbero in media {usual('crisis')} con settimane legate, {usual('t5')} con settimane indipendenti, {usual('normal')} con la curva a campana.</p>
         {!fixed && <div>
           <label className="block"><span className="mb-1 block text-[0.9rem] text-muted">Un anno così negativo: {pct(cut, 0)}</span><input type="range" className="w-full" min={-60} max={0} value={cut} onChange={(e) => setCut(Number(e.target.value))} /></label>
           <div className="mt-4 flex flex-wrap items-center gap-3"><Seg label="Forma della distribuzione" value={shape} onChange={setShape} options={SHAPES} /><button type="button" className="btn" onClick={y.redraw}>Nuova estrazione</button><KindTag kind="simulated" /></div>

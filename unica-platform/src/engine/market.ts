@@ -60,7 +60,7 @@ function stretch(m: Market, w: Vec): Panel | null {
   return { dates: ks.map((k) => m.dates[k]), rets, bench: world && Array.from({ length: n }, (_, j) => move(world, j)) };
 }
 /** How the holdings moved together in the quarter that opened with the crash of 2020: those already listed, 13 weekly returns from the week of the market's peak. */
-export function crashQuarter(m: Market | null, w: Vec, weeks = 13): { mean: number; removed: number; weeks: number } | null {
+export function crashQuarter(m: Market | null, w: Vec, weeks = 13): { mean: number; removed: number; /** Volatility of the portfolio in those weeks, a year. */ vol: number; weeks: number } | null {
   const at = m?.dates.indexOf(CRISIS_PEAK) ?? -1;
   if (!m || at < 1 || at + weeks > m.dates.length) return null;
   const rows = IDS.flatMap((id, i) => { const s = m.series[id].slice(at - 1, at + weeks); return s.length > weeks && s.every((x) => x !== null) ? [{ w: w[i], r: s.slice(1).map((x, k) => x! / s[k]! - 1) }] : []; });
@@ -69,7 +69,7 @@ export function crashQuarter(m: Market | null, w: Vec, weeks = 13): { mean: numb
   let sum = 0, n = 0;
   off.forEach((x, i) => off.forEach((y, j) => { if (j > i) { sum += mean(x.map((v, k) => v * y[k])) / (sd[i] * sd[j]); n++; } }));
   const all = Array.from({ length: weeks }, (_, k) => off.reduce((s, x, i) => s + rows[i].w * x[k], 0)), alone = rows.reduce((s, x, i) => s + x.w * sd[i], 0);
-  return { mean: sum / n, removed: 1 - Math.sqrt(mean(all.map((v) => v * v))) / alone, weeks };
+  return { mean: sum / n, removed: 1 - Math.sqrt(mean(all.map((v) => v * v))) / alone, vol: (Math.sqrt((all.reduce((s, v) => s + v * v, 0) / (weeks - 1)) * WEEKS) / rows.reduce((s, x) => s + x.w, 0)), weeks };
 }
 const CRISIS_PEAK = '2020-02-21';
 /** The prices inside this file. Screens read the active ones from `usePortfolio()`, which may be the user's own. */

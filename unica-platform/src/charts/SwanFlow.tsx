@@ -81,10 +81,11 @@ export function SwanFlow({ p, a, fill, bare, links = true }: { p: Portfolio; a: 
             <g key={f.x.id}>
               {f.t - f.up > 0 && <path d={rib(10, f.e0, x1, f.p0, f.t - f.up)} fill={ON_DARK[f.x.id]} opacity={lit(f.x.id) ? 0.5 : 0.1} className="flow" />}
               {f.up > 0 && <path d={rib(10, f.g0, x1, f.p0 + f.t - f.up, f.up)} fill={GAIN} opacity={lit(f.x.id) ? 0.4 : 0.08} className="flow" />}
-              {f.links.map(({ q, c, h, s }) => <path key={q.id} d={rib(x1 + 8, s, x2, c - h / 2, h)} fill={q.contribution > 0 ? GAIN : ON_DARK[f.x.id]} opacity={lit(f.x.id, q.id) ? (q.contribution > 0 ? 0.4 : 0.6) : 0.08} className="flow" />)}
+              {f.links.filter((l) => l.h > 0).map(({ q, c, h, s }) => <path key={q.id} d={rib(x1 + 8, s, x2, c - h / 2, h)} fill={q.contribution > 0 ? GAIN : ON_DARK[f.x.id]} opacity={lit(f.x.id, q.id) ? (q.contribution > 0 ? 0.4 : 0.6) : 0.08} className="flow" />)}
               <rect x={x1} y={f.p0} width={8} height={Math.max(1.5, f.t)} fill={ON_DARK[f.x.id]} />
               {!small && <a href={to(`pillars/${f.x.id}`)} onMouseEnter={() => setOn(f.x.id)} onFocus={() => setOn(f.x.id)} onBlur={() => setOn(null)} style={{ color: 'inherit' }}><text x={x1 - 10} y={f.p0 + f.t / 2} textAnchor="end" dominantBaseline="middle" className="flow-label flow-name" fontWeight={600}>{f.x.name} {frac(sums.find(({ x }) => x.id === f.x.id)!.v, 1, true)}</text></a>}
             </g>))}
+          {gross === 0 && <text x={0} y={H / 2} dominantBaseline="central" className="flow-label flow-name">Nessun prezzo cambia.</text>}
           {lost > 0 && <rect x={0} y={y0} width={10} height={lost * k} fill="#e6bf66" />}
           {won > 0 && <rect x={0} y={y0 + lost * k + split} width={10} height={won * k} fill={GAIN} />}
           {mixed && <><text x={0} y={y0 - 9} className="flow-label flow-name">Perdite {frac(-lost, 1, true)}</text><text x={0} y={y0 + gross * k + split + 11} dominantBaseline="central" className="flow-label flow-name">Guadagni {frac(won, 1, true)}</text></>}

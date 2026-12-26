@@ -1,8 +1,8 @@
 import { tailProbability, type Confidence } from './risk';
 
 /**
- * How a year can end. `normal` and `t5` compound independent weeks, exactly as the simulation does; `crisis` gives the whole
- * year the shape of a single extreme week, as if a crisis never let go. Same mean and, before compounding, same volatility.
+ * How a year can end. `normal` and `t5` compound independent weeks, exactly as the simulation does; `crisis` ties the weeks
+ * together: the whole year has the shape of a single week. Same mean and same standard deviation, compounding included.
  */
 export type YearTail = 'normal' | 't5' | 'crisis';
 const SIZE = 4096, REACH = 12, WEEKS = 52;
@@ -32,9 +32,10 @@ interface Law { from: number; dx: number; cdf: Float64Array; log: boolean }
 function law(mu: number, vol: number, tail: YearTail, years: number): Law {
   const s = vol * Math.sqrt(years), width = 2 * REACH * s, dx = width / SIZE, cdf = new Float64Array(SIZE + 1);
   if (tail === 'crisis') {
-    const from = mu * years - width / 2;
-    for (let i = 0; i <= SIZE; i++) cdf[i] = tailProbability((from + i * dx - mu * years) / s, 't5');
-    return { from, dx, cdf, log: false };
+    // The standard deviation that independent weeks reach once compounded, so that only the shape differs.
+    const n = years * WEEKS, m = (1 + mu) ** (1 / WEEKS), end = (1 + mu) ** years, sd = end * Math.sqrt((1 + vol ** 2 / WEEKS / m ** 2) ** n - 1), step = (2 * REACH * sd) / SIZE, from = end - 1 - REACH * sd;
+    for (let i = 0; i <= SIZE; i++) cdf[i] = tailProbability((from + i * step - end + 1) / sd, 't5');
+    return { from, dx: step, cdf, log: false };
   }
   // One week first: the probability of each small step of its logarithm, in a circle that starts at zero.
   const weeks = years * WEEKS, m = (1 + mu) ** (1 / WEEKS) - 1, sd = vol / Math.sqrt(WEEKS), re = new Float64Array(SIZE), im = new Float64Array(SIZE);

@@ -114,6 +114,7 @@ export function simulate(i: McInput): McResult {
   const s = i.vol / Math.sqrt(STEPS_PER_YEAR);
   const flowAt = Array.from({ length: steps + 1 }, (_, k) => Math.floor((k * 12) / STEPS_PER_YEAR) - Math.floor(((k - 1) * 12) / STEPS_PER_YEAR));
   const months = Math.floor((steps * 12) / STEPS_PER_YEAR);
+  const earned = new Float64Array(i.sims);
   let dd20 = 0;
   let ruin = 0;
   for (let p = 0; p < i.sims; p++) {
@@ -122,21 +123,25 @@ export function simulate(i: McInput): McResult {
     let peak = 1;
     let dd = 0;
     let next = 1;
+    let taken = 0;
     grid[0][p] = v;
     for (let k = 1; k <= steps; k++) {
       const g = Math.max(0, 1 + m + s * draw());
       unit *= g;
       if (unit > peak) peak = unit;
       else if (1 - unit / peak > dd) dd = 1 - unit / peak;
-      if (v > 0) { v = v * g + flowAt[k] * i.monthly; if (v <= 0) v = 0; }
+      if (v > 0) { const f = Math.max(-v * g, flowAt[k] * i.monthly); taken -= Math.min(0, f); v = v * g + f; if (v <= 0) v = 0; }
       if (k === markAt[next]) grid[next++][p] = v;
     }
     if (dd > 0.2) dd20++;
     if (v <= 0) ruin++;
+    // Withdrawals that found no money left are not a gain.
+    earned[p] = (v - i.capital - months * Math.max(0, i.monthly) + taken) / (i.capital + months * Math.max(0, i.monthly));
   }
   const paths = Array.from({ length: Math.min(24, i.sims) }, (_, p) => grid.map((g) => g[p]));
   const sorted = grid.map((g) => g.slice().sort());
   const finals = sorted[marks];
+  earned.sort();
   const invested = i.capital + months * i.monthly;
   // Gains are measured against all money paid in, so withdrawals do not shrink the base.
   const paidIn = i.capital + months * Math.max(0, i.monthly);
@@ -157,8 +162,8 @@ export function simulate(i: McInput): McResult {
     probLoss: pl, probLossCI: [Math.max(0, mid - half), Math.min(1, mid + half)],
     medianCI: qCI(0.5), p5CI: qCI(0.05),
     mean: finals.reduce((a, b) => a + b, 0) / nn,
-    var95: (quantile(finals, 0.05) - invested) / paidIn,
-    cvar95: finals.subarray(0, tailN).reduce((a, b) => a + b, 0) / tailN / paidIn - invested / paidIn,
+    var95: quantile(earned, 0.05),
+    cvar95: earned.subarray(0, tailN).reduce((a, b) => a + b, 0) / tailN,
     probDD20: dd20 / nn, probRuin: ruin / nn,
   };
 }

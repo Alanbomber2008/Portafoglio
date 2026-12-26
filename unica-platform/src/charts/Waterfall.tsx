@@ -9,7 +9,7 @@ import type { Step } from '../engine/compare';
 export function Waterfall({ steps, total, totalName = 'Totale', fmt, open, onOpen }: { steps: Step[]; total: number; totalName?: string; fmt: (n: number) => string; open?: string | null; onOpen?: (id: string | null) => void }) {
   let run = 0;
   const rows = steps.map((s) => { const from = run; run += s.value; let sub = from; return { ...s, from, to: run, items: (s.items ?? []).map((q) => { const a = sub; sub += q.value; return { ...q, from: a, to: sub }; }) }; });
-  const ends = [0, total, ...rows.flatMap((r) => [r.to, ...(open === r.id ? r.items.map((q) => q.to) : [])])], lo = Math.min(...ends), hi = Math.max(...ends), span = hi - lo || 1, at = (x: number) => ((x - lo) / span) * 100;
+  const ends = [0, total, ...rows.flatMap((r) => [r.to, ...(open === r.id ? r.items.map((q) => q.to) : [])])], lo = Math.min(...ends), hi = Math.max(...ends), span = Math.max(hi - lo, 5e-4), at = (x: number) => ((x - lo) / span) * 100;
   const bar = (a: number, b: number, cls: string, join: boolean) => <span className="fall-track" aria-hidden><i className="fall-zero" style={{ left: `${at(0)}%` }} /><i className={`fall-bar ${cls}`} style={{ left: `${at(Math.min(a, b))}%`, width: `max(2px, ${at(Math.max(a, b)) - at(Math.min(a, b))}%)` }} />{join && <i className="fall-join" style={{ left: `${at(b)}%` }} />}</span>;
   const tone = (v: number) => (v < 0 ? 'is-loss' : 'is-gain');
   return (

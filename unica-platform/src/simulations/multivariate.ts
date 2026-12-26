@@ -37,7 +37,8 @@ export interface MvResult {
   invested: number;
   paidIn: number;
   probLoss: number;
-  /** On the money paid in, as signed returns. */
+  /** On the money paid in, as signed returns, counting only the withdrawals that were really paid; the first at the same percentiles as `finals`. */
+  gains: number[];
   var95: number;
   cvar95: number;
   /** Drawdowns are positive fractions. */
@@ -129,8 +130,8 @@ export function weekSampler(i: Draws, skip = 0, weeks = 0): (out: Float64Array, 
   };
 }
 
-/** What a stretch of paths leaves behind: values at each mark, the worst fall of each path, how many ran out of money. */
-export interface Stretch { grid: Float64Array[]; dds: Float64Array; ruin: number }
+/** What a stretch of paths leaves behind: values at each mark, the worst fall of each path, the withdrawals that found no money left, how many ran out of it. */
+export interface Stretch { grid: Float64Array[]; dds: Float64Array; unpaid: Float64Array; ruin: number }
 /** The weeks at which values are kept: sixty points are enough to draw the bands. */
 const marksOf = (i: MvInput) => { const steps = Math.round(i.years * 52), marks = Math.min(60, steps); return Array.from({ length: marks + 1 }, (_, k) => Math.round((k * steps) / marks)); };
 
@@ -142,13 +143,14 @@ export function runPaths(i: MvInput, from = 0, to = i.sims): Stretch {
   const pick = <T,>(v: T[]) => used.map((a) => v[a]);
   const markAt = marksOf(i), steps = markAt[markAt.length - 1], size = to - from, w = pick(i.w), n = w.length, feeW = (1 - i.fee) ** (1 / 52);
   const next = weekSampler({ ...i, mu: pick(i.mu), cov: pick(i.cov).map(pick), rets: i.rets && pick(i.rets) }, from, steps);
-  const grid = markAt.map(() => new Float64Array(size)), dds = new Float64Array(size);
+  const grid = markAt.map(() => new Float64Array(size)), dds = new Float64Array(size), unpaid = new Float64Array(size);
   const pays = Array.from({ length: steps + 1 }, (_, k) => Math.floor((k * 12) / 52) > Math.floor(((k - 1) * 12) / 52));
   const h = new Float64Array(n), r = new Float64Array(n);
+  const planned = Math.max(0, -i.monthly) * pays.reduce((s, x, k) => s + (k && x ? 1 : 0), 0);
   let ruin = 0;
   for (let p = 0; p < size; p++) {
     for (let a = 0; a < n; a++) h[a] = w[a] * i.capital;
-    let v = i.capital, unit = 1, peak = 1, dd = 0, mark = 1;
+    let v = i.capital, unit = 1, peak = 1, dd = 0, mark = 1, taken = 0;
     grid[0][p] = v;
     for (let k = 1; k <= steps; k++) {
       next(r, k === 1);
@@ -169,15 +171,17 @@ export function runPaths(i: MvInput, from = 0, to = i.sims): Stretch {
           const f = i.monthly > 0 ? i.monthly * (1 - i.cost) : Math.max(-v, i.monthly);
           if (f > 0) for (let a = 0; a < n; a++) h[a] += w[a] * f; else for (let a = 0; a < n; a++) h[a] *= 1 + f / v;
           v += f;
+          if (f < 0) taken -= f;
         }
         if (!(v > 1e-9)) { v = 0; h.fill(0); }
       }
       if (k === markAt[mark]) grid[mark++][p] = v;
     }
     dds[p] = dd;
-    if (v <= 0) ruin++;
+    // Money that was never paid out is not a gain, even if the plan counted on it.
+    if (v <= 0) { ruin++; unpaid[p] = Math.max(0, planned - taken); }
   }
-  return { grid, dds, ruin };
+  return { grid, dds, unpaid, ruin };
 }
 
 /** Puts the stretches of a run back together, in order, and reads the results off all its paths. */
@@ -186,16 +190,18 @@ export function gather(i: MvInput, parts: Stretch[]): MvResult {
   const markAt = marksOf(i), marks = markAt.length - 1, months = Math.floor((markAt[marks] * 12) / 52), ruin = parts.reduce((s, x) => s + x.ruin, 0);
   const grid = markAt.map((_, k) => all((s) => s.grid[k])), dds = all((s) => s.dds);
   const paths = Array.from({ length: Math.min(14, i.sims) }, (_, p) => grid.map((g) => g[p]));
+  const invested = i.capital + months * i.monthly, paidIn = i.capital + months * Math.max(0, i.monthly);
+  // What each path has earned: what is left, plus what was really withdrawn, less what was paid in. From the worst.
+  const unpaid = all((s) => s.unpaid), earned = grid[marks].map((x, p) => (x - invested - unpaid[p]) / paidIn).sort();
   const sorted = grid.map((g) => g.sort()), fin = sorted[marks];
   dds.sort();
-  const invested = i.capital + months * i.monthly, paidIn = i.capital + months * Math.max(0, i.monthly);
   const tail = Math.max(1, Math.floor(i.sims * 0.05)), histogram = distribution(fin, invested);
   const { w, mu, cov, rets, ...input } = i;
   return {
     input, paths, histogram, invested, paidIn,
     bands: sorted.map((g, k) => ({ t: markAt[k] / 52, q: PCTS.map((q) => quantile(g, q / 100)) })), finals: PCTS.map((q) => quantile(fin, q / 100)),
     probLoss: fin.reduce((c, x) => c + (x < invested ? 1 : 0), 0) / i.sims,
-    var95: (quantile(fin, 0.05) - invested) / paidIn, cvar95: (fin.subarray(0, tail).reduce((a, b) => a + b, 0) / tail - invested) / paidIn,
+    gains: PCTS.map((q) => quantile(earned, q / 100)), var95: quantile(earned, 0.05), cvar95: earned.subarray(0, tail).reduce((a, b) => a + b, 0) / tail,
     ddMedian: quantile(dds, 0.5), dd95: quantile(dds, 0.95), probDD20: dds.reduce((c, x) => c + (x > 0.2 ? 1 : 0), 0) / i.sims, probRuin: ruin / i.sims, worst: fin[0], mean: fin.reduce((s, x) => s + x, 0) / i.sims, sorted: fin,
   };
 }

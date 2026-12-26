@@ -56,13 +56,15 @@ export function analyse(weights: Weights, m: RiskModel): Analysis | null {
   const w = toVec(weights);
   const risk = decompose(w, m.cov);
   const ret = dot(w, m.mu);
-  const tail = yearLoss(ret, risk.vol, 95, 't5');
+  // Worked out by whoever reads it, once: a year of independent weeks is too long a sum to redo at every step of a slider.
+  let known: ReturnType<typeof yearLoss> | null = null;
+  const tail = () => (known ??= yearLoss(ret, risk.vol, 95, 't5'));
   const sorted = HOLDINGS.map((h) => ({ id: h.id, weight: weights[h.id] ?? 0 })).sort((a, b) => b.weight - a.weight);
   const conc = hhi(w);
   return {
     w, risk, ret, total: totalWeight(weights), reconciled: true,
     sharpe: (ret - PUBLISHED.riskFree / 100) / risk.vol,
-    var95: tail.var, cvar95: tail.cvar,
+    get var95() { return tail().var; }, get cvar95() { return tail().cvar; },
     hhi: conc, effective: 1 / conc,
     top5: sum(sorted.slice(0, 5).map((x) => x.weight)),
     largest: sorted[0],

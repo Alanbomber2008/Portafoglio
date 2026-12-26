@@ -82,7 +82,7 @@ export function Bar({ at, p, go, open }: { at: Place; p: Portfolio; go: (id: Sli
   const items: Item[] = [
     ...(shape.includes('mode') ? [] : [{ label: at.show ? 'Esci dalla presentazione' : 'Presenta', note: at.show ? 'Tornano i comandi per modificare' : 'Una vista alla volta, senza comandi', key: 'P', act: () => go(at.id, !at.show) }]),
     { label: 'Salva e confronta', note: 'Versioni del portafoglio, una accanto all’altra', key: 'S', act: () => open('scenari') },
-    { label: 'Dati e metodo', note: real ? `Prezzi ${p.own ? 'dal tuo file' : 'reali'} al ${day(p.market!.asOf)}` : 'Rischio calibrato sul report', key: 'M', act: () => open('dati') },
+    { label: 'Prezzi e modello', note: real ? `Prezzi ${p.own ? 'dal tuo file' : 'reali'} al ${day(p.market!.asOf)}` : 'Rischio calibrato sul report', key: 'M', act: () => open('dati') },
     at.doc ? { label: 'Torna alle sezioni', note: 'Chiude il dossier', act: () => go(at.id, false) } : { label: 'Dossier PDF', note: 'Tutte le analisi, da stampare o salvare', act: () => { location.hash = dossier(at.id); } },
     ...(undo ? [{ label: 'Annulla il ripristino', note: 'Tornano le tue modifiche', stay: true, act: () => { undo(); setUndo(null); } }]
       : changed ? [{ label: 'Ripristina i valori iniziali', note: 'Pesi, ipotesi, view, simulazione e shock', stay: true, act: () => { const back = restoreAll(); setUndo(() => back); } }] : []),

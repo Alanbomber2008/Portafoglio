@@ -58,6 +58,6 @@ export const stamp = () => new Date().toISOString().slice(0, 10);
 /** Semicolons and decimal commas, so an Italian spreadsheet opens the file in columns. */
 export const csv = (rows: (string | number)[][]) => '\uFEFF' + rows.map((r) => r.map((c) => (typeof c === 'number' ? comma(String(c)) : /[";\n]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c)).join(';')).join('\r\n');
 
-const BEFORE_VOWEL: Record<string, string> = { il: 'l’', del: 'dell’', al: 'all’', dal: 'dall’', nel: 'nell’' };
-/** A figure with its article: eight and eleven begin with a vowel, so “l’8%” and not “il 8%”. One per cent is left as “l’1%”. */
-export const the = (article: string, figure: string) => { const low = article.toLowerCase(), soft = /^(8|11?(?!\d))/.test(figure) && BEFORE_VOWEL[low]; return soft ? (article === low ? soft : soft[0].toUpperCase() + soft.slice(1)) + figure : `${article} ${figure}`; };
+const BEFORE_VOWEL: Record<string, string> = { il: 'l’', del: 'dell’', al: 'all’', dal: 'dall’', nel: 'nell’' }, BEFORE_Z: Record<string, string> = { il: 'lo ', del: 'dello ', al: 'allo ', dal: 'dallo ', nel: 'nello ' };
+/** A figure with its article: eight and eleven begin with a vowel, so “l’8%” and not “il 8%”, and zero takes “lo”. One per cent is left as “l’1%”. */
+export const the = (article: string, figure: string) => { const low = article.toLowerCase(), soft = /^(8|11?(?!\d))/.test(figure) ? BEFORE_VOWEL[low] : /^0/.test(figure) ? BEFORE_Z[low] : ''; return soft ? (article === low ? soft : soft[0].toUpperCase() + soft.slice(1)) + figure : `${article} ${figure}`; };

@@ -21,7 +21,7 @@ export function Published({ p }: { p: Portfolio }) {
     const h = summary(toReturns(backtest(P.rets, ORIGINAL_VEC, 'quarterly', p.slippage / 1e4, p.fee / 100)), WEEKS, PUBLISHED.riskFreeHistorical / 100);
     let gap = 0, n = 0;
     m.corr.forEach((r, i) => r.forEach((v, j) => { if (j > i) { gap += Math.abs(v - SOURCE_CORRELATION[i][j]); n++; } }));
-    return { gap: gap / n, list: [['Volatilità attesa', pct(PUBLISHED.expectedVol), frac(decompose(ORIGINAL_VEC, m.cov).vol)], ['Correlazione media', num(PUBLISHED.meanCorrelation), num(meanCorrelation(m.corr))], ['Drawdown massimo', pct(PUBLISHED.maxDrawdown), frac(h.maxDD)], ['Sharpe storico', num(PUBLISHED.sharpeHistorical), num(h.sharpe)], ['Settimane', it(PUBLISHED.weeks), it(P.rets[0].length)]] };
+    return { gap: gap / n, list: [['Volatilità attesa', pct(PUBLISHED.expectedVol), frac(decompose(ORIGINAL_VEC, m.cov).vol)], ['Correlazione media', num(PUBLISHED.meanCorrelation), num(meanCorrelation(m.corr))], ['Caduta massima', pct(PUBLISHED.maxDrawdown), frac(h.maxDD)], ['Sharpe storico', num(PUBLISHED.sharpeHistorical), num(h.sharpe)], ['Settimane', it(PUBLISHED.weeks), it(P.rets[0].length)]] };
   }, [p.panel, p.cov, p.slippage, p.fee]);
   if (!rows) return null;
   return <><Table caption="Report e prezzi" head={['Pesi originali', 'Report', p.own ? 'Il tuo file' : 'Prezzi reali']} rows={rows.list.map((r) => ({ key: r[0], cells: r }))} /><p className="text-muted">Scarto medio tra le correlazioni: {num(rows.gap)}. I periodi sono diversi, perciò le cifre non coincidono.</p></>;
@@ -41,7 +41,7 @@ export function Method({ open, close, p }: { open: boolean; close: () => void; p
     } catch { setMsg({ bad: true, lines: ['Il file non si può leggere.'] }); } finally { setBusy(false); }
   };
   return (
-    <Drawer id="metodo" title="Dati e metodo" open={open} close={close}>{() => <>
+    <Drawer id="metodo" title="Prezzi e modello" open={open} close={close}>{() => <>
       <section><h3>Prezzi in uso</h3>
         {m ? <dl className="facts"><dt>Fonte</dt><dd>{m.source}</dd><dt>Cambio</dt><dd>{m.fxSource.replace(/^Cambio di r/, 'R')}</dd><dt>Aggiornati al</dt><dd>{day(m.asOf)}</dd><dt>{p.own ? 'Importati il' : 'Scaricati il'}</dt><dd>{day(m.generatedAt)}</dd><dt>Valuta e frequenza</dt><dd>Euro, chiusura settimanale</dd><dt>Finestra comune</dt><dd>{P ? `${day(P.dates[0])} – ${day(P.dates.at(-1)!)}, ${it(P.rets[0].length)} settimane. ${limits(p).join(' ')}` : 'non calcolabile'}</dd></dl>
           : <p className="warn">Questo file non contiene prezzi. Volatilità e correlazioni sono calibrate sul report; crisi reali, bootstrap e storia sono spenti. Con la rete: <code>npm run data</code>. Oppure importa un file qui sotto.</p>}

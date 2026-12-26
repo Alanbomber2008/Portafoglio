@@ -33,7 +33,7 @@ export const PILLARS: Pillar[] = [
     viewIds: ['gold', 'copper', 'energy'],
   },
   {
-    id: 'ai', name: 'AI di qualità', color: '#6d49b8', weight: 16.5, riskShare: 20.3,
+    id: 'ai', name: 'AI di qualità', color: '#826ce5', weight: 16.5, riskShare: 20.3,
     tagline: 'Piattaforme e chip.',
     thesis: 'Crescita strutturale a valutazioni tornate più basse. NVIDIA è assente per scelta.',
     drivers: ['Crescita strutturale delle piattaforme di AI', 'Domanda di chip avanzati e dei macchinari per produrli'],

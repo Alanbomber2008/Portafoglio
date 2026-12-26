@@ -133,7 +133,7 @@ describe('protezione', () => {
   it('parità put-call', () => { for (const [k, v] of [[0.8, 0.22], [1, 0.3], [1.1, 0.15]]) { let call = 0; const n = 40000; for (let i = 0; i < n; i++) { const z = -8 + (16 * (i + 0.5)) / n, s = Math.exp(rf - v * v / 2 + v * z); call += Math.max(0, s - k) * Math.exp(-z * z / 2) * (16 / n); } expect(putPrice(k, v, rf) - (call / Math.sqrt(2 * Math.PI)) * Math.exp(-rf)).toBeCloseTo(k * Math.exp(-rf) - 1, 6); } });
   it('senza copertura l’anno è quello di partenza; con la copertura la coda si trasforma tutta', () => {
     const y = yearThrough(0.083, 0.141, (r) => r); expect(y.mean).toBeCloseTo(0.083, 4); expect(y.cvar95).toBeCloseTo(-yearLoss(0.083, 0.141, 95, 't5').cvar, 4);
-    const long = yearThrough(0.083, 0.141, (r) => r, 'crisis'); expect(long.cvar95).toBeCloseTo(0.083 - 0.141 * 2.890129 * Math.sqrt(0.6), 2);
+    const m = 1.083 ** (1 / 52), sd = 1.083 * Math.sqrt((1 + 0.141 ** 2 / 52 / m ** 2) ** 52 - 1), long = yearThrough(0.083, 0.141, (r) => r, 'crisis'); expect(long.cvar95).toBeCloseTo(0.083 - sd * 2.890129 * Math.sqrt(0.6), 2);
     const f = (r: number) => protectedReturn(r, 1, 0.8, 0.22, rf), h = yearThrough(0.083, 0.141, f);
     // Average of the transformed years, not the transform of the average year.
     expect(h.cvar95).toBeGreaterThan(f(y.cvar95) + 0.01); expect(h.mean).toBeGreaterThan(f(y.mean));
@@ -145,6 +145,10 @@ describe('come può finire un anno', () => {
     const p = (['normal', 't5', 'crisis'] as const).map((k) => outcome(0.083, 0.141, k).below(-0.3)); expect(p[1]).toBeGreaterThan(p[0]); expect(p[2]).toBeGreaterThan(3 * p[1]);
   });
   it('con settimane normali torna la lognormale, su ogni orizzonte', () => { for (const y of [1 / 12, 1, 3]) for (const c of [95, 99] as const) expect(yearLoss(0, 0.1, c, 'normal', y).var).toBeCloseTo(1 - Math.exp(-0.005 * y - (c === 95 ? 1.644854 : 2.326348) * 0.1 * Math.sqrt(y)), 3); });
+  it('le tre forme hanno la stessa media e la stessa deviazione standard: cambia solo la forma', () => {
+    for (const y of [1 / 12, 1]) for (const k of ['normal', 't5', 'crisis'] as const) { const q = outcome(0.083, 0.141, k, y).quantiles, mean = q.reduce((s, x) => s + x, 0) / q.length, sd = Math.sqrt(q.reduce((s, x) => s + (x - mean) ** 2, 0) / q.length), w = 1.083 ** (1 / 52);
+      expect(mean).toBeCloseTo(1.083 ** y - 1, 3); expect(sd).toBeCloseTo(1.083 ** y * Math.sqrt((1 + 0.141 ** 2 / 52 / w ** 2) ** (52 * y) - 1), 2); }
+  });
   it('coincide con la simulazione settimana per settimana', () => {
     const z = sampler(7, 't5'), n = 40000, m = 1.083 ** (1 / 52) - 1, ends = Float64Array.from({ length: n }, () => { let v = 1; for (let k = 0; k < 52; k++) v *= 1 + m + (0.141 / Math.sqrt(52)) * z(); return v - 1; }).sort();
     expect(yearLoss(0.083, 0.141, 95, 't5').var).toBeCloseTo(-ends[n / 20], 2); expect(yearLoss(0.083, 0.141, 95, 't5').cvar).toBeCloseTo(-ends.subarray(0, n / 20).reduce((s, x) => s + x, 0) / (n / 20), 2);

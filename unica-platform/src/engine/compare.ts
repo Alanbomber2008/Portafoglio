@@ -49,3 +49,9 @@ export function measure(s: Setup, g: Ground): Measured | { error: string } {
     turnover: HOLDINGS.reduce((t, h) => t + Math.abs(s.weights[h.id] - ORIGINAL_WEIGHTS[h.id]), 0) / 200,
   };
 }
+/** The same crisis with the market in place of the chosen shares, and with those shares alone: how much was due to defences, how much to a choice of shares made today. */
+export function plainer(r: { moves: (number | null)[]; bench: number }, w: number[]) {
+  let blend = 0, shares = 0, held = 0;
+  HOLDINGS.forEach((h, i) => { const x = r.moves[i]; if (h.assetClass !== 'Equity') blend += w[i] * (x ?? 0); else { blend += w[i] * r.bench; if (x !== null) { shares += w[i] * x; held += w[i]; } } });
+  return { blend, shares: held ? shares / held : null };
+}

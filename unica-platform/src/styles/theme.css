@@ -91,6 +91,7 @@
 svg a { text-decoration: none; }
 svg a[href]:hover .flow-label { text-decoration: underline; }
 .recharts-surface:focus, .recharts-sector:focus { outline: none; }
+.recharts-surface:focus-visible { outline: 2px solid #2f7fc4; outline-offset: -2px; }
 /* The ring and what stands in its hole: charts.tsx keeps the words clear of the colours. */
 .donut { position: relative; width: 100%; margin-inline: auto; }
 .hole { position: absolute; inset: 0; margin: auto; width: max-content; height: max-content; max-width: 13ch; display: grid; justify-items: center; pointer-events: none; text-align: center; font-size: 0.86rem; line-height: 1.25; color: var(--color-muted); }

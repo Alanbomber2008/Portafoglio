@@ -124,6 +124,16 @@ describe('multivariate Monte Carlo', () => {
     expect(simulateMany(mv({ ...flat, fee: 0.01 })).finals[3] / r.finals[3]).toBeCloseTo(0.99, 6);
     expect(simulateMany(mv({ cost: 0.01 })).finals[3]).toBeLessThan(simulateMany(mv()).finals[3]);
   });
+  it('withdrawals that find no money left are not counted as a gain', () => {
+    // One holding that loses 1% a week without any risk: every step can be redone by hand.
+    const weekly = 0.99, i = mv({ cov: model.cov.map((r, a) => r.map((_, b) => (a === b ? 1e-13 : 0))), mu: IDS.map(() => weekly ** 52 - 1), method: 'normal', sims: 100, monthly: -800000, cost: 0, fee: 0 }), r = simulateMany(i);
+    let v = 1e7, paid = 0;
+    for (let k = 1; k <= 52; k++) { v *= weekly; if (Math.floor((k * 12) / 52) > Math.floor(((k - 1) * 12) / 52)) { const f = Math.min(v, 800000); v -= f; paid += f; } }
+    expect(r.probRuin).toBe(1); expect(paid).toBeLessThan(12 * 800000);
+    expect(r.var95).toBeCloseTo((v + paid - 1e7) / 1e7, 5); expect(r.cvar95).toBeCloseTo(r.var95, 5); expect(r.gains[3]).toBeCloseTo(r.var95, 5);
+    // As long as the money lasts, nothing changes.
+    const well = simulateMany(mv({ monthly: -10000, sims: 500 })); expect(well.probRuin).toBe(0); well.finals.forEach((x, k) => expect(well.gains[k]).toBeCloseTo((x - well.invested) / well.paidIn, 9));
+  });
   it('handles one asset, withdrawals and refuses bad input', () => {
     expect(simulateMany(mv({ w: IDS.map((_, i) => (i ? 0 : 1)), sims: 200 })).finals[3]).toBeGreaterThan(0);
     const out = simulateMany(mv({ monthly: -800000, sims: 500 }));

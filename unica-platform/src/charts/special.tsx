@@ -8,7 +8,7 @@ export const corrColor = (v: number) => (v >= 0 ? mix([242, 243, 245], [23, 48, 
 const corrInk = (v: number | null) => (v !== null && v > 0.64 ? '#fff' : '#000');
 
 /** Each one with itself is always 1 and says nothing: it should not be the strongest colour on the grid. */
-const ITSELF = '#dfe4ea';
+const ITSELF = '#dfe4ea', BLANK = 'linear-gradient(to bottom right, transparent calc(50% - 0.6px), #aab3c2 calc(50% - 0.6px), #aab3c2 calc(50% + 0.6px), transparent calc(50% + 0.6px)), #fff';
 
 const cellOf = (e: MouseEvent): [number, number] | null => { const d = ((e.target as Element).closest?.('[data-c]') as HTMLElement | null)?.dataset.c?.split('-').map(Number); return d ? [d[0], d[1]] : null; };
 /**
@@ -23,7 +23,7 @@ export function Heatmap({ labels, matrix, onPick, selected, digits, onLabel, foc
   const [s0, s1] = selected ?? [-1, -1], cuts = splits.join();
   const cells = useMemo(() => matrix.map((row, i) => row.map((x, j) => (
     <button key={i + '-' + j} type="button" tabIndex={-1} data-c={`${i}-${j}`} aria-label={`${labels[i]} e ${labels[j]}: ${x === null ? 'non calcolabile' : num(x)}`}
-      className={`${digits ? 'min-h-[2.6rem]' : 'min-h-[1.5rem]'} ${(s0 === i && s1 === j) || (s0 === j && s1 === i) ? 'relative z-[1] outline-2 outline-ink' : ''}`} style={{ background: x === null ? '#fff' : i === j ? ITSELF : corrColor(x), color: corrInk(i === j ? null : x), marginRight: splits.includes(j) ? 3 : undefined, marginBottom: splits.includes(i) ? 3 : undefined }}>{digits ? num(x) : ''}</button>))), [matrix, labels, digits, s0, s1, cuts]);
+      className={`${digits ? 'min-h-[2.6rem]' : 'min-h-[1.5rem]'} ${(s0 === i && s1 === j) || (s0 === j && s1 === i) ? 'relative z-[1] outline-2 outline-ink' : ''}`} style={{ background: x === null ? '#fff' : i === j ? (digits ? ITSELF : BLANK) : corrColor(x), color: corrInk(i === j ? null : x), marginRight: splits.includes(j) ? 3 : undefined, marginBottom: splits.includes(i) ? 3 : undefined }}>{digits ? num(x) : ''}</button>))), [matrix, labels, digits, s0, s1, cuts]);
   const key = (e: KeyboardEvent) => {
     const d = ({ ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] } as Record<string, [number, number]>)[e.key];
     if (!d || !onPick) return;

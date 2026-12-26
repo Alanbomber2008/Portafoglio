@@ -69,9 +69,9 @@ def year_cdf(m, s, kind, weeks=52):
 def year_loss(F, cf):
     a = 1 - cf; q = math.exp(optimize.brentq(lambda x: F(x)[0] - a, -1.5, .1, xtol=1e-12)) - 1; r = np.linspace(-.9, q, 4001)
     return {'var': -q, 'cvar': -(q - np.trapezoid(F(np.log1p(r)), r) / a)}
-YEARS = {k: year_cdf(TARGET, vol, k) for k in ('normal', 't5')}; crisis = lambda r: stats.t.cdf((r - TARGET) / (vol * math.sqrt(3 / 5)), 5)
+YEARS = {k: year_cdf(TARGET, vol, k) for k in ('normal', 't5')}; ANNUAL = (1 + TARGET) * math.sqrt((1 + vol ** 2 / 52 / (1 + TARGET) ** (2 / 52)) ** 52 - 1); crisis = lambda r: stats.t.cdf((r - TARGET) / (ANNUAL * math.sqrt(3 / 5)), 5)
 # A single Student-t would allow losing more than everything: a portfolio without debt stops at -100%.
-def floored(cf): q = TARGET + vol * math.sqrt(3 / 5) * stats.t.ppf(1 - cf, 5); return {'var': -q, 'cvar': -(q - integrate.quad(crisis, -1, q)[0] / (1 - cf))}
+def floored(cf): q = TARGET + ANNUAL * math.sqrt(3 / 5) * stats.t.ppf(1 - cf, 5); return {'var': -q, 'cvar': -(q - integrate.quad(crisis, -1, q)[0] / (1 - cf))}
 out['yearly'] = [{'tail': k, 'conf': int(cf * 100), **(year_loss(YEARS[k], cf) if k in YEARS else floored(cf))} for k in ('normal', 't5', 'crisis') for cf in (.95, .99)]
 out['rare'] = [{'tail': k, 'loss': l, 'prob': float(YEARS[k](math.log(1 - l))[0]) if k in YEARS else float(crisis(-l))} for k in ('normal', 't5', 'crisis') for l in (.1, .2, .3, .4)]
 

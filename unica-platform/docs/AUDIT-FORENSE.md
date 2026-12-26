@@ -123,9 +123,9 @@ Dati al 18 dicembre 2026. Riguarda il sito (`UNICA.html`). Le presentazioni sono
 | Rischio Post-Quantum | circa 31% | 29,5% | 29,5% | wᵢ(Σw)ᵢ ÷ σ² | periodo | 29,5% |
 | Correlazione media | 0,22 | 0,18 | 0,18; 0,51 nel COVID | 276 coppie; 23 strumenti, 13 settimane | periodo | 0,18 in tempi normali |
 | VaR 95% a un anno | −16,4% (P5) | −13,7% | −15,0% | 52 settimane t(5) composte | prima la t valeva per l'anno intero | −15,0% |
-| CVaR 95% a un anno | −21,2% | −23,3% | −20,0% | come sopra | come sopra | −20,0%; −23,2% se la crisi dura |
+| CVaR 95% a un anno | −21,2% | −23,3% | −20,0% | come sopra | come sopra | −20,0%; −25,9% con settimane legate |
 | VaR e CVaR 99% a un anno | – | −28,4 / −40,3 | −23,2 / −27,1 | come sopra | come sopra | −23,2 / −27,1 |
-| Un anno da −30% | – | ogni 117 anni | ogni 570 anni | come sopra | come sopra | da 120 a 780 anni secondo il modello |
+| Un anno da −30% | – | ogni 117 anni | ogni 570 anni | come sopra | come sopra | da 86 a 780 anni secondo il modello |
 | Monte Carlo 3 anni, mediana | 12,4 mln | 12,26 mln | 12,25 mln | t(5), 24 strumenti | volatilità | 12,26 mln |
 | Monte Carlo 3 anni, perdita | 20% | 19,5% | 19,7% | quota sotto il capitale | errore di simulazione | 19,5% ± 1,1 |
 | Monte Carlo 3 anni, CVaR 95% | −27,0% | −24,6% | −25,2% | media del 5% peggiore | volatilità | −24,6% |
@@ -135,7 +135,7 @@ Dati al 18 dicembre 2026. Riguarda il sito (`UNICA.html`). Le presentazioni sono
 | Black-Litterman senza view | – | si sposta il 35,2% | 40,7% | ottimo con i cinque limiti sui pesi | tetto nascosto del 10% | 40,7% |
 | Premio della put | – | 1,26% | 1,26% | Black-Scholes, strike 80%, volatilità 22% | – | 1,26%, teorico |
 
-Una differenza minima tra sito e formula esatta è voluta: nell'ipotesi «la crisi dura» il sito si ferma a una perdita del 100%, quindi al 99% mostra −40,1% e non −40,3%.
+L'ipotesi «se la crisi dura» ora si chiama «settimane legate» ed è stata ricalcolata: prima aveva una volatilità e una media diverse dalle altre due forme, quindi il confronto non era alla pari. Ora le tre forme hanno la stessa media e la stessa deviazione standard annua: VaR 95% −15,6%, CVaR 95% −25,9%, VaR 99% −31,6%, CVaR 99% −44,2%. Un anno da −30% capita ogni 86 anni, non ogni 120.
 
 ## 5. Chi ha controllato che cosa
 
@@ -160,6 +160,18 @@ Un revisore ha ricalcolato le cifre nuove sulla pagina finita, con codice propri
 - La tabella delle perdite ha una riga osservata con il COVID (CVaR 99% −8,7%, contro −5,5% senza).
 - La caduta massima confronta periodi uguali: −13,3% contro −18,8%; con il COVID −25,5% contro −29,1%.
 - Il PDF conteneva solo una parte delle correzioni: ora riporta le stesse del sito.
+
+**Terzo giro, calcoli e grafica (26 dicembre 2026)**
+
+Agenti separati per calcoli, testi, geometria e fluidità; un revisore ha contestato i rilievi prima delle correzioni. Che cosa era sbagliato:
+- «Settimane legate» non era confrontabile con le altre due forme (vedi sezione 4).
+- Con prelievi mensili il VaR di Monte Carlo contava come perdita i soldi già incassati.
+- Il rialzo per recuperare partiva dalla caduta alle date dell'indice, non da quella propria.
+- Sul telefono il menu usciva dallo schermo e l'asse di Monte Carlo perdeva la prima cifra («0,0 mln» per «20,0 mln»).
+- Oltre il miliardo, tacche diverse avevano la stessa etichetta. Nello stress su misura quindici campi erano tagliati, e il cursore si spostava sotto il dito.
+- Nel PDF due tabelle uscivano dal riquadro.
+
+Aggiunto: il confronto «stesse difese e indice», che separa il merito delle difese dalla scelta delle azioni fatta a posteriori. Ognuno dei difetti di grafica sul telefono e nel PDF ha ora una prova automatica, tranne il cursore e i campi dello stress.
 
 ## 6. Che cosa resta aperto
 
