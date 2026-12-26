@@ -1,0 +1,45 @@
+name: Publish UNICA platform
+
+# Tests and builds unica-platform, then publishes it to GitHub Pages.
+# Needs Settings → Pages → Source set to "GitHub Actions" once.
+on:
+  push:
+    branches: [main]
+    paths: ['unica-platform/**', '.github/workflows/unica-platform.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    defaults:
+      run:
+        working-directory: unica-platform
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: unica-platform/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      # The single-file version gets its own address: <site>/UNICA.html
+      - run: npm run build:giuria && cp UNICA.html dist/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: unica-platform/dist
+      - id: deploy
+        uses: actions/deploy-pages@v4

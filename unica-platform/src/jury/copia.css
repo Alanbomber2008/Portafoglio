@@ -1,0 +1,28 @@
+/* The written copy of the analyses (scripts/copia.mjs): what one reads where the code of the page does not run.
+   It stands on its own: no fixed sheets, and on a narrow screen one thing under the other. */
+.js .copia { display: none; }
+@media screen {
+  .copia { padding: 1rem clamp(0.5rem, 2vw, 1.5rem) 2rem; }
+  .copia-note { max-width: 1123px; margin: 0 auto 1rem; padding: 0.8rem 1.1rem; border-radius: 10px; background: var(--color-goldwash); font-size: 0.95rem; line-height: 1.5; }
+  .copia .sheets { width: auto; max-width: 1123px; }
+  .copia .sheet { width: auto; height: auto; overflow: visible; border-radius: 10px; }
+  .copia .sheet.is-cover { padding-block: 22px; }
+  .copia .sheet-foot { margin-top: 6px; }
+  .copia svg { width: 100%; height: auto; }
+  .copia :is(.recharts-responsive-container, .chart) { height: auto !important; min-height: 0 !important; width: 100% !important; min-width: 0 !important; }
+  .copia .chart > div, .copia .recharts-responsive-container > div, .copia .recharts-wrapper { position: relative !important; width: 100% !important; height: auto !important; max-height: none !important; }
+  .copia .donut { position: relative; }
+  .copia .dot { display: inline-block; width: 0.625rem; height: 0.625rem; margin-right: 0.5rem; border-radius: 50%; flex-shrink: 0; }
+  .copia .cells > span { min-height: 1rem; }
+  .copia .cells > .same { background: linear-gradient(to right bottom, transparent calc(50% - 0.6px), #aab3c2 calc(50% - 0.6px), #aab3c2 calc(50% + 0.6px), transparent calc(50% + 0.6px)); }
+}
+@media screen and (max-width: 860px) {
+  .copia .sheet { padding: 14px 12px; }
+  .copia .sheet :is(.g-2, .g-wide, .g-side, .g-heat, .g-3, .cover) { grid-template-columns: minmax(0, 1fr) !important; gap: 12px; }
+  .copia .cover h2 { font-size: 40px; }
+  .copia .panel { overflow-x: auto; }
+  .copia .heat .grid { min-width: 30rem; }
+  .copia .tbl:has(th:nth-child(7)) { min-width: 56rem; }
+  .copia .flow-box { overflow-x: auto; }
+  .copia .flow-box svg { min-width: 40rem; }
+}

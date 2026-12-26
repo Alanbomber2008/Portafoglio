@@ -1,0 +1,62 @@
+import { HOLDINGS } from '../data/portfolio';
+import type { PillarId } from '../data/types';
+import { scaleGroup, type Group, type Weights } from './portfolio';
+import { tailProbability } from './risk';
+import { yearThrough } from './year';
+import { SCENARIOS, type Shock } from './stress';
+
+/** Multiplies a shock. No price can fall by more than 100%. */
+export const scaleShock = (s: Shock, k: number): Shock => ({
+  buckets: Object.fromEntries(Object.entries(s.buckets).map(([b, v]) => [b, Math.max(-100, +(v * k).toFixed(4))])) as Shock['buckets'],
+  eurusd: Math.max(-60, +(s.eurusd * k).toFixed(4)),
+});
+export const swanName = (name: string, k: number) => (k === 1 ? name : `${name}, intensità ${String(k).replace('.', ',')}×`);
+/** Reads back which preset a shock came from, and its size. Edited shocks have no preset. */
+export function readSwan(shockName: string) {
+  const m = /^(.*?)(?:, intensità ([\d,]+)×)?$/.exec(shockName);
+  const preset = SCENARIOS.find((s) => s.name === m?.[1]) ?? null;
+  return { preset, size: preset && m?.[2] ? Number(m[2].replace(',', '.')) : 1 };
+}
+
+/** Gain needed to get back to the starting value after a loss, both decimal. */
+export const recovery = (loss: number) => (loss >= 1 ? Infinity : loss / (1 - loss));
+
+/** Sets the share of a group; everything else keeps its proportions and gives or takes the difference. */
+export const rebalanceGroup = (w: Weights, g: Group, target: number): Weights => scaleGroup(scaleGroup(w, g, target), (h) => !g(h), 100 - target);
+export const rebalancePillar = (w: Weights, id: PillarId, target: number) => rebalanceGroup(w, (h) => h.pillar === id, target);
+
+/** The same for one holding: the other 23 keep their proportions and give or take the difference. */
+export function rebalanceHolding(w: Weights, id: string, target: number): Weights {
+  const others = HOLDINGS.filter((h) => h.id !== id), rest = others.reduce((s, h) => s + (w[h.id] ?? 0), 0), base = others.reduce((s, h) => s + h.weight, 0);
+  return { ...Object.fromEntries(others.map((h) => [h.id, ((rest > 1e-9 ? w[h.id] ?? 0 : h.weight) * (100 - target)) / (rest > 1e-9 ? rest : base)])), [id]: target };
+}
+
+/** Growth of 1 over the years that are kept. */
+export const compound = (years: { value: number }[]) => years.reduce((g, y) => g * (1 + y.value / 100), 1);
+
+/** One-year Black–Scholes put on 1 unit of the portfolio. All arguments decimal. */
+export function putPrice(strike: number, vol: number, rate: number) {
+  const d1 = (Math.log(1 / strike) + rate + (vol * vol) / 2) / vol;
+  return strike * Math.exp(-rate) * tailProbability(-(d1 - vol), 'normal') - tailProbability(-d1, 'normal');
+}
+/** Portfolio return once a premium has been paid for `cover` puts per unit of capital. */
+export function protectedReturn(r: number, cover: number, strike: number, vol: number, rate: number) {
+  return (1 - cover * putPrice(strike, vol, rate)) * (1 + r) + cover * Math.max(0, strike - (1 + r)) - 1;
+}
+
+/** The put experiment as the page describes it: everything in percent. */
+export interface Put { cover: number; strike: number; iv: number; rate: number }
+/** The put experiment in one place. Below `even` it pays; above, its premium is lost. */
+export function hedge(x: Put, ret: number, vol: number) {
+  const c = x.cover / 100, k = x.strike / 100, iv = x.iv / 100, rf = x.rate / 100, one = putPrice(k, iv, rf), f = (r: number) => protectedReturn(r, c, k, iv, rf);
+  return { cost: c * one, f, even: k / (1 + one) - 1, with: yearThrough(ret, vol, f), without: yearThrough(ret, vol, (r) => r), /** The same if a crisis fills the year. */ long: { with: yearThrough(ret, vol, f, 'crisis'), without: yearThrough(ret, vol, (r) => r, 'crisis') } };
+}
+
+/** Growth of 1 when the best (or the worst) weeks are left out, one more each time. */
+export function withoutExtremes(rets: number[], upTo: number) {
+  const s = [...rets].sort((a, b) => a - b), all = s.reduce((g, r) => g * (1 + r), 1);
+  const drop = (list: number[]) => { let g = all; return [all, ...list.slice(0, upTo).map((r) => (g /= 1 + r))]; };
+  return { best: drop([...s].reverse()), worst: drop(s) };
+}
+
+export const shortName = (id: string) => HOLDINGS.find((h) => h.id === id)!.name.replace(' (iShares)', '').replace(' (Invesco)', '').replace(' (ADR)', '').replace('Titoli di Stato indicizzati', 'Stato indicizzati').replace('Titoli di Stato 1–3 anni', 'Stato 1–3 anni').replace(' Networks', '').replace(' Hathaway B', '').replace(' Electric', '');
